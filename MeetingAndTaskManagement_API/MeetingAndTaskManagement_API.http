@@ -1,6 +1,0 @@
-@MeetingAndTaskManagement_API_HostAddress = http://localhost:5030
-
-GET {{MeetingAndTaskManagement_API_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###
