@@ -482,3 +482,11 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Bi mat va du lieu that
+appsettings.Development.json
+secrets.json
+*.pem
+*.key
+*.bak
+**/App_Data/uploads/
