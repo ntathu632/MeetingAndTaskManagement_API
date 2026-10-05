@@ -36,6 +36,11 @@ namespace MeetingAndTaskManagement_API.Repositories.Users
             return _dbContext.Departments.FirstOrDefaultAsync(d => d.Id == id);
         }
 
+        public Task<List<Department>> GetTrackedByManagerIdAsync(int userId)
+        {
+            return _dbContext.Departments.Where(d => d.ManagerId == userId).ToListAsync();
+        }
+
         public Task<bool> CodeExistsAsync(string code, int? excludeId)
         {
             return _dbContext.Departments.AnyAsync(d => d.Code == code && (excludeId == null || d.Id != excludeId));

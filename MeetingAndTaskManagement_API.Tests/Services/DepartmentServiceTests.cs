@@ -259,6 +259,9 @@ namespace MeetingAndTaskManagement_API.Tests.Services
 
             public Task<Department?> GetTrackedByIdAsync(int id) => Task.FromResult(Live.FirstOrDefault(d => d.Id == id));
 
+            public Task<List<Department>> GetTrackedByManagerIdAsync(int userId) =>
+                Task.FromResult(Live.Where(d => d.ManagerId == userId).ToList());
+
             public Task<List<AppUser>> GetMembersAsync(int departmentId, bool includeInactive) =>
                 Task.FromResult(_users.Where(u => u.DepartmentId == departmentId && (includeInactive || u.IsActive)).ToList());
 

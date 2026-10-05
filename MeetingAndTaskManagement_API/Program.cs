@@ -9,6 +9,7 @@ using MeetingAndTaskManagement_API.Options;
 using MeetingAndTaskManagement_API.Repositories.Auth;
 using MeetingAndTaskManagement_API.Repositories.Users;
 using MeetingAndTaskManagement_API.Services.Auth;
+using MeetingAndTaskManagement_API.Services.Email;
 using MeetingAndTaskManagement_API.Services.Users;
 using MeetingAndTaskManagement_Contracts.Errors;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -104,11 +105,19 @@ builder.Services.AddMemoryCache();
 
 builder.Services.AddScoped<IRefreshTokenRepository, SQLRefreshTokenRepository>();
 builder.Services.AddScoped<IDepartmentRepository, SQLDepartmentRepository>();
+builder.Services.AddScoped<IUserRepository, SQLUserRepository>();
 
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IUserAuthStateService, UserAuthStateService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IDepartmentService, DepartmentService>();
+builder.Services.AddScoped<IUserService, UserService>();
+builder.Services.AddScoped<IUserAccountService, UserAccountService>();
+builder.Services.AddScoped<ISessionRevocationService, SessionRevocationService>();
+
+// SMTP không bắt buộc khi khởi động: thiếu secrets thì chỉ bỏ qua việc gửi email
+builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection(SmtpOptions.SectionName));
+builder.Services.AddScoped<IEmailService, SmtpEmailService>();
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<AppExceptionHandler>();

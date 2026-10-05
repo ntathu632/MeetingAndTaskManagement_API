@@ -8,6 +8,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Users
         Task<List<Department>> GetAllWithManagersAsync();
         Task<Department?> GetByIdAsync(int id);
         Task<Department?> GetTrackedByIdAsync(int id);
+        Task<List<Department>> GetTrackedByManagerIdAsync(int userId);
         Task<List<AppUser>> GetMembersAsync(int departmentId, bool includeInactive);
         Task<bool> CodeExistsAsync(string code, int? excludeId);
         Task<bool> HasChildrenAsync(int id);
