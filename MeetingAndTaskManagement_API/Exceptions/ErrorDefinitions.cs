@@ -1,0 +1,32 @@
+using MeetingAndTaskManagement_Contracts.Errors;
+
+namespace MeetingAndTaskManagement_API.Exceptions
+{
+    // Mã HTTP và tiêu đề của từng mã lỗi theo SRS 8.6
+    public static class ErrorDefinitions
+    {
+        private static readonly Dictionary<string, (int StatusCode, string Title)> Definitions = new()
+        {
+            [ErrorCodes.ValidationError] = (StatusCodes.Status400BadRequest, "Dữ liệu không hợp lệ"),
+            [ErrorCodes.WeakPassword] = (StatusCodes.Status400BadRequest, "Mật khẩu không đạt yêu cầu"),
+            [ErrorCodes.InvalidCurrentPassword] = (StatusCodes.Status400BadRequest, "Mật khẩu hiện tại không đúng"),
+            [ErrorCodes.InvalidCredentials] = (StatusCodes.Status401Unauthorized, "Email hoặc mật khẩu không đúng"),
+            [ErrorCodes.InvalidRefreshToken] = (StatusCodes.Status401Unauthorized, "Phiên đăng nhập không hợp lệ"),
+            [ErrorCodes.SessionExpired] = (StatusCodes.Status401Unauthorized, "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại"),
+            [ErrorCodes.TokenRevoked] = (StatusCodes.Status401Unauthorized, "Phiên đăng nhập không còn hiệu lực"),
+            [ErrorCodes.Unauthorized] = (StatusCodes.Status401Unauthorized, "Bạn cần đăng nhập"),
+            [ErrorCodes.AccountDisabled] = (StatusCodes.Status403Forbidden, "Tài khoản đã bị vô hiệu hóa"),
+            [ErrorCodes.AccountLocked] = (StatusCodes.Status403Forbidden, "Tài khoản đang bị khóa tạm thời"),
+            [ErrorCodes.PasswordChangeRequired] = (StatusCodes.Status403Forbidden, "Bạn cần đổi mật khẩu trước khi tiếp tục"),
+            [ErrorCodes.Forbidden] = (StatusCodes.Status403Forbidden, "Bạn không có quyền thực hiện thao tác này"),
+            [ErrorCodes.InternalError] = (StatusCodes.Status500InternalServerError, "Đã có lỗi xảy ra, vui lòng thử lại")
+        };
+
+        public static (int StatusCode, string Title) Get(string code)
+        {
+            return Definitions.TryGetValue(code, out var definition)
+                ? definition
+                : throw new ArgumentException($"Mã lỗi chưa được khai báo: {code}", nameof(code));
+        }
+    }
+}

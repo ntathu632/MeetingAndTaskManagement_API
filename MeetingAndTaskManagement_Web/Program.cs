@@ -1,7 +1,38 @@
+using MeetingAndTaskManagement_Web.ApiClients;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.Extensions.Options;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-builder.Services.AddControllersWithViews();
+builder.Services.AddOptions<ApiClientOptions>()
+    .Bind(builder.Configuration.GetSection(ApiClientOptions.SectionName))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddMemoryCache();
+
+// NFR-SEC-02: cookie HttpOnly, Secure, SameSite=Lax
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.LoginPath = "/Account/Login";
+        options.LogoutPath = "/Account/Logout";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.SlidingExpiration = false;
+    });
+
+builder.Services.AddScoped<IAuthCookieService, AuthCookieService>();
+builder.Services.AddTransient<ApiTokenHandler>();
+
+builder.Services.AddHttpClient(ApiTokenHandler.RefreshClientName, ConfigureApiClient);
+builder.Services.AddHttpClient<ApiClient>(ConfigureApiClient)
+    .AddHttpMessageHandler<ApiTokenHandler>();
+
+builder.Services.AddControllersWithViews(options => options.Filters.Add<ApiExceptionFilter>());
 
 var app = builder.Build();
 
@@ -18,6 +49,7 @@ app.UseStaticFiles();
 
 app.UseRouting();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllerRoute(
@@ -25,3 +57,8 @@ app.MapControllerRoute(
     pattern: "{controller=Home}/{action=Index}/{id?}");
 
 app.Run();
+
+static void ConfigureApiClient(IServiceProvider services, HttpClient client)
+{
+    client.BaseAddress = new Uri(services.GetRequiredService<IOptions<ApiClientOptions>>().Value.BaseUrl);
+}
