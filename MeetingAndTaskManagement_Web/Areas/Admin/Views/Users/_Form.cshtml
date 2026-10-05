@@ -1,0 +1,50 @@
+@model UserFormViewModel
+
+<div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+<div class="mb-3">
+    <label asp-for="FullName" class="form-label"></label>
+    <input asp-for="FullName" class="form-control" maxlength="100" autocomplete="off" />
+    <span asp-validation-for="FullName" class="text-danger"></span>
+</div>
+<div class="mb-3">
+    <label asp-for="Email" class="form-label"></label>
+    <input asp-for="Email" type="email" class="form-control" maxlength="256" autocomplete="off" />
+    <span asp-validation-for="Email" class="text-danger"></span>
+    @if (!Model.IsCreate)
+    {
+        <div class="form-text">Đổi email sẽ đăng xuất người này khỏi mọi thiết bị.</div>
+    }
+</div>
+<div class="mb-3">
+    <label asp-for="PhoneNumber" class="form-label"></label>
+    <input asp-for="PhoneNumber" type="tel" class="form-control" maxlength="16" autocomplete="off" />
+    <span asp-validation-for="PhoneNumber" class="text-danger"></span>
+</div>
+<div class="mb-3">
+    <label asp-for="Position" class="form-label"></label>
+    <input asp-for="Position" class="form-control" maxlength="100" />
+    <span asp-validation-for="Position" class="text-danger"></span>
+</div>
+<div class="mb-3">
+    <label asp-for="DepartmentId" class="form-label"></label>
+    <select asp-for="DepartmentId" asp-items="Model.DepartmentOptions" class="form-select">
+        <option value="">— Không thuộc phòng ban nào —</option>
+    </select>
+    <span asp-validation-for="DepartmentId" class="text-danger"></span>
+    <div class="form-text">Bắt buộc với Quản lý và Nhân viên; Quản trị viên có thể để trống.</div>
+</div>
+@if (Model.IsCreate)
+{
+    <div class="mb-3">
+        <label asp-for="Role" class="form-label"></label>
+        <select asp-for="Role" asp-items="Model.RoleOptions" class="form-select">
+            <option value="">— Chọn vai trò —</option>
+        </select>
+        <span asp-validation-for="Role" class="text-danger"></span>
+    </div>
+}
+<div class="d-flex flex-column flex-sm-row gap-2">
+    <button type="submit" class="btn btn-primary">Lưu</button>
+    <a class="btn btn-outline-secondary" asp-action="@(Model.IsCreate ? "Index" : "Details")" asp-route-id="@Model.Id">Hủy</a>
+</div>

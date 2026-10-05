@@ -1,0 +1,70 @@
+@model UserListViewModel
+@{
+    ViewData["Title"] = "Quản lý người dùng";
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h4 mb-0">Người dùng</h1>
+    <a class="btn btn-primary" asp-action="Create">Thêm người dùng</a>
+</div>
+
+<form method="get" asp-action="Index" class="row g-2 mb-3">
+    <div class="col-12 col-lg-4">
+        <label for="Keyword" class="visually-hidden">Từ khóa</label>
+        <input id="Keyword" name="Keyword" value="@Model.Filter.Keyword" class="form-control" placeholder="Tìm theo họ tên hoặc email" />
+    </div>
+    <div class="col-6 col-lg-3">
+        <label for="DepartmentId" class="visually-hidden">Phòng ban</label>
+        <select id="DepartmentId" name="DepartmentId" class="form-select" asp-items="@(new SelectList(Model.DepartmentOptions, "Value", "Text", Model.Filter.DepartmentId))">
+            <option value="">Mọi phòng ban</option>
+        </select>
+    </div>
+    <div class="col-6 col-lg-2">
+        <label for="Role" class="visually-hidden">Vai trò</label>
+        <select id="Role" name="Role" class="form-select" asp-items="@(new SelectList(Model.RoleOptions, "Value", "Text", Model.Filter.Role))">
+            <option value="">Mọi vai trò</option>
+        </select>
+    </div>
+    <div class="col-6 col-lg-2">
+        <label for="Status" class="visually-hidden">Trạng thái</label>
+        <select id="Status" name="Status" class="form-select">
+            <option value="" selected="@(string.IsNullOrEmpty(Model.Filter.Status))">Mọi trạng thái</option>
+            <option value="active" selected="@(Model.Filter.Status == "active")">Đang hoạt động</option>
+            <option value="inactive" selected="@(Model.Filter.Status == "inactive")">Đã vô hiệu</option>
+        </select>
+    </div>
+    <div class="col-6 col-lg-1 d-grid">
+        <button type="submit" class="btn btn-outline-primary">Lọc</button>
+    </div>
+</form>
+
+@if (Model.Users.Count == 0)
+{
+    <p class="text-muted">Không có người dùng nào khớp bộ lọc.</p>
+}
+else
+{
+    <ul class="list-group">
+        @foreach (var user in Model.Users)
+        {
+            <li class="list-group-item">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <a class="fw-semibold text-decoration-none" asp-action="Details" asp-route-id="@user.Id">@user.FullName</a>
+                    <span class="badge bg-light text-dark border">@MenuBuilder.RoleDisplayName(user.Role ?? "")</span>
+                    @if (user.IsAnonymized == true)
+                    {
+                        <span class="badge bg-secondary">Đã ẩn danh</span>
+                    }
+                    else if (user.IsActive == false)
+                    {
+                        <span class="badge bg-warning text-dark">Đã vô hiệu</span>
+                    }
+                </div>
+                <div class="small text-muted">
+                    @user.Email@(user.DepartmentName != null ? " · " + user.DepartmentName : "")@(user.Position != null ? " · " + user.Position : "")
+                </div>
+            </li>
+        }
+    </ul>
+    <partial name="_Pagination" model="Model.Pagination" />
+}

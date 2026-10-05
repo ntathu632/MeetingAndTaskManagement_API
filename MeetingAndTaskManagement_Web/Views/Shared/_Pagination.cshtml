@@ -1,0 +1,24 @@
+@model MeetingAndTaskManagement_Web.Models.PaginationViewModel
+@* Phân trang gọn cho điện thoại: Trước / Trang x của y / Sau; giữ nguyên các tham số lọc *@
+@if (Model.TotalPages > 1)
+{
+    <nav aria-label="Phân trang" class="d-flex align-items-center justify-content-between gap-2 mt-3">
+        @if (Model.Page > 1)
+        {
+            <a class="btn btn-outline-secondary btn-sm" href="@Model.UrlForPage(Model.Page - 1)">&laquo; Trước</a>
+        }
+        else
+        {
+            <span class="btn btn-outline-secondary btn-sm disabled" aria-disabled="true">&laquo; Trước</span>
+        }
+        <span class="small text-muted">Trang @Model.Page / @Model.TotalPages (@Model.TotalItems kết quả)</span>
+        @if (Model.Page < Model.TotalPages)
+        {
+            <a class="btn btn-outline-secondary btn-sm" href="@Model.UrlForPage(Model.Page + 1)">Sau &raquo;</a>
+        }
+        else
+        {
+            <span class="btn btn-outline-secondary btn-sm disabled" aria-disabled="true">Sau &raquo;</span>
+        }
+    </nav>
+}

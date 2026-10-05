@@ -1,0 +1,10 @@
+@using MeetingAndTaskManagement_Web.Controllers
+@* Thông báo một lần sau thao tác (TempData): thành công hoặc lỗi nghiệp vụ *@
+@if (TempData[AccountController.SuccessMessageKey] is string successMessage)
+{
+    <div class="alert alert-success" role="status">@successMessage</div>
+}
+@if (TempData[AccountController.ErrorMessageKey] is string errorMessage)
+{
+    <div class="alert alert-danger" role="alert">@errorMessage</div>
+}

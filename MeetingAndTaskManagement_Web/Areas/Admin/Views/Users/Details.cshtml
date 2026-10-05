@@ -1,0 +1,84 @@
+@using MeetingAndTaskManagement_Contracts.DTO.Auth
+@using MeetingAndTaskManagement_Web.ApiClients
+@model UserDTO
+@{
+    ViewData["Title"] = Model.FullName;
+    var roleOptions = (List<SelectListItem>)ViewBag.RoleOptions;
+    // Người dùng hiện tại do CurrentUserFilter nạp sau khi action chạy xong nên chỉ đọc được lúc dựng view
+    var isSelf = (Context.Items[CurrentUserFilter.ItemKey] as CurrentUserDTO)?.Id == Model.Id;
+    var isAnonymized = Model.IsAnonymized == true;
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h4 mb-0 d-flex align-items-center gap-2">
+        @if (Model.HasAvatar)
+        {
+            <img src="@Url.Action("Avatar", "Account", new { area = "", id = Model.Id })" alt="" width="48" height="48"
+                 class="rounded-circle border flex-shrink-0" style="object-fit: cover;" />
+        }
+        @Model.FullName
+        @if (isAnonymized)
+        {
+            <span class="badge bg-secondary align-middle">Đã ẩn danh</span>
+        }
+        else if (Model.IsActive == false)
+        {
+            <span class="badge bg-warning text-dark align-middle">Đã vô hiệu</span>
+        }
+    </h1>
+    <a class="btn btn-outline-secondary" asp-action="Index">Quay lại</a>
+</div>
+
+<dl class="row">
+    <dt class="col-sm-3">Email</dt>
+    <dd class="col-sm-9">@Model.Email</dd>
+    <dt class="col-sm-3">Số điện thoại</dt>
+    <dd class="col-sm-9">@(Model.PhoneNumber ?? "—")</dd>
+    <dt class="col-sm-3">Chức danh</dt>
+    <dd class="col-sm-9">@(Model.Position ?? "—")</dd>
+    <dt class="col-sm-3">Phòng ban</dt>
+    <dd class="col-sm-9">@(Model.DepartmentName ?? "—")</dd>
+    <dt class="col-sm-3">Vai trò</dt>
+    <dd class="col-sm-9">@MenuBuilder.RoleDisplayName(Model.Role ?? "")</dd>
+    <dt class="col-sm-3">Ngày tạo</dt>
+    <dd class="col-sm-9">@(Model.CreatedAt?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "—")</dd>
+</dl>
+
+@if (isAnonymized)
+{
+    <p class="text-muted">Tài khoản đã được ẩn danh hóa, không thể chỉnh sửa hay kích hoạt lại.</p>
+}
+else
+{
+    <h2 class="h5">Thao tác</h2>
+
+    <form asp-action="ChangeRole" asp-route-id="@Model.Id" method="post" class="row g-2 mb-3">
+        <div class="col-12 col-sm-auto">
+            <label for="role" class="visually-hidden">Vai trò</label>
+            <select id="role" name="role" class="form-select" asp-items="@(new SelectList(roleOptions, "Value", "Text", Model.Role))"></select>
+        </div>
+        <div class="col-12 col-sm-auto d-grid">
+            <button type="submit" class="btn btn-outline-primary">Đổi vai trò</button>
+        </div>
+    </form>
+
+    <div class="d-flex flex-column flex-sm-row flex-wrap gap-2">
+        <a class="btn btn-outline-secondary" asp-action="Edit" asp-route-id="@Model.Id">Sửa thông tin</a>
+        <a class="btn btn-outline-warning" asp-action="ConfirmResetPassword" asp-route-id="@Model.Id">Đặt lại mật khẩu</a>
+
+        @if (Model.IsActive == true)
+        {
+            @if (!isSelf)
+            {
+                <a class="btn btn-outline-danger" asp-action="ConfirmDeactivate" asp-route-id="@Model.Id">Vô hiệu hóa</a>
+            }
+        }
+        else
+        {
+            <form asp-action="Activate" asp-route-id="@Model.Id" method="post" class="d-grid">
+                <button type="submit" class="btn btn-outline-success">Kích hoạt lại</button>
+            </form>
+            <a class="btn btn-outline-danger" asp-action="ConfirmAnonymize" asp-route-id="@Model.Id">Ẩn danh hóa</a>
+        }
+    </div>
+}

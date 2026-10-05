@@ -1,0 +1,46 @@
+@model DepartmentDTO
+@{
+    ViewData["Title"] = Model.Name;
+    var members = (List<DepartmentMemberDTO>)ViewBag.Members;
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h4 mb-0">@Model.Name <span class="badge bg-secondary align-middle">@Model.Code</span></h1>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-secondary" asp-action="Edit" asp-route-id="@Model.Id">Sửa</a>
+        <a class="btn btn-outline-secondary" asp-action="Index">Quay lại</a>
+    </div>
+</div>
+
+<dl class="row">
+    <dt class="col-sm-3">Phòng ban cha</dt>
+    <dd class="col-sm-9">@(Model.ParentName ?? "—")</dd>
+    <dt class="col-sm-3">Trưởng phòng</dt>
+    <dd class="col-sm-9">@(Model.ManagerName ?? "—")</dd>
+    <dt class="col-sm-3">Mô tả</dt>
+    <dd class="col-sm-9">@(Model.Description ?? "—")</dd>
+</dl>
+
+<h2 class="h5">Thành viên (@members.Count)</h2>
+@if (members.Count == 0)
+{
+    <p class="text-muted">Phòng ban chưa có thành viên trực tiếp.</p>
+}
+else
+{
+    <ul class="list-group">
+        @foreach (var member in members)
+        {
+            <li class="list-group-item d-flex flex-wrap justify-content-between gap-1">
+                <span>
+                    <span class="fw-semibold">@member.FullName</span>
+                    @if (!member.IsActive)
+                    {
+                        <span class="badge bg-warning text-dark">Đã vô hiệu</span>
+                    }
+                    <br /><span class="small text-muted">@member.Email@(member.Position != null ? " · " + member.Position : "")</span>
+                </span>
+            </li>
+        }
+    </ul>
+}

@@ -1,0 +1,25 @@
+@model DepartmentTreeNodeDTO
+
+<li>
+    <div class="dept-row d-flex flex-wrap align-items-center gap-2 border rounded p-2 mb-2">
+        <span class="badge bg-secondary">@Model.Code</span>
+        <a class="fw-semibold text-decoration-none" asp-action="Details" asp-route-id="@Model.Id">@Model.Name</a>
+        @if (Model.ManagerName != null)
+        {
+            <span class="small text-muted">Trưởng phòng: @Model.ManagerName</span>
+        }
+        <span class="ms-md-auto d-flex gap-2">
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@Model.Id">Sửa</a>
+            <a class="btn btn-outline-danger btn-sm" asp-action="Delete" asp-route-id="@Model.Id">Xóa</a>
+        </span>
+    </div>
+    @if (Model.Children.Count > 0)
+    {
+        <ul class="list-unstyled">
+            @foreach (var child in Model.Children)
+            {
+                <partial name="_TreeNode" model="child" />
+            }
+        </ul>
+    }
+</li>

@@ -1,17 +1,23 @@
 using System.Text.Json;
 using MeetingAndTaskManagement_Contracts.DTO.Auth;
+using MeetingAndTaskManagement_Contracts.DTO.Users;
 using MeetingAndTaskManagement_Contracts.Errors;
 using MeetingAndTaskManagement_Web.ApiClients;
 using MeetingAndTaskManagement_Web.Models.Account;
+using MeetingAndTaskManagement_Web.Navigation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MeetingAndTaskManagement_Web.Controllers
 {
-    // SCR-01: đăng nhập, đăng xuất (FR-AUTH-01, 03, 07); SCR-03: đổi mật khẩu (FR-AUTH-05, 06)
+    // SCR-01: đăng nhập, đăng xuất (FR-AUTH-01, 03, 07); SCR-03: đổi mật khẩu (FR-AUTH-05, 06); SCR-04: hồ sơ cá nhân (FR-AUTH-08)
     public class AccountController : Controller
     {
         public const string SuccessMessageKey = "SuccessMessage";
+        public const string ErrorMessageKey = "ErrorMessage";
+
+        // BR-FILE-02: ảnh tối đa 2 MB (kiểm tra trong action, không dùng RequestSizeLimit vì vượt giới hạn đó sẽ gây lỗi 500)
+        private const long AvatarMaxBytes = 2 * 1024 * 1024;
 
         private readonly ApiClient _apiClient;
         private readonly IAuthCookieService _authCookieService;
@@ -23,6 +29,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
         }
 
         [HttpGet]
+        [AllowAnonymous]
         public IActionResult Login(string? returnUrl = null)
         {
             if (User.Identity?.IsAuthenticated == true)
@@ -36,6 +43,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
         }
 
         [HttpPost]
+        [AllowAnonymous]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Login(LoginRequestDTO model, string? returnUrl = null)
         {
@@ -111,6 +119,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
         }
 
         [HttpPost]
+        [AllowAnonymous]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Logout()
         {
@@ -128,6 +137,107 @@ namespace MeetingAndTaskManagement_Web.Controllers
 
             await _authCookieService.SignOutAsync();
             return RedirectToAction(nameof(Login));
+        }
+
+        // SCR-04 (FR-AUTH-08): hồ sơ cá nhân và ảnh đại diện
+        [HttpGet]
+        public async Task<IActionResult> Profile()
+        {
+            return View(ToProfileViewModel(await _apiClient.GetAsync<UserDTO>("profile")));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Profile(ProfileViewModel model)
+        {
+            if (ModelState.IsValid)
+            {
+                try
+                {
+                    await _apiClient.PutAsync<UserDTO>("profile", new UpdateProfileRequestDTO
+                    {
+                        FullName = model.FullName,
+                        PhoneNumber = model.PhoneNumber,
+                        Position = model.Position
+                    });
+                    TempData[SuccessMessageKey] = "Đã cập nhật hồ sơ";
+                    return RedirectToAction(nameof(Profile));
+                }
+                catch (ApiException exception) when (ModelState.TryAddApiProblem(exception))
+                {
+                    // Lỗi đã nằm trong ModelState, hiển thị lại form
+                }
+            }
+
+            // Các trường chỉ hiển thị không đi theo form nên nạp lại từ API
+            var current = ToProfileViewModel(await _apiClient.GetAsync<UserDTO>("profile"));
+            model.Id = current.Id;
+            model.Email = current.Email;
+            model.DepartmentName = current.DepartmentName;
+            model.RoleName = current.RoleName;
+            model.HasAvatar = current.HasAvatar;
+            return View(model);
+        }
+
+        // BR-FILE-02: png/jpg, tối đa 2 MB. API kiểm tra lại đuôi tệp, MIME và chữ ký tệp
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UploadAvatar(IFormFile? avatar)
+        {
+            if (avatar == null || avatar.Length == 0)
+            {
+                TempData[ErrorMessageKey] = "Vui lòng chọn một ảnh";
+                return RedirectToAction(nameof(Profile));
+            }
+            if (avatar.Length > AvatarMaxBytes)
+            {
+                TempData[ErrorMessageKey] = "Ảnh vượt quá 2 MB";
+                return RedirectToAction(nameof(Profile));
+            }
+
+            using var buffer = new MemoryStream();
+            await avatar.CopyToAsync(buffer);
+            try
+            {
+                await _apiClient.PutFileAsync<UserDTO>("profile/avatar", "file", avatar.FileName, avatar.ContentType, buffer.ToArray());
+                TempData[SuccessMessageKey] = "Đã cập nhật ảnh đại diện";
+            }
+            catch (ApiException exception) when (exception.Status == StatusCodes.Status400BadRequest)
+            {
+                TempData[ErrorMessageKey] = exception.Problem.Detail ?? exception.Problem.Title;
+            }
+            return RedirectToAction(nameof(Profile));
+        }
+
+        // Ảnh đại diện lấy từ API (cần token) rồi trả cho trình duyệt; trình duyệt không gọi API trực tiếp (SRS 2.2)
+        [HttpGet]
+        public async Task<IActionResult> Avatar(int id)
+        {
+            var file = await _apiClient.GetFileAsync($"users/{id}/avatar");
+            if (file == null)
+            {
+                // Có ContentType để UseStatusCodePages không dựng trang lỗi HTML thay cho ảnh
+                return new ContentResult { StatusCode = StatusCodes.Status404NotFound, Content = string.Empty, ContentType = "text/plain" };
+            }
+
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
+            Response.Headers.CacheControl = "private, max-age=60";
+            return File(file.Value.Content, file.Value.ContentType);
+        }
+
+        private static ProfileViewModel ToProfileViewModel(UserDTO user)
+        {
+            return new ProfileViewModel
+            {
+                Id = user.Id,
+                FullName = user.FullName,
+                PhoneNumber = user.PhoneNumber,
+                Position = user.Position,
+                Email = user.Email,
+                DepartmentName = user.DepartmentName,
+                RoleName = MenuBuilder.RoleDisplayName(user.Role ?? string.Empty),
+                HasAvatar = user.HasAvatar
+            };
         }
 
         private IActionResult RedirectAfterLogin(string? returnUrl)

@@ -1,0 +1,23 @@
+@model List<DepartmentTreeNodeDTO>
+@{
+    ViewData["Title"] = "Quản lý phòng ban";
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h4 mb-0">Phòng ban</h1>
+    <a class="btn btn-primary" asp-action="Create">Thêm phòng ban</a>
+</div>
+
+@if (Model.Count == 0)
+{
+    <p class="text-muted">Chưa có phòng ban nào.</p>
+}
+else
+{
+    <ul class="dept-tree list-unstyled mb-0">
+        @foreach (var node in Model)
+        {
+            <partial name="_TreeNode" model="node" />
+        }
+    </ul>
+}

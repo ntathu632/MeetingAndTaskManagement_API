@@ -70,6 +70,11 @@ body {
     flex: 0 0 13rem;
   }
 
+  /* Khu nội dung giãn hết phần còn lại bên cạnh thanh bên */
+  .app-content {
+    flex: 1 1 0;
+  }
+
   .app-sidebar .nav-link {
     padding-top: 0.5rem;
     padding-bottom: 0.5rem;
@@ -84,5 +89,18 @@ body {
 @media (min-width: 992px) {
   .app-sidebar {
     flex-basis: 15rem;
+  }
+}
+
+/* Cây phòng ban: mỗi cấp thụt vào một chút, ít hơn trên điện thoại để không tốn chỗ */
+.dept-tree ul {
+  padding-left: 0.75rem;
+  margin-left: 0.25rem;
+  border-left: 2px solid #dee2e6;
+}
+
+@media (min-width: 768px) {
+  .dept-tree ul {
+    padding-left: 1.5rem;
   }
 }
