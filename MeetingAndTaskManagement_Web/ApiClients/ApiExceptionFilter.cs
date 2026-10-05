@@ -1,3 +1,4 @@
+using MeetingAndTaskManagement_Contracts.Errors;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
@@ -20,18 +21,35 @@ namespace MeetingAndTaskManagement_Web.ApiClients
 
         public async Task OnExceptionAsync(ExceptionContext context)
         {
+            if (context.Exception is ApiException { Code: ErrorCodes.PasswordChangeRequired })
+            {
+                // FR-AUTH-06: chưa đổi mật khẩu bắt buộc thì mọi chức năng khác đều bị chặn
+                context.Result = new RedirectToActionResult("ChangePassword", "Account", null);
+                context.ExceptionHandled = true;
+                return;
+            }
+
             if (context.Exception is not ApiException { Status: StatusCodes.Status401Unauthorized } exception)
             {
                 return;
             }
 
-            // 401 sau khi đã thử refresh: xóa cookie, về trang đăng nhập kèm thông báo
-            await _authCookieService.SignOutAsync();
-            _tempDataFactory.GetTempData(context.HttpContext)[LoginMessageKey] = exception.Problem.Title;
-
-            var request = context.HttpContext.Request;
-            context.Result = new RedirectToActionResult("Login", "Account", new { returnUrl = request.Path + request.QueryString });
+            context.Result = await SignOutAndRedirectToLoginAsync(context.HttpContext, _authCookieService, _tempDataFactory, exception);
             context.ExceptionHandled = true;
+        }
+
+        // 401 sau khi đã thử refresh: xóa cookie, về trang đăng nhập kèm thông báo
+        public static async Task<IActionResult> SignOutAndRedirectToLoginAsync(
+            HttpContext httpContext,
+            IAuthCookieService authCookieService,
+            ITempDataDictionaryFactory tempDataFactory,
+            ApiException exception)
+        {
+            await authCookieService.SignOutAsync();
+            tempDataFactory.GetTempData(httpContext)[LoginMessageKey] = exception.Problem.Title;
+
+            var request = httpContext.Request;
+            return new RedirectToActionResult("Login", "Account", new { returnUrl = request.Path + request.QueryString });
         }
     }
 }

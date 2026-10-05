@@ -1,0 +1,35 @@
+@using MeetingAndTaskManagement_Contracts.DTO.Auth
+@using MeetingAndTaskManagement_Web.Navigation
+@model CurrentUserDTO
+@inject PageAvailability PageAvailability
+@{
+    var profileUrl = PageAvailability.Exists("Account", "Profile") ? Url.Action("Profile", "Account") : null;
+    var changePasswordUrl = PageAvailability.Exists("Account", "ChangePassword") ? Url.Action("ChangePassword", "Account") : null;
+}
+
+<div class="dropdown">
+    <button class="btn btn-outline-secondary btn-sm dropdown-toggle app-account-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+        @Model.FullName
+    </button>
+    <ul class="dropdown-menu dropdown-menu-end">
+        <li>
+            <div class="px-3 py-1 small text-muted">
+                <div>@Model.Email</div>
+                <div>@MenuBuilder.RoleDisplayName(Model.Role)@(Model.DepartmentName != null ? " · " + Model.DepartmentName : "")</div>
+            </div>
+        </li>
+        <li><hr class="dropdown-divider" /></li>
+        <li>
+            <a class="dropdown-item @(profileUrl == null ? "disabled" : "")" href="@(profileUrl ?? "#")">Hồ sơ cá nhân</a>
+        </li>
+        <li>
+            <a class="dropdown-item @(changePasswordUrl == null ? "disabled" : "")" href="@(changePasswordUrl ?? "#")">Đổi mật khẩu</a>
+        </li>
+        <li><hr class="dropdown-divider" /></li>
+        <li>
+            <form asp-controller="Account" asp-action="Logout" method="post">
+                <button type="submit" class="dropdown-item">Đăng xuất</button>
+            </form>
+        </li>
+    </ul>
+</div>

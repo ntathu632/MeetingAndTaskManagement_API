@@ -15,6 +15,11 @@ namespace MeetingAndTaskManagement_Contracts.Errors
         public const string AccountLocked = "ACCOUNT_LOCKED";
         public const string PasswordChangeRequired = "PASSWORD_CHANGE_REQUIRED";
         public const string Forbidden = "FORBIDDEN";
+        public const string NotFound = "NOT_FOUND";
+        public const string UserInactive = "USER_INACTIVE";
+        public const string InvalidParentDepartment = "INVALID_PARENT_DEPARTMENT";
+        public const string DepartmentCodeExists = "DEPARTMENT_CODE_EXISTS";
+        public const string DepartmentNotEmpty = "DEPARTMENT_NOT_EMPTY";
         public const string InternalError = "INTERNAL_ERROR";
     }
 }

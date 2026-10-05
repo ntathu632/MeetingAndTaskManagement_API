@@ -1,4 +1,5 @@
 using MeetingAndTaskManagement_Web.ApiClients;
+using MeetingAndTaskManagement_Web.Navigation;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.Extensions.Options;
 
@@ -32,7 +33,13 @@ builder.Services.AddHttpClient(ApiTokenHandler.RefreshClientName, ConfigureApiCl
 builder.Services.AddHttpClient<ApiClient>(ConfigureApiClient)
     .AddHttpMessageHandler<ApiTokenHandler>();
 
-builder.Services.AddControllersWithViews(options => options.Filters.Add<ApiExceptionFilter>());
+builder.Services.AddControllersWithViews(options =>
+{
+    options.Filters.Add<ApiExceptionFilter>();
+    options.Filters.Add<CurrentUserFilter>();
+});
+
+builder.Services.AddSingleton<PageAvailability>();
 
 var app = builder.Build();
 

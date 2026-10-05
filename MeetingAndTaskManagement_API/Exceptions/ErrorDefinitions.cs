@@ -19,6 +19,11 @@ namespace MeetingAndTaskManagement_API.Exceptions
             [ErrorCodes.AccountLocked] = (StatusCodes.Status403Forbidden, "Tài khoản đang bị khóa tạm thời"),
             [ErrorCodes.PasswordChangeRequired] = (StatusCodes.Status403Forbidden, "Bạn cần đổi mật khẩu trước khi tiếp tục"),
             [ErrorCodes.Forbidden] = (StatusCodes.Status403Forbidden, "Bạn không có quyền thực hiện thao tác này"),
+            [ErrorCodes.NotFound] = (StatusCodes.Status404NotFound, "Không tìm thấy dữ liệu"),
+            [ErrorCodes.UserInactive] = (StatusCodes.Status400BadRequest, "Có người dùng đã bị vô hiệu hóa"),
+            [ErrorCodes.InvalidParentDepartment] = (StatusCodes.Status400BadRequest, "Phòng ban cha không hợp lệ"),
+            [ErrorCodes.DepartmentCodeExists] = (StatusCodes.Status409Conflict, "Mã phòng ban đã tồn tại"),
+            [ErrorCodes.DepartmentNotEmpty] = (StatusCodes.Status409Conflict, "Phòng ban còn thành viên hoặc phòng ban con"),
             [ErrorCodes.InternalError] = (StatusCodes.Status500InternalServerError, "Đã có lỗi xảy ra, vui lòng thử lại")
         };
 

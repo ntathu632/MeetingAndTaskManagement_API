@@ -1,5 +1,13 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+@using MeetingAndTaskManagement_Contracts.DTO.Auth
+@using MeetingAndTaskManagement_Web.ApiClients
+@using MeetingAndTaskManagement_Web.Navigation
+@{
+    var currentUser = Context.Items[CurrentUserFilter.ItemKey] as CurrentUserDTO;
+    // Chưa đổi mật khẩu bắt buộc thì chưa có menu chức năng (BR-AUTH-06)
+    var showSidebar = currentUser is { MustChangePassword: false };
+}
+<!DOCTYPE html>
+<html lang="vi">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -10,28 +18,53 @@
 </head>
 <body>
     <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">MeetingAndTaskManagement_Web</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
-                        </li>
-                    </ul>
+        <nav class="navbar navbar-light bg-white border-bottom box-shadow">
+            <div class="container-fluid flex-nowrap gap-2">
+                <div class="app-header-brand d-flex align-items-center gap-2">
+                    @if (showSidebar)
+                    {
+                        <button class="navbar-toggler d-md-none" type="button" data-bs-toggle="collapse" data-bs-target="#appSidebar"
+                                aria-controls="appSidebar" aria-expanded="false" aria-label="Mở menu">
+                            <span class="navbar-toggler-icon"></span>
+                        </button>
+                    }
+                    <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">MeetingAndTaskManagement_Web</a>
                 </div>
+                @if (currentUser != null)
+                {
+                    <partial name="_AccountMenu" model="currentUser" />
+                }
             </div>
         </nav>
     </header>
-    <div class="container">
-        <main role="main" class="pb-3">
-            @RenderBody()
-        </main>
-    </div>
+
+    @if (showSidebar)
+    {
+        <div class="app-shell">
+            <nav id="appSidebar" class="app-sidebar collapse d-md-block bg-light border-end" aria-label="Menu chính">
+                <partial name="_Sidebar" model="currentUser" />
+            </nav>
+            <main role="main" class="app-content p-3">
+                @if (TempData[MeetingAndTaskManagement_Web.Controllers.AccountController.SuccessMessageKey] is string successMessage)
+                {
+                    <div class="alert alert-success">@successMessage</div>
+                }
+                @RenderBody()
+            </main>
+        </div>
+    }
+    else
+    {
+        <div class="container">
+            <main role="main" class="pb-3">
+                @if (TempData[MeetingAndTaskManagement_Web.Controllers.AccountController.SuccessMessageKey] is string successMessage)
+                {
+                    <div class="alert alert-success">@successMessage</div>
+                }
+                @RenderBody()
+            </main>
+        </div>
+    }
 
     <footer class="border-top footer text-muted">
         <div class="container">
