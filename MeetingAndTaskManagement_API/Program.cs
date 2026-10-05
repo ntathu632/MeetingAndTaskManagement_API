@@ -1,8 +1,25 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Text;
+using MeetingAndTaskManagement_API.CustomActionFilter;
 using MeetingAndTaskManagement_API.Data;
 using MeetingAndTaskManagement_API.Data.Seed;
+using MeetingAndTaskManagement_API.Middlewares;
 using MeetingAndTaskManagement_API.Models.Domain;
+using MeetingAndTaskManagement_API.Options;
+using MeetingAndTaskManagement_API.Repositories.Auth;
+using MeetingAndTaskManagement_API.Repositories.Users;
+using MeetingAndTaskManagement_API.Services.Auth;
+using MeetingAndTaskManagement_API.Services.Users;
+using MeetingAndTaskManagement_Contracts.Errors;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Models;
+
+const string TokenRevokedItemKey = "TokenRevoked";
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,27 +33,124 @@ builder.Services.AddIdentityCore<AppUser>(options =>
     {
         options.User.RequireUniqueEmail = true;
 
-        // BR-AUTH-01: 8–64 ký tự, không bắt quy tắc thành phần
-        options.Password.RequiredLength = 8;
-        options.Password.RequireDigit = false;
-        options.Password.RequireLowercase = false;
-        options.Password.RequireUppercase = false;
-        options.Password.RequireNonAlphanumeric = false;
-        options.Password.RequiredUniqueChars = 1;
+        // BR-AUTH-02: 5 lần sai liên tiếp thì khóa 15 phút
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+        options.Lockout.AllowedForNewUsers = true;
     })
     .AddRoles<AppRole>()
     .AddEntityFrameworkStores<AppDbContext>();
 
-builder.Services.AddControllers();
+// BR-AUTH-01: bỏ bộ kiểm tra mặc định (quy tắc thành phần, thông điệp tiếng Anh), chỉ dùng PasswordPolicyValidator
+builder.Services.RemoveAll<IPasswordValidator<AppUser>>();
+builder.Services.AddScoped<IPasswordValidator<AppUser>, PasswordPolicyValidator>();
+builder.Services.AddSingleton<ICommonPasswordList, CommonPasswordList>();
+
+builder.Services.AddOptions<JwtOptions>()
+    .Bind(builder.Configuration.GetSection(JwtOptions.SectionName))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<IOptions<JwtOptions>>((options, jwtOptions) =>
+    {
+        var jwt = jwtOptions.Value;
+
+        // Giữ nguyên tên claim theo BR-AUTH-03 (sub, email, name, role, stamp)
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = jwt.Issuer,
+            ValidAudience = jwt.Audience,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key)),
+            NameClaimType = JwtRegisteredClaimNames.Name,
+            RoleClaimType = AppClaimTypes.Role,
+            ClockSkew = TimeSpan.Zero
+        };
+        options.Events = new JwtBearerEvents
+        {
+            // FR-AUTH-09, BR-AUTH-04: stamp trong token khác stamp hiện tại thì token đã bị thu hồi
+            OnTokenValidated = async context =>
+            {
+                var userIdValue = context.Principal?.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
+                var tokenStamp = context.Principal?.FindFirst(AppClaimTypes.SecurityStamp)?.Value;
+                var stateService = context.HttpContext.RequestServices.GetRequiredService<IUserAuthStateService>();
+                var state = int.TryParse(userIdValue, out var userId) ? await stateService.GetAsync(userId) : null;
+
+                if (state == null || state.SecurityStamp != tokenStamp)
+                {
+                    context.HttpContext.Items[TokenRevokedItemKey] = true;
+                    context.Fail(ErrorCodes.TokenRevoked);
+                }
+            },
+            OnChallenge = async context =>
+            {
+                context.HandleResponse();
+                var code = context.HttpContext.Items.ContainsKey(TokenRevokedItemKey)
+                    ? ErrorCodes.TokenRevoked
+                    : ErrorCodes.Unauthorized;
+                await AppProblemDetails.WriteAsync(context.HttpContext, code);
+            },
+            OnForbidden = context => AppProblemDetails.WriteAsync(context.HttpContext, ErrorCodes.Forbidden)
+        };
+    });
+
+builder.Services.AddMemoryCache();
+
+builder.Services.AddScoped<IRefreshTokenRepository, SQLRefreshTokenRepository>();
+builder.Services.AddScoped<IDepartmentRepository, SQLDepartmentRepository>();
+
+builder.Services.AddScoped<ITokenService, TokenService>();
+builder.Services.AddScoped<IUserAuthStateService, UserAuthStateService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IDepartmentService, DepartmentService>();
+
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<AppExceptionHandler>();
+
+builder.Services.AddControllers(options => options.Filters.Add<PasswordChangeRequiredFilter>())
+    .ConfigureApiBehaviorOptions(options =>
+        options.InvalidModelStateResponseFactory = AppProblemDetails.CreateValidationResponse);
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.AddSecurityDefinition(JwtBearerDefaults.AuthenticationScheme, new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        In = ParameterLocation.Header,
+        Type = SecuritySchemeType.Http,
+        Scheme = JwtBearerDefaults.AuthenticationScheme,
+        BearerFormat = "JWT"
+    });
+    options.AddSecurityRequirement(new OpenApiSecurityRequirement
+    {
+        {
+            new OpenApiSecurityScheme
+            {
+                Reference = new OpenApiReference
+                {
+                    Type = ReferenceType.SecurityScheme,
+                    Id = JwtBearerDefaults.AuthenticationScheme
+                }
+            },
+            Array.Empty<string>()
+        }
+    });
+});
 
 var app = builder.Build();
 
 await DbInitializer.InitializeAsync(app.Services);
 
 // Configure the HTTP request pipeline.
+app.UseExceptionHandler();
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -45,6 +159,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
