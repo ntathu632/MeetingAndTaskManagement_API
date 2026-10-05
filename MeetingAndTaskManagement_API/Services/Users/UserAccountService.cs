@@ -3,6 +3,7 @@ using MeetingAndTaskManagement_API.Models.Domain;
 using MeetingAndTaskManagement_API.Repositories.Users;
 using MeetingAndTaskManagement_API.Services.Auth;
 using MeetingAndTaskManagement_API.Services.Email;
+using MeetingAndTaskManagement_API.Services.Files;
 using MeetingAndTaskManagement_Contracts.DTO.Users;
 using MeetingAndTaskManagement_Contracts.Enums;
 using MeetingAndTaskManagement_Contracts.Errors;
@@ -18,6 +19,7 @@ namespace MeetingAndTaskManagement_API.Services.Users
         private readonly IUserService _userService;
         private readonly ISessionRevocationService _sessionRevocationService;
         private readonly IEmailService _emailService;
+        private readonly IAvatarStorage _avatarStorage;
 
         public UserAccountService(
             UserManager<AppUser> userManager,
@@ -25,7 +27,8 @@ namespace MeetingAndTaskManagement_API.Services.Users
             IDepartmentRepository departmentRepository,
             IUserService userService,
             ISessionRevocationService sessionRevocationService,
-            IEmailService emailService)
+            IEmailService emailService,
+            IAvatarStorage avatarStorage)
         {
             _userManager = userManager;
             _passwordHasher = passwordHasher;
@@ -33,6 +36,7 @@ namespace MeetingAndTaskManagement_API.Services.Users
             _userService = userService;
             _sessionRevocationService = sessionRevocationService;
             _emailService = emailService;
+            _avatarStorage = avatarStorage;
         }
 
         // FR-USR-01: mật khẩu tạm 16 ký tự, MustChangePassword = true
@@ -139,14 +143,54 @@ namespace MeetingAndTaskManagement_API.Services.Users
             ThrowIfFailed(await _userManager.UpdateAsync(user));
 
             // BR-USR-02: vô hiệu người đang là trưởng phòng thì bỏ trống vị trí đó
-            var headedDepartments = await _departmentRepository.GetTrackedByManagerIdAsync(id);
+            await VacateManagerPositionsAsync(id);
+            await _sessionRevocationService.RevokeAllAsync(user);
+        }
+
+        // FR-USR-12, BR-USR-06: xóa dữ liệu cá nhân, giữ bản ghi để dữ liệu nghiệp vụ vẫn trỏ về được
+        public async Task AnonymizeAsync(int id, int currentUserId)
+        {
+            var user = await FindManageableAsync(id);
+            if (id == currentUserId)
+            {
+                throw new AppException(ErrorCodes.Forbidden, "Không thể tự ẩn danh hóa tài khoản của mình");
+            }
+            if (user.IsActive)
+            {
+                throw new AppException(ErrorCodes.UserNotDeactivated);
+            }
+
+            var anonymousEmail = $"deleted-{id}@mtms.invalid";
+            user.FullName = $"Người dùng đã xóa #{id}";
+            user.Email = anonymousEmail;
+            user.UserName = anonymousEmail;
+            user.PhoneNumber = null;
+            user.Position = null;
+            var oldAvatarPath = user.AvatarPath;
+            user.AvatarPath = null;
+            user.PasswordHash = null;
+            user.IsAnonymized = true;
+            user.AnonymizedAt = DateTime.UtcNow;
+            ThrowIfFailed(await _userManager.UpdateAsync(user));
+
+            // BR-USR-06: xóa cả tệp ảnh đại diện trên ổ đĩa, sau khi dữ liệu đã được lưu thành công
+            if (!string.IsNullOrEmpty(oldAvatarPath))
+            {
+                _avatarStorage.Delete(oldAvatarPath);
+            }
+
+            await VacateManagerPositionsAsync(id);
+            await _sessionRevocationService.RevokeAllAsync(user);
+        }
+
+        private async Task VacateManagerPositionsAsync(int userId)
+        {
+            var headedDepartments = await _departmentRepository.GetTrackedByManagerIdAsync(userId);
             if (headedDepartments.Count > 0)
             {
                 headedDepartments.ForEach(d => d.ManagerId = null);
                 await _departmentRepository.SaveChangesAsync();
             }
-
-            await _sessionRevocationService.RevokeAllAsync(user);
         }
 
         // FR-USR-03, BR-AUTH-02: kích hoạt lại cũng đặt lại bộ đếm sai mật khẩu và mở khóa

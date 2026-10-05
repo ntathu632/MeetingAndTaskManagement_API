@@ -1,0 +1,18 @@
+@model UserActionConfirmViewModel
+@{
+    ViewData["Title"] = Model.Heading;
+}
+
+<h1 class="h4 mb-3">@Model.Heading</h1>
+
+<div class="row">
+    <div class="col-lg-6">
+        <p>Tài khoản: <strong>@Model.UserName</strong></p>
+        <p class="text-muted">@Model.Message</p>
+
+        <form asp-action="@Model.PostAction" asp-route-id="@Model.UserId" method="post" class="d-flex flex-column flex-sm-row gap-2">
+            <button type="submit" class="btn @Model.ButtonClass">@Model.ButtonText</button>
+            <a class="btn btn-outline-secondary" asp-action="Details" asp-route-id="@Model.UserId">Hủy</a>
+        </form>
+    </div>
+</div>

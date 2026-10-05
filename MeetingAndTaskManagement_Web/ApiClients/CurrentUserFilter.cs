@@ -14,12 +14,14 @@ namespace MeetingAndTaskManagement_Web.ApiClients
         private readonly ApiClient _apiClient;
         private readonly IAuthCookieService _authCookieService;
         private readonly ITempDataDictionaryFactory _tempDataFactory;
+        private readonly ILogger<CurrentUserFilter> _logger;
 
-        public CurrentUserFilter(ApiClient apiClient, IAuthCookieService authCookieService, ITempDataDictionaryFactory tempDataFactory)
+        public CurrentUserFilter(ApiClient apiClient, IAuthCookieService authCookieService, ITempDataDictionaryFactory tempDataFactory, ILogger<CurrentUserFilter> logger)
         {
             _apiClient = apiClient;
             _authCookieService = authCookieService;
             _tempDataFactory = tempDataFactory;
+            _logger = logger;
         }
 
         public async Task OnResultExecutionAsync(ResultExecutingContext context, ResultExecutionDelegate next)
@@ -55,6 +57,13 @@ namespace MeetingAndTaskManagement_Web.ApiClients
             {
                 context.Result = await ApiExceptionFilter.SignOutAndRedirectToLoginAsync(
                     context.HttpContext, _authCookieService, _tempDataFactory, exception);
+                return null;
+            }
+            catch (Exception exception) when (exception is HttpRequestException or ApiException or TaskCanceledException)
+            {
+                // API không phản hồi (hoặc lỗi khác 401): vẫn hiển thị trang, chỉ không có menu theo vai trò,
+                // nhờ vậy trang lỗi chung vẫn dựng được khi API đang sập
+                _logger.LogWarning("Không lấy được thông tin người dùng hiện tại: {ExceptionType}", exception.GetType().Name);
                 return null;
             }
         }

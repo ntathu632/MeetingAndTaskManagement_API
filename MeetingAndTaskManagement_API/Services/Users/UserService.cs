@@ -73,6 +73,7 @@ namespace MeetingAndTaskManagement_API.Services.Users
                 dto.Role = row.Role;
                 dto.IsActive = user.IsActive;
                 dto.MustChangePassword = user.MustChangePassword;
+                dto.IsAnonymized = user.IsAnonymized;
                 dto.CreatedAt = user.CreatedAt;
             }
             return dto;

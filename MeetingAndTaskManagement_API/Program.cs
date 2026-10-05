@@ -10,6 +10,7 @@ using MeetingAndTaskManagement_API.Repositories.Auth;
 using MeetingAndTaskManagement_API.Repositories.Users;
 using MeetingAndTaskManagement_API.Services.Auth;
 using MeetingAndTaskManagement_API.Services.Email;
+using MeetingAndTaskManagement_API.Services.Files;
 using MeetingAndTaskManagement_API.Services.Users;
 using MeetingAndTaskManagement_Contracts.Errors;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -113,6 +114,8 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IDepartmentService, DepartmentService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IUserAccountService, UserAccountService>();
+builder.Services.AddScoped<IProfileService, ProfileService>();
+builder.Services.AddSingleton<IAvatarStorage, LocalAvatarStorage>();
 builder.Services.AddScoped<ISessionRevocationService, SessionRevocationService>();
 
 // SMTP không bắt buộc khi khởi động: thiếu secrets thì chỉ bỏ qua việc gửi email

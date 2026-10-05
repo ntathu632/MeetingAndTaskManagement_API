@@ -9,6 +9,7 @@ namespace MeetingAndTaskManagement_API.Services.Users
         Task<UserDTO> UpdateAsync(int id, SaveUserRequestDTO request);
         Task DeactivateAsync(int id, int currentUserId);
         Task ActivateAsync(int id);
+        Task AnonymizeAsync(int id, int currentUserId);
         Task<UserDTO> ChangeRoleAsync(int id, ChangeRoleRequestDTO request);
         Task<TemporaryPasswordDTO> ResetPasswordAsync(int id);
     }

@@ -40,6 +40,48 @@ namespace MeetingAndTaskManagement_Web.ApiClients
             await EnsureSuccessAsync(response);
         }
 
+        public async Task<T> PutAsync<T>(string url, object? body = null)
+        {
+            using var response = await _httpClient.PutAsJsonAsync(url, body);
+            return await ReadAsync<T>(response);
+        }
+
+        // Tải tệp nhị phân (ví dụ ảnh đại diện); trả null khi API báo 404
+        public async Task<(byte[] Content, string ContentType)?> GetFileAsync(string url)
+        {
+            using var response = await _httpClient.GetAsync(url);
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                return null;
+            }
+
+            await EnsureSuccessAsync(response);
+            var contentType = response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
+            return (await response.Content.ReadAsByteArrayAsync(), contentType);
+        }
+
+        // Gửi một tệp dạng multipart. Nội dung được đọc hết vào bộ nhớ (ByteArrayContent) để ApiTokenHandler
+        // có thể gửi lại yêu cầu sau khi refresh token; luồng StreamContent chỉ đọc được một lần
+        public async Task<T> PutFileAsync<T>(string url, string fieldName, string fileName, string? contentType, byte[] content)
+        {
+            using var form = new MultipartFormDataContent();
+            var file = new ByteArrayContent(content);
+            if (!string.IsNullOrEmpty(contentType))
+            {
+                file.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+            }
+            form.Add(file, fieldName, fileName);
+
+            using var response = await _httpClient.PutAsync(url, form);
+            return await ReadAsync<T>(response);
+        }
+
+        public async Task DeleteAsync(string url)
+        {
+            using var response = await _httpClient.DeleteAsync(url);
+            await EnsureSuccessAsync(response);
+        }
+
         private static async Task<T> ReadAsync<T>(HttpResponseMessage response)
         {
             await EnsureSuccessAsync(response);

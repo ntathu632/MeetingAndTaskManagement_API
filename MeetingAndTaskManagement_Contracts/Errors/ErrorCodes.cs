@@ -17,7 +17,10 @@ namespace MeetingAndTaskManagement_Contracts.Errors
         public const string Forbidden = "FORBIDDEN";
         public const string NotFound = "NOT_FOUND";
         public const string EmailExists = "EMAIL_EXISTS";
+        public const string FileTypeNotAllowed = "FILE_TYPE_NOT_ALLOWED";
+        public const string FileTooLarge = "FILE_TOO_LARGE";
         public const string LastAdmin = "LAST_ADMIN";
+        public const string UserNotDeactivated = "USER_NOT_DEACTIVATED";
         public const string DepartmentRequired = "DEPARTMENT_REQUIRED";
         public const string UserInactive = "USER_INACTIVE";
         public const string InvalidParentDepartment = "INVALID_PARENT_DEPARTMENT";

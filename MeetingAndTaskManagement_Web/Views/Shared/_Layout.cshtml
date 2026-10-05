@@ -45,10 +45,7 @@
                 <partial name="_Sidebar" model="currentUser" />
             </nav>
             <main role="main" class="app-content p-3">
-                @if (TempData[MeetingAndTaskManagement_Web.Controllers.AccountController.SuccessMessageKey] is string successMessage)
-                {
-                    <div class="alert alert-success">@successMessage</div>
-                }
+                <partial name="_Flash" />
                 @RenderBody()
             </main>
         </div>
@@ -57,10 +54,7 @@
     {
         <div class="container">
             <main role="main" class="pb-3">
-                @if (TempData[MeetingAndTaskManagement_Web.Controllers.AccountController.SuccessMessageKey] is string successMessage)
-                {
-                    <div class="alert alert-success">@successMessage</div>
-                }
+                <partial name="_Flash" />
                 @RenderBody()
             </main>
         </div>

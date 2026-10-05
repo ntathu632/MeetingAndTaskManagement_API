@@ -1,0 +1,19 @@
+@model UserFormViewModel
+@{
+    ViewData["Title"] = "Thêm người dùng";
+}
+
+<h1 class="h4 mb-3">Thêm người dùng</h1>
+
+<div class="row">
+    <div class="col-lg-6">
+        <p class="small text-muted">Hệ thống tạo mật khẩu tạm và gửi email cho người dùng; họ phải đổi mật khẩu ở lần đăng nhập đầu tiên.</p>
+        <form asp-action="Create" method="post">
+            <partial name="_Form" model="Model" />
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

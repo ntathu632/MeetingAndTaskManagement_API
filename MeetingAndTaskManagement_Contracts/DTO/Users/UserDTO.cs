@@ -27,6 +27,9 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Users
         public bool? MustChangePassword { get; set; }
 
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? IsAnonymized { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public DateTime? CreatedAt { get; set; }
     }
 }

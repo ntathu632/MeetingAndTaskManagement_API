@@ -39,6 +39,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
             Assert.Null(user.Role);
             Assert.Null(user.IsActive);
             Assert.Null(user.MustChangePassword);
+            Assert.Null(user.IsAnonymized);
             Assert.Null(user.CreatedAt);
         }
 
@@ -56,6 +57,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
             Assert.Equal(false, user.IsActive);
             Assert.Equal("0900000000", user.PhoneNumber);
             Assert.Equal(true, user.MustChangePassword);
+            Assert.Equal(false, user.IsAnonymized);
         }
 
         [Theory]

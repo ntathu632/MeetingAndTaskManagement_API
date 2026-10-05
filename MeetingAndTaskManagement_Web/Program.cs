@@ -1,6 +1,7 @@
 using MeetingAndTaskManagement_Web.ApiClients;
 using MeetingAndTaskManagement_Web.Navigation;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Mvc.Authorization;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -20,6 +21,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     {
         options.LoginPath = "/Account/Login";
         options.LogoutPath = "/Account/Logout";
+        options.AccessDeniedPath = "/Error/AccessDenied";
         options.Cookie.HttpOnly = true;
         options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
         options.Cookie.SameSite = SameSiteMode.Lax;
@@ -35,6 +37,8 @@ builder.Services.AddHttpClient<ApiClient>(ConfigureApiClient)
 
 builder.Services.AddControllersWithViews(options =>
 {
+    // UC-01: truy cập trang nào khi chưa đăng nhập cũng chuyển về trang đăng nhập; trang công khai ghi [AllowAnonymous]
+    options.Filters.Add(new AuthorizeFilter());
     options.Filters.Add<ApiExceptionFilter>();
     options.Filters.Add<CurrentUserFilter>();
 });
@@ -46,7 +50,7 @@ var app = builder.Build();
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Home/Error");
+    app.UseExceptionHandler("/Error/ServerError");
     // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
@@ -54,10 +58,18 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 
+// 404 và các mã lỗi khác không có nội dung: hiển thị trang lỗi chung (SCR-29)
+app.UseStatusCodePagesWithReExecute("/Error/Index", "?statusCode={0}");
+
 app.UseRouting();
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Khu vực quản trị: /Admin/Departments, /Admin/Users...
+app.MapControllerRoute(
+    name: "areas",
+    pattern: "{area:exists}/{controller=Home}/{action=Index}/{id?}");
 
 app.MapControllerRoute(
     name: "default",
