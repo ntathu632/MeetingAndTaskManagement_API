@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 
 namespace MeetingAndTaskManagement_Web.ApiClients
@@ -15,6 +16,15 @@ namespace MeetingAndTaskManagement_Web.ApiClients
         public async Task<T> GetAsync<T>(string url)
         {
             using var response = await _httpClient.GetAsync(url);
+            return await ReadAsync<T>(response);
+        }
+
+        // Dùng ngay sau khi đăng nhập, lúc cookie xác thực chưa được ghi nên handler chưa có token để gắn
+        public async Task<T> GetAsync<T>(string url, string accessToken)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+            using var response = await _httpClient.SendAsync(request);
             return await ReadAsync<T>(response);
         }
 

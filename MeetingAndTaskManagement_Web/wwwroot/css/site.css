@@ -20,3 +20,69 @@ html {
 body {
   margin-bottom: 60px;
 }
+
+/* Mobile-first (NFR-USA-01): kiểu mặc định dành cho 360 px, các breakpoint dùng min-width để mở rộng dần */
+
+/* Header: tên hệ thống và tên người dùng dài phải co lại, không làm trang cuộn ngang */
+.app-header-brand {
+  min-width: 0;
+}
+
+.app-header-brand .navbar-brand {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-right: 0;
+}
+
+.app-account-toggle {
+  max-width: 9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Layout có thanh bên (chỉ khi đã đăng nhập): điện thoại xếp dọc, thanh bên mở bằng nút ☰ */
+.app-shell {
+  min-height: calc(100vh - 56px - 60px);
+}
+
+.app-content {
+  min-width: 0;
+}
+
+.app-sidebar .nav-link {
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+}
+
+.app-sidebar .nav-link.active {
+  background-color: #e9ecef;
+}
+
+/* Máy tính bảng dọc (≥ 768 px): thanh bên cố định bên trái */
+@media (min-width: 768px) {
+  .app-shell {
+    display: flex;
+  }
+
+  .app-sidebar {
+    flex: 0 0 13rem;
+  }
+
+  .app-sidebar .nav-link {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+
+  .app-account-toggle {
+    max-width: 16rem;
+  }
+}
+
+/* Máy tính bảng ngang, máy tính (≥ 992 px) */
+@media (min-width: 992px) {
+  .app-sidebar {
+    flex-basis: 15rem;
+  }
+}

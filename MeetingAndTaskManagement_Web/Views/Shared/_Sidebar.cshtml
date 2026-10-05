@@ -1,0 +1,36 @@
+@using MeetingAndTaskManagement_Contracts.DTO.Auth
+@using MeetingAndTaskManagement_Web.Navigation
+@model CurrentUserDTO
+@inject PageAvailability PageAvailability
+@{
+    var currentArea = ViewContext.RouteData.Values["area"] as string;
+    var currentController = ViewContext.RouteData.Values["controller"] as string;
+}
+
+@foreach (var group in MenuBuilder.Build(Model))
+{
+    @if (group.Title != null)
+    {
+        <div class="sidebar-heading text-uppercase text-muted small px-3 pt-3 pb-1">@group.Title</div>
+    }
+    <ul class="nav flex-column">
+        @foreach (var item in group.Items)
+        {
+            // Trang chưa được làm thì không có link: hiện mờ, tự bật khi có trang
+            var url = PageAvailability.Exists(item.Controller, item.Action, item.Area)
+                ? Url.Action(item.Action, item.Controller, new { area = item.Area })
+                : null;
+            var isActive = url != null && item.Controller == currentController && item.Area == currentArea;
+            <li class="nav-item">
+                @if (url != null)
+                {
+                    <a class="nav-link px-3 @(isActive ? "active fw-semibold" : "text-dark")" href="@url">@item.Label</a>
+                }
+                else
+                {
+                    <span class="nav-link px-3 disabled" aria-disabled="true">@item.Label</span>
+                }
+            </li>
+        }
+    </ul>
+}
