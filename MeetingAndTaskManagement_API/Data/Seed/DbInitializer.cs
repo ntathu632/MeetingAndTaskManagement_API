@@ -26,6 +26,8 @@ namespace MeetingAndTaskManagement_API.Data.Seed
             await SeedRolesAsync(roleManager);
             var admin = await SeedAdminAsync(userManager);
             await SeedDepartmentsAsync(context, admin.Id);
+            await SeedEquipmentAsync(context, admin.Id);
+            await SeedRoomsAsync(context, admin.Id);
             await SeedDemoUsersAsync(context, userManager, admin.Id);
         }
 
@@ -71,6 +73,49 @@ namespace MeetingAndTaskManagement_API.Data.Seed
                 new Department { Code = "BGD", Name = "Ban Giám đốc", CreatedBy = adminId },
                 new Department { Code = TechnicalDepartmentCode, Name = "Phòng Kỹ thuật", CreatedBy = adminId },
                 new Department { Code = "KD", Name = "Phòng Kinh doanh", CreatedBy = adminId });
+            await context.SaveChangesAsync();
+        }
+
+        // BR-ROOM-03: danh mục thiết bị khởi tạo
+        private static async Task SeedEquipmentAsync(AppDbContext context, int adminId)
+        {
+            if (await context.Equipment.AnyAsync())
+            {
+                return;
+            }
+
+            string[] names = ["Máy chiếu", "TV", "Loa", "Bảng viết", "Thiết bị họp trực tuyến"];
+            context.Equipment.AddRange(names.Select(name => new Equipment { Name = name, CreatedBy = adminId }));
+            await context.SaveChangesAsync();
+        }
+
+        // BR-SYS-02: phòng họp demo, tên theo cỡ S/M/L/XL
+        private static async Task SeedRoomsAsync(AppDbContext context, int adminId)
+        {
+            if (await context.Rooms.AnyAsync())
+            {
+                return;
+            }
+
+            var equipment = await context.Equipment.ToDictionaryAsync(e => e.Name, e => e.Id);
+            Room Create(string name, string location, int capacity, params string[] equipmentNames) => new()
+            {
+                Name = name,
+                Location = location,
+                Capacity = capacity,
+                CreatedBy = adminId,
+                RoomEquipments = equipmentNames.Select(n => new RoomEquipment { EquipmentId = equipment[n] }).ToList()
+            };
+
+            context.Rooms.AddRange(
+                Create("Phòng S1", "Tầng trệt", 6, "TV"),
+                Create("Phòng S2", "Tầng trệt", 6, "TV", "Bảng viết"),
+                Create("Phòng S3", "Tầng trệt", 6, "TV", "Bảng viết"),
+                Create("Phòng M1", "Tầng 1", 15, "Máy chiếu", "Bảng viết", "Thiết bị họp trực tuyến"),
+                Create("Phòng M2", "Tầng 1", 15, "Máy chiếu", "Bảng viết", "Thiết bị họp trực tuyến"),
+                Create("Phòng L1", "Tầng 2", 30, "Máy chiếu", "Loa", "Bảng viết", "Thiết bị họp trực tuyến"),
+                Create("Phòng L2", "Tầng 2", 30, "Máy chiếu", "Loa", "Bảng viết", "Thiết bị họp trực tuyến"),
+                Create("Phòng XL", "Tầng trệt", 60, "Máy chiếu", "Loa", "Thiết bị họp trực tuyến"));
             await context.SaveChangesAsync();
         }
 

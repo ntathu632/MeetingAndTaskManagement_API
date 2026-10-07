@@ -30,6 +30,8 @@ namespace MeetingAndTaskManagement_API.Exceptions
             [ErrorCodes.InvalidParentDepartment] = (StatusCodes.Status400BadRequest, "Phòng ban cha không hợp lệ"),
             [ErrorCodes.DepartmentCodeExists] = (StatusCodes.Status409Conflict, "Mã phòng ban đã tồn tại"),
             [ErrorCodes.DepartmentNotEmpty] = (StatusCodes.Status409Conflict, "Phòng ban còn thành viên hoặc phòng ban con"),
+            [ErrorCodes.EquipmentNameExists] = (StatusCodes.Status409Conflict, "Tên thiết bị đã tồn tại"),
+            [ErrorCodes.RoomNameExists] = (StatusCodes.Status409Conflict, "Tên phòng họp đã tồn tại"),
             [ErrorCodes.InternalError] = (StatusCodes.Status500InternalServerError, "Đã có lỗi xảy ra, vui lòng thử lại")
         };
 

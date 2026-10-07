@@ -1,0 +1,44 @@
+@model List<MeetingAndTaskManagement_Contracts.DTO.Rooms.EquipmentDTO>
+@{
+    ViewData["Title"] = "Danh mục thiết bị";
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h4 mb-0">Thiết bị phòng họp</h1>
+    <a class="btn btn-primary" asp-action="Create">Thêm thiết bị</a>
+</div>
+
+@if (Model.Count == 0)
+{
+    <p class="text-muted">Chưa có thiết bị nào trong danh mục.</p>
+}
+else
+{
+    <ul class="list-group">
+        @foreach (var item in Model)
+        {
+            <li class="list-group-item">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="fw-semibold">@item.Name</span>
+                    @if (!item.IsActive)
+                    {
+                        <span class="badge bg-warning text-dark">Ngừng dùng</span>
+                    }
+                </div>
+                <div class="d-flex flex-wrap gap-2 mt-2">
+                    <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@item.Id">Sửa tên</a>
+                    @if (item.IsActive)
+                    {
+                        <a class="btn btn-outline-warning btn-sm" asp-action="ConfirmDeactivate" asp-route-id="@item.Id">Ngừng dùng</a>
+                    }
+                    else
+                    {
+                        <form asp-action="Activate" asp-route-id="@item.Id" method="post" class="d-inline">
+                            <button type="submit" class="btn btn-outline-success btn-sm">Dùng lại</button>
+                        </form>
+                    }
+                </div>
+            </li>
+        }
+    </ul>
+}

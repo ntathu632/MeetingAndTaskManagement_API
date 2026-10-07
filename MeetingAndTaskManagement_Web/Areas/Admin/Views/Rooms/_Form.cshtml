@@ -1,0 +1,53 @@
+@model RoomFormViewModel
+
+<div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+<div class="mb-3">
+    <label asp-for="Name" class="form-label"></label>
+    <input asp-for="Name" class="form-control" maxlength="100" autocomplete="off" />
+    <span asp-validation-for="Name" class="text-danger"></span>
+</div>
+<div class="mb-3">
+    <label asp-for="Location" class="form-label"></label>
+    <input asp-for="Location" class="form-control" maxlength="200" autocomplete="off" />
+    <span asp-validation-for="Location" class="text-danger"></span>
+    <div class="form-text">Ví dụ: Tầng 2, khu B.</div>
+</div>
+<div class="mb-3">
+    <label asp-for="Capacity" class="form-label"></label>
+    <input asp-for="Capacity" type="number" inputmode="numeric" min="1" max="500" class="form-control" />
+    <span asp-validation-for="Capacity" class="text-danger"></span>
+    <div class="form-text">Từ 1 đến 500 người.</div>
+</div>
+<fieldset class="mb-3">
+    <legend class="form-label fs-6">Thiết bị</legend>
+    @if (Model.EquipmentOptions.Count == 0)
+    {
+        <p class="small text-muted mb-0">Chưa có thiết bị nào trong danh mục.</p>
+    }
+    else
+    {
+        <div class="row g-2">
+            @foreach (var option in Model.EquipmentOptions)
+            {
+                <div class="col-12 col-sm-6">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="SelectedEquipmentIds" value="@option.Id"
+                               id="equipment-@option.Id" checked="@Model.SelectedEquipmentIds.Contains(option.Id)" />
+                        <label class="form-check-label" for="equipment-@option.Id">
+                            @option.Name
+                            @if (!option.IsActive)
+                            {
+                                <span class="small text-muted">(đã ngừng dùng)</span>
+                            }
+                        </label>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</fieldset>
+<div class="d-flex flex-column flex-sm-row gap-2">
+    <button type="submit" class="btn btn-primary">Lưu</button>
+    <a class="btn btn-outline-secondary" asp-action="Index">Hủy</a>
+</div>
