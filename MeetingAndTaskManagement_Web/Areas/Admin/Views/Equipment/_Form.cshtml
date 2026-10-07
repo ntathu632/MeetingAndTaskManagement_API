@@ -1,0 +1,14 @@
+@model EquipmentFormViewModel
+
+<div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+<div class="mb-3">
+    <label asp-for="Name" class="form-label"></label>
+    <input asp-for="Name" class="form-control" maxlength="100" autocomplete="off" />
+    <span asp-validation-for="Name" class="text-danger"></span>
+    <div class="form-text">2–100 ký tự, không trùng tên thiết bị khác.</div>
+</div>
+<div class="d-flex flex-column flex-sm-row gap-2">
+    <button type="submit" class="btn btn-primary">Lưu</button>
+    <a class="btn btn-outline-secondary" asp-action="Index">Hủy</a>
+</div>

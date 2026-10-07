@@ -26,6 +26,8 @@ namespace MeetingAndTaskManagement_Contracts.Errors
         public const string InvalidParentDepartment = "INVALID_PARENT_DEPARTMENT";
         public const string DepartmentCodeExists = "DEPARTMENT_CODE_EXISTS";
         public const string DepartmentNotEmpty = "DEPARTMENT_NOT_EMPTY";
+        public const string EquipmentNameExists = "EQUIPMENT_NAME_EXISTS";
+        public const string RoomNameExists = "ROOM_NAME_EXISTS";
         public const string InternalError = "INTERNAL_ERROR";
     }
 }

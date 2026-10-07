@@ -23,6 +23,9 @@ namespace MeetingAndTaskManagement_API.Data
 
         public DbSet<Department> Departments { get; set; }
         public DbSet<RefreshToken> RefreshTokens { get; set; }
+        public DbSet<Room> Rooms { get; set; }
+        public DbSet<Equipment> Equipment { get; set; }
+        public DbSet<RoomEquipment> RoomEquipments { get; set; }
 
         protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
         {

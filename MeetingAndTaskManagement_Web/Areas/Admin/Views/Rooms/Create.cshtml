@@ -1,0 +1,18 @@
+@model RoomFormViewModel
+@{
+    ViewData["Title"] = "Thêm phòng họp";
+}
+
+<h1 class="h4 mb-3">Thêm phòng họp</h1>
+
+<div class="row">
+    <div class="col-lg-6">
+        <form asp-action="Create" method="post">
+            <partial name="_Form" model="Model" />
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
