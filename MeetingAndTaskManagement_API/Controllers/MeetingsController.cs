@@ -1,0 +1,142 @@
+using System.IdentityModel.Tokens.Jwt;
+using MeetingAndTaskManagement_API.Exceptions;
+using MeetingAndTaskManagement_API.Services.Meetings;
+using MeetingAndTaskManagement_Contracts.DTO;
+using MeetingAndTaskManagement_Contracts.DTO.Meetings;
+using MeetingAndTaskManagement_Contracts.Enums;
+using MeetingAndTaskManagement_Contracts.Errors;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace MeetingAndTaskManagement_API.Controllers
+{
+    [ApiController]
+    [Route("api/v1/meetings")]
+    [Authorize]
+    public class MeetingsController : ControllerBase
+    {
+        private readonly IMeetingService _meetingService;
+
+        public MeetingsController(IMeetingService meetingService)
+        {
+            _meetingService = meetingService;
+        }
+
+        // FR-MTG-01, 02, 18
+        [HttpPost]
+        public async Task<ActionResult<MeetingCreatedDTO>> Create(CreateMeetingRequestDTO request)
+        {
+            var result = await _meetingService.CreateAsync(GetUserId(), request);
+            Response.Headers.ETag = result.ETag;
+            return CreatedAtAction(nameof(Get), new { id = result.Meeting.Id }, result.Meeting);
+        }
+
+        // FR-MTG-10
+        [HttpGet]
+        public async Task<ActionResult<PagedResultDTO<MeetingListItemDTO>>> GetList([FromQuery] MeetingQueryDTO query)
+        {
+            return Ok(await _meetingService.GetListAsync(GetUserId(), User.IsInRole(nameof(Role.Admin)), query));
+        }
+
+        // FR-MTG-11
+        [HttpGet("{id:int}")]
+        public async Task<ActionResult<MeetingDTO>> Get(int id)
+        {
+            var result = await _meetingService.GetAsync(id, GetUserId(), User.IsInRole(nameof(Role.Admin)));
+            Response.Headers.ETag = result.ETag;
+            return Ok(result.Meeting);
+        }
+
+        // FR-MTG-07, 21: bắt buộc If-Match (SRS 8.1); thiếu thì 428, không khớp thì 412
+        [HttpPut("{id:int}")]
+        public async Task<ActionResult<MeetingDTO>> Update(int id, UpdateMeetingRequestDTO request)
+        {
+            var result = await _meetingService.UpdateAsync(id, GetUserId(), User.IsInRole(nameof(Role.Admin)), GetExpectedRowVersion(), request);
+            Response.Headers.ETag = result.ETag;
+            return Ok(result.Meeting);
+        }
+
+        // FR-MTG-19: bắt đầu (Scheduled → InProgress); bắt buộc If-Match
+        [HttpPost("{id:int}/start")]
+        public async Task<ActionResult<MeetingDTO>> Start(int id)
+        {
+            return await RespondAsync(_meetingService.StartAsync(id, GetUserId(), IsAdmin(), GetExpectedRowVersion()));
+        }
+
+        // FR-MTG-19: kết thúc (InProgress → Closed), khóa agenda, biên bản, điểm danh; bắt buộc If-Match
+        [HttpPost("{id:int}/close")]
+        public async Task<ActionResult<MeetingDTO>> Close(int id)
+        {
+            return await RespondAsync(_meetingService.CloseAsync(id, GetUserId(), IsAdmin(), GetExpectedRowVersion()));
+        }
+
+        // FR-MTG-19: mở lại (Closed → InProgress); bắt buộc If-Match
+        [HttpPost("{id:int}/reopen")]
+        public async Task<ActionResult<MeetingDTO>> Reopen(int id)
+        {
+            return await RespondAsync(_meetingService.ReopenAsync(id, GetUserId(), IsAdmin(), GetExpectedRowVersion()));
+        }
+
+        // FR-MTG-08: hủy (Scheduled → Cancelled), bắt buộc lý do; bắt buộc If-Match
+        [HttpPost("{id:int}/cancel")]
+        public async Task<ActionResult<MeetingDTO>> Cancel(int id, CancelMeetingRequestDTO request)
+        {
+            return await RespondAsync(_meetingService.CancelAsync(id, GetUserId(), IsAdmin(), GetExpectedRowVersion(), request));
+        }
+
+        // FR-MTG-18: gửi lời mời từ Nháp (Draft → Scheduled); bắt buộc If-Match
+        [HttpPost("{id:int}/publish")]
+        public async Task<ActionResult<MeetingDTO>> Publish(int id)
+        {
+            var result = await _meetingService.PublishAsync(id, GetUserId(), User.IsInRole(nameof(Role.Admin)), GetExpectedRowVersion());
+            Response.Headers.ETag = result.ETag;
+            return Ok(result.Meeting);
+        }
+
+        // FR-MTG-18: xóa hẳn cuộc họp Nháp; bắt buộc If-Match
+        [HttpDelete("{id:int}")]
+        public async Task<IActionResult> DeleteDraft(int id)
+        {
+            await _meetingService.DeleteDraftAsync(id, GetUserId(), User.IsInRole(nameof(Role.Admin)), GetExpectedRowVersion());
+            return NoContent();
+        }
+
+        private bool IsAdmin() => User.IsInRole(nameof(Role.Admin));
+
+        // Trả 200 kèm chi tiết cuộc họp và ETag mới
+        private async Task<ActionResult<MeetingDTO>> RespondAsync(Task<MeetingGetResult> action)
+        {
+            var result = await action;
+            Response.Headers.ETag = result.ETag;
+            return Ok(result.Meeting);
+        }
+
+        private byte[] GetExpectedRowVersion()
+        {
+            var header = Request.Headers.IfMatch.ToString();
+            if (string.IsNullOrWhiteSpace(header))
+            {
+                throw new AppException(ErrorCodes.PreconditionRequired);
+            }
+
+            var value = header.Trim();
+            if (value.StartsWith("W/", StringComparison.Ordinal))
+            {
+                value = value[2..];
+            }
+            value = value.Trim('"');
+
+            var buffer = new byte[16];
+            return Convert.TryFromBase64String(value, buffer, out var written) && written == 8
+                ? buffer[..written]
+                : throw new AppException(ErrorCodes.ValidationError, "Giá trị If-Match không hợp lệ");
+        }
+
+        private int GetUserId()
+        {
+            return int.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var userId)
+                ? userId
+                : throw new AppException(ErrorCodes.Unauthorized);
+        }
+    }
+}

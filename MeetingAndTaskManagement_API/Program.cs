@@ -7,11 +7,13 @@ using MeetingAndTaskManagement_API.Middlewares;
 using MeetingAndTaskManagement_API.Models.Domain;
 using MeetingAndTaskManagement_API.Options;
 using MeetingAndTaskManagement_API.Repositories.Auth;
+using MeetingAndTaskManagement_API.Repositories.Meetings;
 using MeetingAndTaskManagement_API.Repositories.Rooms;
 using MeetingAndTaskManagement_API.Repositories.Users;
 using MeetingAndTaskManagement_API.Services.Auth;
 using MeetingAndTaskManagement_API.Services.Email;
 using MeetingAndTaskManagement_API.Services.Files;
+using MeetingAndTaskManagement_API.Services.Meetings;
 using MeetingAndTaskManagement_API.Services.Rooms;
 using MeetingAndTaskManagement_API.Services.Users;
 using MeetingAndTaskManagement_Contracts.Errors;
@@ -111,6 +113,7 @@ builder.Services.AddScoped<IDepartmentRepository, SQLDepartmentRepository>();
 builder.Services.AddScoped<IUserRepository, SQLUserRepository>();
 builder.Services.AddScoped<IEquipmentRepository, SQLEquipmentRepository>();
 builder.Services.AddScoped<IRoomRepository, SQLRoomRepository>();
+builder.Services.AddScoped<IMeetingRepository, SQLMeetingRepository>();
 
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IUserAuthStateService, UserAuthStateService>();
@@ -121,6 +124,8 @@ builder.Services.AddScoped<IUserAccountService, UserAccountService>();
 builder.Services.AddScoped<IProfileService, ProfileService>();
 builder.Services.AddScoped<IEquipmentService, EquipmentService>();
 builder.Services.AddScoped<IRoomService, RoomService>();
+builder.Services.AddScoped<IMeetingService, MeetingService>();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IAvatarStorage, LocalAvatarStorage>();
 builder.Services.AddScoped<ISessionRevocationService, SessionRevocationService>();
 
@@ -132,6 +137,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<AppExceptionHandler>();
 
 builder.Services.AddControllers(options => options.Filters.Add<PasswordChangeRequiredFilter>())
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()))
     .ConfigureApiBehaviorOptions(options =>
         options.InvalidModelStateResponseFactory = AppProblemDetails.CreateValidationResponse);
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle

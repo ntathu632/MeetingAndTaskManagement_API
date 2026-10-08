@@ -28,6 +28,13 @@ namespace MeetingAndTaskManagement_Contracts.Errors
         public const string DepartmentNotEmpty = "DEPARTMENT_NOT_EMPTY";
         public const string EquipmentNameExists = "EQUIPMENT_NAME_EXISTS";
         public const string RoomNameExists = "ROOM_NAME_EXISTS";
+        public const string RoomInactive = "ROOM_INACTIVE";
+        public const string RoomConflict = "ROOM_CONFLICT";
+        public const string TooManyParticipants = "TOO_MANY_PARTICIPANTS";
+        public const string MeetingNotEditable = "MEETING_NOT_EDITABLE";
+        public const string ConcurrencyConflict = "CONCURRENCY_CONFLICT";
+        public const string PreconditionRequired = "PRECONDITION_REQUIRED";
+        public const string InvalidStatusTransition = "INVALID_STATUS_TRANSITION";
         public const string InternalError = "INTERNAL_ERROR";
     }
 }
