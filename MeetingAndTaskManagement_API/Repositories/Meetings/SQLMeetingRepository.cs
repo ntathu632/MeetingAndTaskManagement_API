@@ -1,0 +1,208 @@
+using MeetingAndTaskManagement_API.Data;
+using MeetingAndTaskManagement_API.Models.Domain;
+using MeetingAndTaskManagement_Contracts.Enums;
+using Microsoft.EntityFrameworkCore;
+
+namespace MeetingAndTaskManagement_API.Repositories.Meetings
+{
+    public class SQLMeetingRepository : IMeetingRepository
+    {
+        // BR-MTG-02: Nháp và Đã hủy không giữ phòng
+        private static readonly MeetingStatus[] RoomHoldingStatuses =
+        {
+            MeetingStatus.Scheduled, MeetingStatus.InProgress, MeetingStatus.Closed
+        };
+
+        private readonly AppDbContext _dbContext;
+
+        public SQLMeetingRepository(AppDbContext dbContext)
+        {
+            _dbContext = dbContext;
+        }
+
+        public async Task<(List<MeetingListRow> Items, int TotalItems)> SearchAsync(MeetingSearchCriteria criteria)
+        {
+            var userId = criteria.UserId;
+            var query = _dbContext.Meetings.AsNoTracking();
+
+            // Chỉ trả cuộc họp người dùng xem được (3B.1); Nháp chỉ người tổ chức, chủ trì, thư ký thấy
+            query = criteria.Scope switch
+            {
+                MeetingListScope.Upcoming => query.Where(m =>
+                    (m.Status == MeetingStatus.Scheduled || m.Status == MeetingStatus.InProgress)
+                    && (m.OrganizerId == userId || m.ChairId == userId || m.SecretaryId == userId
+                        || m.Participants.Any(p => p.UserId == userId))),
+                MeetingListScope.Past => query.Where(m =>
+                    (m.Status == MeetingStatus.Closed || m.Status == MeetingStatus.Cancelled)
+                    && (m.OrganizerId == userId || m.ChairId == userId || m.SecretaryId == userId
+                        || m.Participants.Any(p => p.UserId == userId))),
+                MeetingListScope.Organized => query.Where(m =>
+                    m.OrganizerId == userId && m.Status != MeetingStatus.Draft),
+                MeetingListScope.Invited => query.Where(m =>
+                    m.OrganizerId != userId && m.Status != MeetingStatus.Draft
+                    && m.Participants.Any(p => p.UserId == userId)),
+                MeetingListScope.Drafts => query.Where(m =>
+                    m.Status == MeetingStatus.Draft
+                    && (m.OrganizerId == userId || m.ChairId == userId || m.SecretaryId == userId)),
+                _ => query
+            };
+
+            if (criteria.From != null)
+            {
+                query = query.Where(m => m.StartTime >= criteria.From);
+            }
+            if (criteria.To != null)
+            {
+                query = query.Where(m => m.StartTime < criteria.To);
+            }
+            if (criteria.Status != null)
+            {
+                query = query.Where(m => m.Status == criteria.Status);
+            }
+            if (!string.IsNullOrWhiteSpace(criteria.Keyword))
+            {
+                var keyword = criteria.Keyword.Trim();
+                query = query.Where(m => m.Title.Contains(keyword) || (m.Description != null && m.Description.Contains(keyword)));
+            }
+
+            var totalItems = await query.CountAsync();
+
+            var ordered = (criteria.SortBy, criteria.Descending) switch
+            {
+                (MeetingSortField.Title, true) => query.OrderByDescending(m => m.Title),
+                (MeetingSortField.Title, false) => query.OrderBy(m => m.Title),
+                (_, true) => query.OrderByDescending(m => m.StartTime),
+                _ => query.OrderBy(m => m.StartTime)
+            };
+
+            var items = await ordered
+                .ThenBy(m => m.Id)
+                .Skip((criteria.Page - 1) * criteria.PageSize)
+                .Take(criteria.PageSize)
+                .Select(m => new MeetingListRow(
+                    m.Id,
+                    m.Title,
+                    m.StartTime,
+                    m.EndTime,
+                    m.Type,
+                    m.RoomId,
+                    m.Room == null ? null : m.Room.Name,
+                    m.Status,
+                    m.IsPrivate,
+                    m.SeriesId,
+                    m.Organizer,
+                    m.Participants.Count,
+                    m.Participants.Where(p => p.UserId == userId).Select(p => (ParticipantResponse?)p.Response).FirstOrDefault()))
+                .ToListAsync();
+
+            return (items, totalItems);
+        }
+
+        public Task<Meeting?> GetByIdAsync(int id)
+        {
+            return _dbContext.Meetings.AsNoTracking()
+                .Include(m => m.Room)
+                .Include(m => m.Organizer)
+                .Include(m => m.Chair)
+                .Include(m => m.Secretary)
+                .Include(m => m.Participants).ThenInclude(p => p.User)
+                .Include(m => m.AgendaItems).ThenInclude(a => a.Presenter)
+                .AsSplitQuery()
+                .FirstOrDefaultAsync(m => m.Id == id);
+        }
+
+        public Task<Meeting?> GetTrackedByIdAsync(int id)
+        {
+            return _dbContext.Meetings
+                .Include(m => m.Participants)
+                .Include(m => m.AgendaItems)
+                .FirstOrDefaultAsync(m => m.Id == id);
+        }
+
+        public Task<Room?> GetRoomAsync(int roomId)
+        {
+            return _dbContext.Rooms.AsNoTracking().FirstOrDefaultAsync(r => r.Id == roomId);
+        }
+
+        public Task<List<AppUser>> GetUsersByIdsAsync(IReadOnlyCollection<int> ids)
+        {
+            return _dbContext.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).ToListAsync();
+        }
+
+        public Task<List<int>> GetExistingDepartmentIdsAsync(IReadOnlyCollection<int> ids)
+        {
+            return _dbContext.Departments.AsNoTracking().Where(d => ids.Contains(d.Id)).Select(d => d.Id).ToListAsync();
+        }
+
+        public Task<List<int>> GetActiveDepartmentMemberIdsAsync(IReadOnlyCollection<int> departmentIds)
+        {
+            return _dbContext.Users.AsNoTracking()
+                .Where(u => u.IsActive && u.DepartmentId != null && departmentIds.Contains(u.DepartmentId.Value))
+                .Select(u => u.Id)
+                .ToListAsync();
+        }
+
+        public Task<bool> HasRoomConflictAsync(int roomId, DateTime start, DateTime end, int? excludeMeetingId = null)
+        {
+            return _dbContext.Meetings.AsNoTracking().AnyAsync(m =>
+                m.RoomId == roomId
+                && (excludeMeetingId == null || m.Id != excludeMeetingId)
+                && RoomHoldingStatuses.Contains(m.Status)
+                && m.StartTime < end
+                && start < m.EndTime);
+        }
+
+        public Task<List<Room>> FindAvailableRoomsAsync(DateTime start, DateTime end, int minCapacity, int limit)
+        {
+            return _dbContext.Rooms.AsNoTracking()
+                .Where(r => r.IsActive
+                    && r.Capacity >= minCapacity
+                    && !_dbContext.Meetings.Any(m =>
+                        m.RoomId == r.Id
+                        && RoomHoldingStatuses.Contains(m.Status)
+                        && m.StartTime < end
+                        && start < m.EndTime))
+                .OrderBy(r => r.Capacity).ThenBy(r => r.Name)
+                .Take(limit)
+                .ToListAsync();
+        }
+
+        public async Task<T> RunWithRoomLockAsync<T>(int? roomId, Func<Task<T>> action)
+        {
+            if (roomId == null)
+            {
+                return await action();
+            }
+
+            await using var transaction = await _dbContext.Database.BeginTransactionAsync();
+            await _dbContext.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM Rooms WITH (UPDLOCK, ROWLOCK) WHERE Id = {roomId.Value}");
+            var result = await action();
+            await transaction.CommitAsync();
+            return result;
+        }
+
+        public void Add(Meeting meeting)
+        {
+            _dbContext.Meetings.Add(meeting);
+        }
+
+        public void Remove(Meeting meeting)
+        {
+            _dbContext.MeetingParticipants.RemoveRange(meeting.Participants);
+            _dbContext.MeetingAgendaItems.RemoveRange(meeting.AgendaItems);
+            _dbContext.Meetings.Remove(meeting);
+        }
+
+        public async Task SaveChangesAsync()
+        {
+            try
+            {
+                await _dbContext.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                throw new ConcurrencyConflictException();
+            }
+        }
+    }
+}

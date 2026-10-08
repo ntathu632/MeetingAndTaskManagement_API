@@ -26,6 +26,10 @@ namespace MeetingAndTaskManagement_API.Data
         public DbSet<Room> Rooms { get; set; }
         public DbSet<Equipment> Equipment { get; set; }
         public DbSet<RoomEquipment> RoomEquipments { get; set; }
+        public DbSet<MeetingSeries> MeetingSeries { get; set; }
+        public DbSet<Meeting> Meetings { get; set; }
+        public DbSet<MeetingParticipant> MeetingParticipants { get; set; }
+        public DbSet<MeetingAgendaItem> MeetingAgendaItems { get; set; }
 
         protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
         {

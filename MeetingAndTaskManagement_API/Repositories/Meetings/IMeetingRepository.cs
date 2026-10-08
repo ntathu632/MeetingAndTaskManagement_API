@@ -1,0 +1,71 @@
+using MeetingAndTaskManagement_API.Models.Domain;
+using MeetingAndTaskManagement_Contracts.Enums;
+
+namespace MeetingAndTaskManagement_API.Repositories.Meetings
+{
+    public enum MeetingSortField
+    {
+        StartTime,
+        Title
+    }
+
+    // From/To là thời điểm UTC: From gồm, To không gồm (service đã đổi từ ngày sang thời điểm)
+    public record MeetingSearchCriteria(
+        int UserId,
+        MeetingListScope Scope,
+        DateTime? From,
+        DateTime? To,
+        MeetingStatus? Status,
+        string? Keyword,
+        MeetingSortField SortBy,
+        bool Descending,
+        int Page,
+        int PageSize);
+
+    // Một dòng danh sách: các cột cần hiển thị, đã nối sẵn phòng, người tổ chức, số người tham dự và phản hồi của người đang xem
+    public record MeetingListRow(
+        int Id,
+        string Title,
+        DateTime StartTime,
+        DateTime EndTime,
+        MeetingType Type,
+        int? RoomId,
+        string? RoomName,
+        MeetingStatus Status,
+        bool IsPrivate,
+        int? SeriesId,
+        AppUser Organizer,
+        int ParticipantCount,
+        ParticipantResponse? MyResponse);
+
+    // Bản ghi đã bị người khác sửa giữa lúc đọc và lúc lưu (RowVersion không khớp)
+    public class ConcurrencyConflictException : Exception
+    {
+    }
+
+    public interface IMeetingRepository
+    {
+        // FR-MTG-10: chỉ trả cuộc họp người dùng xem được theo phạm vi
+        Task<(List<MeetingListRow> Items, int TotalItems)> SearchAsync(MeetingSearchCriteria criteria);
+        // Kèm phòng, người tổ chức/chủ trì/thư ký, người tham dự (và người dùng), agenda (và người trình bày)
+        Task<Meeting?> GetByIdAsync(int id);
+        // Có theo dõi thay đổi, kèm người tham dự; dùng khi sửa
+        Task<Meeting?> GetTrackedByIdAsync(int id);
+        Task<Room?> GetRoomAsync(int roomId);
+        Task<List<AppUser>> GetUsersByIdsAsync(IReadOnlyCollection<int> ids);
+        Task<List<int>> GetExistingDepartmentIdsAsync(IReadOnlyCollection<int> ids);
+        // BR-MTG-08: thành viên đang hoạt động trực tiếp của các phòng ban
+        Task<List<int>> GetActiveDepartmentMemberIdsAsync(IReadOnlyCollection<int> departmentIds);
+        // BR-MTG-02: có cuộc họp khác giữ phòng trong khoảng thời gian này không
+        // excludeMeetingId: bỏ qua chính cuộc họp đang sửa
+        Task<bool> HasRoomConflictAsync(int roomId, DateTime start, DateTime end, int? excludeMeetingId = null);
+        // FR-ROOM-04: phòng đang hoạt động, không trùng lịch, sức chứa đủ, sắp xếp theo sức chứa tăng dần
+        Task<List<Room>> FindAvailableRoomsAsync(DateTime start, DateTime end, int minCapacity, int limit);
+        // BR-MTG-02: khóa bản ghi phòng trong một transaction để hai yêu cầu đồng thời không cùng được lưu
+        Task<T> RunWithRoomLockAsync<T>(int? roomId, Func<Task<T>> action);
+        void Add(Meeting meeting);
+        // Xóa hẳn cuộc họp Nháp cùng người tham dự và agenda (BR-MTG-14); các khóa ngoại không xóa dây chuyền nên phải xóa từng bảng con
+        void Remove(Meeting meeting);
+        Task SaveChangesAsync();
+    }
+}
