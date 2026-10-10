@@ -39,6 +39,9 @@ namespace MeetingAndTaskManagement_API.Exceptions
             [ErrorCodes.ConcurrencyConflict] = (StatusCodes.Status412PreconditionFailed, "Dữ liệu vừa được người khác cập nhật"),
             [ErrorCodes.PreconditionRequired] = (StatusCodes.Status428PreconditionRequired, "Thiếu thông tin phiên bản dữ liệu"),
             [ErrorCodes.InvalidStatusTransition] = (StatusCodes.Status409Conflict, "Không thể chuyển sang trạng thái này"),
+            [ErrorCodes.MeetingClosed] = (StatusCodes.Status409Conflict, "Cuộc họp không còn nhận phản hồi"),
+            [ErrorCodes.CannotRemoveKeyParticipant] = (StatusCodes.Status409Conflict, "Không thể bớt người tổ chức, chủ trì hoặc thư ký khỏi cuộc họp"),
+            [ErrorCodes.MeetingWarnings] = (StatusCodes.Status409Conflict, "Cuộc họp có cảnh báo cần xác nhận"),
             [ErrorCodes.InternalError] = (StatusCodes.Status500InternalServerError, "Đã có lỗi xảy ra, vui lòng thử lại")
         };
 

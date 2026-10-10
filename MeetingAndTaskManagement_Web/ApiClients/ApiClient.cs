@@ -1,11 +1,20 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace MeetingAndTaskManagement_Web.ApiClients
 {
     // Typed HttpClient gọi MeetingAndTaskManagement_API; token do ApiTokenHandler gắn
     public class ApiClient
     {
+        // Giống mặc định của HttpClient (camelCase, không phân biệt hoa thường) và thêm enum dạng chuỗi,
+        // khớp với cách API ghi enum (SRS 8.3: "status": "Scheduled")
+        private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+        {
+            Converters = { new JsonStringEnumConverter() }
+        };
+
         private readonly HttpClient _httpClient;
 
         public ApiClient(HttpClient httpClient)
@@ -30,20 +39,26 @@ namespace MeetingAndTaskManagement_Web.ApiClients
 
         public async Task<T> PostAsync<T>(string url, object? body = null)
         {
-            using var response = await _httpClient.PostAsJsonAsync(url, body);
+            using var response = await _httpClient.PostAsJsonAsync(url, body, JsonOptions);
             return await ReadAsync<T>(response);
         }
 
         public async Task PostAsync(string url, object? body = null)
         {
-            using var response = await _httpClient.PostAsJsonAsync(url, body);
+            using var response = await _httpClient.PostAsJsonAsync(url, body, JsonOptions);
             await EnsureSuccessAsync(response);
         }
 
         public async Task<T> PutAsync<T>(string url, object? body = null)
         {
-            using var response = await _httpClient.PutAsJsonAsync(url, body);
+            using var response = await _httpClient.PutAsJsonAsync(url, body, JsonOptions);
             return await ReadAsync<T>(response);
+        }
+
+        public async Task PutAsync(string url, object? body = null)
+        {
+            using var response = await _httpClient.PutAsJsonAsync(url, body, JsonOptions);
+            await EnsureSuccessAsync(response);
         }
 
         // Tải tệp nhị phân (ví dụ ảnh đại diện); trả null khi API báo 404
@@ -85,7 +100,7 @@ namespace MeetingAndTaskManagement_Web.ApiClients
         private static async Task<T> ReadAsync<T>(HttpResponseMessage response)
         {
             await EnsureSuccessAsync(response);
-            return await response.Content.ReadFromJsonAsync<T>()
+            return await response.Content.ReadFromJsonAsync<T>(JsonOptions)
                 ?? throw new InvalidOperationException($"API trả về dữ liệu rỗng: {response.RequestMessage?.RequestUri}");
         }
 
@@ -100,7 +115,7 @@ namespace MeetingAndTaskManagement_Web.ApiClients
             ApiProblem? problem = null;
             if (response.Content.Headers.ContentType?.MediaType == "application/problem+json")
             {
-                problem = await response.Content.ReadFromJsonAsync<ApiProblem>();
+                problem = await response.Content.ReadFromJsonAsync<ApiProblem>(JsonOptions);
             }
 
             throw new ApiException(problem ?? new ApiProblem

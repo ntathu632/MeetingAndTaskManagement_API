@@ -43,6 +43,9 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
     {
     }
 
+    // Người đang có cuộc họp khác giao nhau về thời gian (BR-MTG-04a); ConflictStart/End là của cuộc họp bắt đầu sớm nhất trong số đó
+    public record BusyParticipant(int UserId, DateTime ConflictStart, DateTime ConflictEnd);
+
     public interface IMeetingRepository
     {
         // FR-MTG-10: chỉ trả cuộc họp người dùng xem được theo phạm vi
@@ -59,6 +62,8 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
         // BR-MTG-02: có cuộc họp khác giữ phòng trong khoảng thời gian này không
         // excludeMeetingId: bỏ qua chính cuộc họp đang sửa
         Task<bool> HasRoomConflictAsync(int roomId, DateTime start, DateTime end, int? excludeMeetingId = null);
+        // BR-MTG-04a: người có cuộc họp khác ở trạng thái Scheduled/InProgress giao nhau (không xét phòng) mà phản hồi ≠ Declined
+        Task<List<BusyParticipant>> FindBusyParticipantsAsync(IReadOnlyCollection<int> userIds, DateTime start, DateTime end, int? excludeMeetingId);
         // FR-ROOM-04: phòng đang hoạt động, không trùng lịch, sức chứa đủ, sắp xếp theo sức chứa tăng dần
         Task<List<Room>> FindAvailableRoomsAsync(DateTime start, DateTime end, int minCapacity, int limit);
         // BR-MTG-02: khóa bản ghi phòng trong một transaction để hai yêu cầu đồng thời không cùng được lưu
@@ -66,6 +71,8 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
         void Add(Meeting meeting);
         // Xóa hẳn cuộc họp Nháp cùng người tham dự và agenda (BR-MTG-14); các khóa ngoại không xóa dây chuyền nên phải xóa từng bảng con
         void Remove(Meeting meeting);
+        void RemoveParticipant(MeetingParticipant participant);
+        void RemoveAgendaItem(MeetingAgendaItem item);
         Task SaveChangesAsync();
     }
 }

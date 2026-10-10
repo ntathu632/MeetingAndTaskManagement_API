@@ -35,6 +35,9 @@ namespace MeetingAndTaskManagement_Contracts.Errors
         public const string ConcurrencyConflict = "CONCURRENCY_CONFLICT";
         public const string PreconditionRequired = "PRECONDITION_REQUIRED";
         public const string InvalidStatusTransition = "INVALID_STATUS_TRANSITION";
+        public const string MeetingClosed = "MEETING_CLOSED";
+        public const string CannotRemoveKeyParticipant = "CANNOT_REMOVE_KEY_PARTICIPANT";
+        public const string MeetingWarnings = "MEETING_WARNINGS";
         public const string InternalError = "INTERNAL_ERROR";
     }
 }

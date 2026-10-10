@@ -64,6 +64,9 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Meetings
 
         // true → lưu Nháp: không giữ phòng, không gửi thông báo (FR-MTG-18)
         public bool SaveAsDraft { get; set; }
+
+        // true → lưu dù có cảnh báo mềm (PARTICIPANT_BUSY, CAPACITY_EXCEEDED). BR-MTG-04
+        public bool IgnoreWarnings { get; set; }
     }
 
     public class MeetingParticipantInputDTO

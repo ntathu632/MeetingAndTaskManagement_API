@@ -27,8 +27,59 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
             _timeProvider = timeProvider;
         }
 
-        // FR-MTG-01, 02, 03, 18, 20, 21. Chưa làm: lặp lại, cảnh báo mềm (BR-MTG-04), gắn dự án, thông báo
+        // FR-MTG-01, 02, 03, 04, 18, 20, 21. Chưa làm: lặp lại, gắn dự án, thông báo
         public async Task<MeetingCreateResult> CreateAsync(int organizerId, CreateMeetingRequestDTO request)
+        {
+            var prepared = await PrepareNewMeetingAsync(organizerId, request);
+            var meeting = prepared.Meeting;
+
+            // BR-MTG-02: Nháp không giữ phòng nên không kiểm tra và không khóa
+            var roomToLock = meeting.Status == MeetingStatus.Scheduled ? meeting.RoomId : null;
+            await _meetingRepository.RunWithRoomLockAsync(roomToLock, async () =>
+            {
+                if (roomToLock is int roomId && await _meetingRepository.HasRoomConflictAsync(roomId, meeting.StartTime, meeting.EndTime))
+                {
+                    throw await BuildRoomConflictAsync(meeting.StartTime, meeting.EndTime, meeting.Participants.Count);
+                }
+
+                // BR-MTG-04: cảnh báo mềm, chỉ khi cuộc họp giữ lịch; bỏ qua được bằng ignoreWarnings
+                if (meeting.Status == MeetingStatus.Scheduled && !request.IgnoreWarnings)
+                {
+                    await EnsureNoWarningsAsync(meeting, excludeMeetingId: null);
+                }
+
+                _meetingRepository.Add(meeting);
+                await _meetingRepository.SaveChangesAsync();
+                return meeting.Id;
+            });
+
+            return new MeetingCreateResult(
+                new MeetingCreatedDTO { Id = meeting.Id, OccurrenceCount = 1, Status = meeting.Status },
+                ToETag(meeting.RowVersion));
+        }
+
+        // FR-MTG-05: kiểm tra trước, không lưu và không khóa. Dữ liệu sai vẫn trả 400 như khi tạo.
+        // Nháp không giữ phòng và không bị cảnh báo
+        public async Task<MeetingCheckResultDTO> CheckAsync(int organizerId, CreateMeetingRequestDTO request)
+        {
+            var meeting = (await PrepareNewMeetingAsync(organizerId, request)).Meeting;
+            var result = new MeetingCheckResultDTO();
+            if (meeting.Status != MeetingStatus.Scheduled)
+            {
+                return result;
+            }
+
+            if (meeting.RoomId is int roomId && await _meetingRepository.HasRoomConflictAsync(roomId, meeting.StartTime, meeting.EndTime))
+            {
+                result.RoomConflict = true;
+                result.SuggestedRooms = await FindSuggestedRoomsAsync(meeting.StartTime, meeting.EndTime, meeting.Participants.Count);
+            }
+            result.Warnings = await BuildWarningsAsync(meeting, excludeMeetingId: null);
+            return result;
+        }
+
+        // Kiểm tra dữ liệu và dựng cuộc họp mới (BR-MTG-01, 03, 07, 08, 15, 20) mà chưa lưu
+        private async Task<PreparedMeeting> PrepareNewMeetingAsync(int organizerId, CreateMeetingRequestDTO request)
         {
             if (request.Recurrence != null)
             {
@@ -77,23 +128,58 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
                     .ToList()
             };
 
-            // BR-MTG-02: Nháp không giữ phòng nên không kiểm tra và không khóa
-            var roomToLock = status == MeetingStatus.Scheduled ? request.RoomId : null;
-            await _meetingRepository.RunWithRoomLockAsync(roomToLock, async () =>
+            return new PreparedMeeting(meeting);
+        }
+
+        private sealed record PreparedMeeting(Meeting Meeting);
+
+        // BR-MTG-04: ném 409 MEETING_WARNINGS kèm danh sách nếu có cảnh báo
+        private async Task EnsureNoWarningsAsync(Meeting meeting, int? excludeMeetingId)
+        {
+            var warnings = await BuildWarningsAsync(meeting, excludeMeetingId);
+            if (warnings.Count > 0)
             {
-                if (roomToLock is int roomId && await _meetingRepository.HasRoomConflictAsync(roomId, start, end))
+                throw new AppException(ErrorCodes.MeetingWarnings, extensions: new Dictionary<string, object?> { ["warnings"] = warnings });
+            }
+        }
+
+        // BR-MTG-04: (a) PARTICIPANT_BUSY – người tham dự (phản hồi ≠ Declined) đang có cuộc họp khác Scheduled/InProgress giao nhau;
+        // (b) CAPACITY_EXCEEDED – có phòng và số người tham dự (phản hồi ≠ Declined) lớn hơn sức chứa
+        private async Task<List<MeetingWarningDTO>> BuildWarningsAsync(Meeting meeting, int? excludeMeetingId)
+        {
+            var warnings = new List<MeetingWarningDTO>();
+            var attending = meeting.Participants.Where(p => p.Response != ParticipantResponse.Declined).ToList();
+
+            var busy = await _meetingRepository.FindBusyParticipantsAsync(
+                attending.Select(p => p.UserId).ToList(), meeting.StartTime, meeting.EndTime, excludeMeetingId);
+            if (busy.Count > 0)
+            {
+                var names = (await _meetingRepository.GetUsersByIdsAsync(busy.Select(b => b.UserId).ToList())).ToDictionary(u => u.Id);
+                warnings.AddRange(busy.Select(b => new MeetingWarningDTO
                 {
-                    throw await BuildRoomConflictAsync(start, end, participants.Count);
+                    Code = MeetingWarningCodes.ParticipantBusy,
+                    UserId = b.UserId,
+                    FullName = names.TryGetValue(b.UserId, out var user) ? DisplayName(user) : null,
+                    ConflictStart = b.ConflictStart,
+                    ConflictEnd = b.ConflictEnd
+                }));
+            }
+
+            if (meeting.RoomId is int roomId)
+            {
+                var room = await _meetingRepository.GetRoomAsync(roomId);
+                if (room != null && attending.Count > room.Capacity)
+                {
+                    warnings.Add(new MeetingWarningDTO
+                    {
+                        Code = MeetingWarningCodes.CapacityExceeded,
+                        Capacity = room.Capacity,
+                        ParticipantCount = attending.Count
+                    });
                 }
+            }
 
-                _meetingRepository.Add(meeting);
-                await _meetingRepository.SaveChangesAsync();
-                return meeting.Id;
-            });
-
-            return new MeetingCreateResult(
-                new MeetingCreatedDTO { Id = meeting.Id, OccurrenceCount = 1, Status = meeting.Status },
-                ToETag(meeting.RowVersion));
+            return warnings;
         }
 
         // FR-MTG-07, 21. Chỉ phạm vi "buổi này" (chưa có chuỗi lặp). Chưa làm: cảnh báo mềm, thông báo, gắn dự án
@@ -172,6 +258,309 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
             }
 
             return await GetAsync(id, userId, isAdmin);
+        }
+
+        // FR-MTG-13, BR-MTG-11: chỉ chủ trì hoặc thư ký (Admin và người tổ chức không kiêm hai vai trò này thì không), chỉ khi Đang họp.
+        // Kiểm tra hết rồi mới ghi nên một người sai thì không ai bị đổi. Không cần If-Match (dữ liệu con)
+        public async Task<List<MeetingParticipantDTO>> UpdateAttendanceAsync(int id, int userId, bool isAdmin, UpdateAttendanceRequestDTO request)
+        {
+            var meeting = await _meetingRepository.GetTrackedByIdAsync(id);
+            if (meeting == null || !CanView(meeting, userId, isAdmin))
+            {
+                throw new AppException(ErrorCodes.NotFound);
+            }
+            if (meeting.ChairId != userId && meeting.SecretaryId != userId)
+            {
+                throw new AppException(ErrorCodes.Forbidden);
+            }
+            if (meeting.Status != MeetingStatus.InProgress)
+            {
+                throw new AppException(ErrorCodes.MeetingNotEditable);
+            }
+
+            var items = request.Items;
+            if (items.Select(i => i.UserId).Distinct().Count() != items.Count)
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Mỗi người chỉ điểm danh một lần trong một yêu cầu");
+            }
+            var participants = meeting.Participants.ToDictionary(p => p.UserId);
+            if (items.Any(i => !participants.ContainsKey(i.UserId)))
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Chỉ điểm danh được người tham dự cuộc họp");
+            }
+
+            foreach (var item in items)
+            {
+                participants[item.UserId].Attendance = item.Attendance!.Value;
+            }
+            await _meetingRepository.SaveChangesAsync();
+
+            return (await GetAsync(id, userId, isAdmin)).Meeting.Participants;
+        }
+
+        // FR-MTG-20, BR-MTG-20: ai xem được cuộc họp thì xem được agenda
+        public async Task<List<MeetingAgendaItemDTO>> GetAgendaItemsAsync(int id, int userId, bool isAdmin)
+        {
+            return (await GetAsync(id, userId, isAdmin)).Meeting.AgendaItems;
+        }
+
+        // FR-MTG-20: người tổ chức, chủ trì, thư ký và Admin thêm vào cuối danh sách khi Nháp, Đã lên lịch hoặc Đang họp.
+        // Không cần If-Match (dữ liệu con)
+        public async Task<MeetingAgendaItemDTO> AddAgendaItemAsync(int id, int userId, bool isAdmin, MeetingAgendaItemInputDTO request)
+        {
+            var meeting = await LoadForAgendaEditAsync(id, userId, isAdmin);
+            ValidatePresenter(meeting, request.PresenterId);
+
+            var item = new MeetingAgendaItem
+            {
+                MeetingId = meeting.Id,
+                Title = request.Title,
+                PresenterId = request.PresenterId,
+                SortOrder = meeting.AgendaItems.Count == 0 ? 1 : meeting.AgendaItems.Max(a => a.SortOrder) + 1,
+                CreatedBy = userId
+            };
+            meeting.AgendaItems.Add(item);
+            await _meetingRepository.SaveChangesAsync();
+
+            return await ReadAgendaItemAsync(id, item.Id);
+        }
+
+        // FR-MTG-20: sửa tiêu đề, người trình bày, vị trí; đánh dấu "Đã thảo luận" chỉ do chủ trì hoặc thư ký khi đang họp
+        public async Task<MeetingAgendaItemDTO> UpdateAgendaItemAsync(int id, int itemId, int userId, bool isAdmin, UpdateAgendaItemRequestDTO request)
+        {
+            var meeting = await LoadForAgendaEditAsync(id, userId, isAdmin);
+            var item = meeting.AgendaItems.FirstOrDefault(a => a.Id == itemId)
+                ?? throw new AppException(ErrorCodes.NotFound);
+
+            if (request.IsDiscussed is bool isDiscussed && isDiscussed != item.IsDiscussed)
+            {
+                if (meeting.ChairId != userId && meeting.SecretaryId != userId)
+                {
+                    throw new AppException(ErrorCodes.Forbidden);
+                }
+                if (meeting.Status != MeetingStatus.InProgress)
+                {
+                    throw new AppException(ErrorCodes.MeetingNotEditable);
+                }
+            }
+            if (request.SortOrder is double sortOrder && !double.IsFinite(sortOrder))
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Thứ tự không hợp lệ");
+            }
+            ValidatePresenter(meeting, request.PresenterId);
+
+            item.Title = request.Title;
+            item.PresenterId = request.PresenterId;
+            item.SortOrder = request.SortOrder ?? item.SortOrder;
+            item.IsDiscussed = request.IsDiscussed ?? item.IsDiscussed;
+            await _meetingRepository.SaveChangesAsync();
+
+            return await ReadAgendaItemAsync(id, itemId);
+        }
+
+        // FR-MTG-20
+        public async Task DeleteAgendaItemAsync(int id, int itemId, int userId, bool isAdmin)
+        {
+            var meeting = await LoadForAgendaEditAsync(id, userId, isAdmin);
+            var item = meeting.AgendaItems.FirstOrDefault(a => a.Id == itemId)
+                ?? throw new AppException(ErrorCodes.NotFound);
+
+            _meetingRepository.RemoveAgendaItem(item);
+            await _meetingRepository.SaveChangesAsync();
+        }
+
+        // 404 → 403 (người tổ chức, chủ trì, thư ký, Admin) → 409 (Nháp, Đã lên lịch, Đang họp; Đã kết thúc và Đã hủy chỉ đọc)
+        private async Task<Meeting> LoadForAgendaEditAsync(int id, int userId, bool isAdmin)
+        {
+            var meeting = await _meetingRepository.GetTrackedByIdAsync(id);
+            if (meeting == null || !CanView(meeting, userId, isAdmin))
+            {
+                throw new AppException(ErrorCodes.NotFound);
+            }
+            if (!isAdmin && meeting.OrganizerId != userId && meeting.ChairId != userId && meeting.SecretaryId != userId)
+            {
+                throw new AppException(ErrorCodes.Forbidden);
+            }
+            if (meeting.Status is not (MeetingStatus.Draft or MeetingStatus.Scheduled or MeetingStatus.InProgress))
+            {
+                throw new AppException(ErrorCodes.MeetingNotEditable);
+            }
+
+            return meeting;
+        }
+
+        // BR-MTG-20: người trình bày phải là người tham dự
+        private static void ValidatePresenter(Meeting meeting, int? presenterId)
+        {
+            if (presenterId is int id && meeting.Participants.All(p => p.UserId != id))
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Người trình bày phải là người tham dự cuộc họp");
+            }
+        }
+
+        // Đọc lại một mục kèm tên người trình bày sau khi lưu
+        private async Task<MeetingAgendaItemDTO> ReadAgendaItemAsync(int meetingId, int itemId)
+        {
+            var meeting = await _meetingRepository.GetByIdAsync(meetingId)
+                ?? throw new AppException(ErrorCodes.NotFound);
+            var item = meeting.AgendaItems.First(a => a.Id == itemId);
+            return new MeetingAgendaItemDTO
+            {
+                Id = item.Id,
+                SortOrder = item.SortOrder,
+                Title = item.Title,
+                PresenterId = item.PresenterId,
+                PresenterName = item.Presenter == null ? null : DisplayName(item.Presenter),
+                IsDiscussed = item.IsDiscussed
+            };
+        }
+
+        // FR-MTG-02, 09, 22. Người tổ chức, chủ trì, Admin mời tự do; thư ký và người tham dự khác chỉ khi bật "cho mời thêm"
+        // (phản hồi ≠ Declined) và chỉ được thêm người không bắt buộc (BR-MTG-17). Người đã có trong danh sách được bỏ qua.
+        // Không cần If-Match (dữ liệu con). Chưa làm: cảnh báo mềm (BR-MTG-04) và thông báo MEETING_INVITED / MEETING_GUEST_ADDED
+        public async Task<List<MeetingParticipantDTO>> AddParticipantsAsync(int id, int userId, bool isAdmin, AddMeetingParticipantsRequestDTO request)
+        {
+            if (request.UserIds.Count == 0 && request.DepartmentIds.Count == 0)
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Vui lòng chọn người hoặc phòng ban cần mời");
+            }
+
+            var meeting = await _meetingRepository.GetTrackedByIdAsync(id);
+            if (meeting == null || !CanView(meeting, userId, isAdmin))
+            {
+                throw new AppException(ErrorCodes.NotFound);
+            }
+
+            var isHost = isAdmin || meeting.OrganizerId == userId || meeting.ChairId == userId;
+            if (!isHost)
+            {
+                var self = meeting.Participants.FirstOrDefault(p => p.UserId == userId);
+                if (self == null || !meeting.GuestsCanInviteOthers || self.Response == ParticipantResponse.Declined)
+                {
+                    throw new AppException(ErrorCodes.Forbidden);
+                }
+            }
+            // BR-MTG-05
+            if (meeting.Status is not (MeetingStatus.Draft or MeetingStatus.Scheduled or MeetingStatus.InProgress))
+            {
+                throw new AppException(ErrorCodes.MeetingNotEditable);
+            }
+            if (!isHost && request.IsRequired)
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Người tham dự mời thêm chỉ được chọn người không bắt buộc");
+            }
+
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            var userIds = request.UserIds.Distinct().ToList();
+            if (userIds.Count > 0)
+            {
+                var users = (await _meetingRepository.GetUsersByIdsAsync(userIds)).ToDictionary(u => u.Id);
+                if (userIds.Any(userIdToAdd => !users.ContainsKey(userIdToAdd)))
+                {
+                    throw new AppException(ErrorCodes.ValidationError, "Người dùng không tồn tại");
+                }
+                var inactiveIds = users.Values.Where(u => !u.IsActive).Select(u => u.Id).OrderBy(inactiveId => inactiveId).ToArray();
+                if (inactiveIds.Length > 0)
+                {
+                    throw new AppException(ErrorCodes.UserInactive, extensions: new Dictionary<string, object?> { ["userIds"] = inactiveIds });
+                }
+            }
+
+            var departmentIds = request.DepartmentIds.Distinct().ToList();
+            if (departmentIds.Count > 0)
+            {
+                var existingDepartmentIds = await _meetingRepository.GetExistingDepartmentIdsAsync(departmentIds);
+                if (existingDepartmentIds.Count != departmentIds.Count)
+                {
+                    throw new AppException(ErrorCodes.ValidationError, "Phòng ban không tồn tại");
+                }
+
+                userIds.AddRange(await _meetingRepository.GetActiveDepartmentMemberIdsAsync(departmentIds));
+            }
+
+            var existingIds = meeting.Participants.Select(p => p.UserId).ToHashSet();
+            var newIds = userIds.Distinct().Where(newId => !existingIds.Contains(newId)).ToList();
+            if (existingIds.Count + newIds.Count > MaxParticipants)
+            {
+                throw new AppException(ErrorCodes.TooManyParticipants);
+            }
+
+            foreach (var newId in newIds)
+            {
+                meeting.Participants.Add(new MeetingParticipant
+                {
+                    MeetingId = meeting.Id,
+                    UserId = newId,
+                    IsRequired = request.IsRequired,
+                    InvitedBy = userId,
+                    InvitedAt = now
+                });
+            }
+            if (newIds.Count > 0)
+            {
+                await _meetingRepository.SaveChangesAsync();
+            }
+
+            return (await GetAsync(id, userId, isAdmin)).Meeting.Participants;
+        }
+
+        // FR-MTG-09, BR-MTG-05, BR-MTG-15: chỉ người tổ chức, chủ trì, Admin bớt người, khi Nháp hoặc Đã lên lịch;
+        // không bớt được người tổ chức, chủ trì, thư ký. Người bị bớt làm người trình bày thì mục agenda đó bỏ trống người trình bày (phán đoán).
+        // Chưa làm: thông báo MEETING_REMOVED
+        public async Task RemoveParticipantAsync(int id, int userId, bool isAdmin, int participantUserId)
+        {
+            var meeting = await LoadForManageAsync(id, userId, isAdmin, organizerOnly: false);
+            if (meeting.Status is not (MeetingStatus.Draft or MeetingStatus.Scheduled))
+            {
+                throw new AppException(ErrorCodes.MeetingNotEditable);
+            }
+            if (participantUserId == meeting.OrganizerId || participantUserId == meeting.ChairId || participantUserId == meeting.SecretaryId)
+            {
+                throw new AppException(ErrorCodes.CannotRemoveKeyParticipant);
+            }
+
+            var participant = meeting.Participants.FirstOrDefault(p => p.UserId == participantUserId)
+                ?? throw new AppException(ErrorCodes.NotFound);
+
+            foreach (var item in meeting.AgendaItems.Where(a => a.PresenterId == participantUserId))
+            {
+                item.PresenterId = null;
+            }
+            _meetingRepository.RemoveParticipant(participant);
+            await _meetingRepository.SaveChangesAsync();
+        }
+
+        // FR-MTG-06, BR-MTG-09: người tham dự phản hồi lời mời, đổi được nhiều lần khi Đã lên lịch hoặc Đang họp.
+        // Không cần If-Match vì là dữ liệu con (SRS 8.1). Chưa làm: thông báo MEETING_DECLINED cho người tổ chức
+        public async Task RespondAsync(int id, int userId, bool isAdmin, RespondToMeetingRequestDTO request)
+        {
+            var response = request.Response!.Value;
+            if (response == ParticipantResponse.Pending)
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Phản hồi phải là Accepted, Declined hoặc Tentative");
+            }
+
+            var meeting = await _meetingRepository.GetTrackedByIdAsync(id);
+            if (meeting == null || !CanView(meeting, userId, isAdmin))
+            {
+                throw new AppException(ErrorCodes.NotFound);
+            }
+
+            // 3B.1: người tổ chức luôn Accepted và không đổi được; Admin chỉ phản hồi khi chính Admin được mời
+            var participant = meeting.Participants.FirstOrDefault(p => p.UserId == userId);
+            if (participant == null || meeting.OrganizerId == userId)
+            {
+                throw new AppException(ErrorCodes.Forbidden);
+            }
+            if (meeting.Status is not (MeetingStatus.Scheduled or MeetingStatus.InProgress))
+            {
+                throw new AppException(ErrorCodes.MeetingClosed);
+            }
+
+            participant.Response = response;
+            participant.ResponseComment = request.Comment;
+            participant.RespondedAt = _timeProvider.GetUtcNow().UtcDateTime;
+            await _meetingRepository.SaveChangesAsync();
         }
 
         // FR-MTG-19, BR-MTG-21: Scheduled → InProgress khi hôm nay (giờ Việt Nam) ≥ ngày bắt đầu
@@ -257,7 +646,7 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
 
         // FR-MTG-18, bảng 6.12 (Draft → Scheduled): "Gửi lời mời" kiểm tra như khi tạo ở trạng thái Đã lên lịch.
         // Chưa làm: cảnh báo mềm (BR-MTG-04) và thông báo MEETING_INVITED
-        public async Task<MeetingGetResult> PublishAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion)
+        public async Task<MeetingGetResult> PublishAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, bool ignoreWarnings = false)
         {
             var meeting = await LoadForManageAsync(id, userId, isAdmin, organizerOnly: false);
             if (meeting.Status != MeetingStatus.Draft)
@@ -291,6 +680,12 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
                     if (roomToLock is int roomId && await _meetingRepository.HasRoomConflictAsync(roomId, meeting.StartTime, meeting.EndTime, meeting.Id))
                     {
                         throw await BuildRoomConflictAsync(meeting.StartTime, meeting.EndTime, meeting.Participants.Count);
+                    }
+
+                    // BR-MTG-04: cảnh báo mềm khi gửi lời mời từ Nháp
+                    if (!ignoreWarnings)
+                    {
+                        await EnsureNoWarningsAsync(meeting, excludeMeetingId: meeting.Id);
                     }
 
                     meeting.Status = MeetingStatus.Scheduled;
@@ -661,11 +1056,16 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
         // FR-MTG-03: kèm danh sách phòng trống thay thế (FR-ROOM-04)
         private async Task<AppException> BuildRoomConflictAsync(DateTime start, DateTime end, int participantCount)
         {
-            var rooms = await _meetingRepository.FindAvailableRoomsAsync(start, end, participantCount, MaxSuggestedRooms);
             return new AppException(ErrorCodes.RoomConflict, extensions: new Dictionary<string, object?>
             {
-                ["suggestedRooms"] = rooms.Select(r => new SuggestedRoomDTO { Id = r.Id, Name = r.Name, Capacity = r.Capacity }).ToList()
+                ["suggestedRooms"] = await FindSuggestedRoomsAsync(start, end, participantCount)
             });
+        }
+
+        private async Task<List<SuggestedRoomDTO>> FindSuggestedRoomsAsync(DateTime start, DateTime end, int participantCount)
+        {
+            var rooms = await _meetingRepository.FindAvailableRoomsAsync(start, end, participantCount, MaxSuggestedRooms);
+            return rooms.Select(r => new SuggestedRoomDTO { Id = r.Id, Name = r.Name, Capacity = r.Capacity }).ToList();
         }
 
         private static string ToETag(byte[] rowVersion)

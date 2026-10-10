@@ -104,3 +104,15 @@ body {
     padding-left: 1.5rem;
   }
 }
+
+/* Các tab của danh sách cuộc họp: một hàng cuộn ngang được, không làm trang cuộn ngang */
+.meeting-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  white-space: nowrap;
+  -webkit-overflow-scrolling: touch;
+}
+
+.meeting-tabs .nav-link {
+  padding: 0.4rem 0.9rem;
+}

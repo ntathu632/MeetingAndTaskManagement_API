@@ -11,12 +11,21 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
     public interface IMeetingService
     {
         Task<MeetingCreateResult> CreateAsync(int organizerId, CreateMeetingRequestDTO request);
+        Task<MeetingCheckResultDTO> CheckAsync(int organizerId, CreateMeetingRequestDTO request);
         Task<MeetingGetResult> GetAsync(int id, int userId, bool isAdmin);
+        Task<List<MeetingParticipantDTO>> UpdateAttendanceAsync(int id, int userId, bool isAdmin, UpdateAttendanceRequestDTO request);
+        Task<List<MeetingAgendaItemDTO>> GetAgendaItemsAsync(int id, int userId, bool isAdmin);
+        Task<MeetingAgendaItemDTO> AddAgendaItemAsync(int id, int userId, bool isAdmin, MeetingAgendaItemInputDTO request);
+        Task<MeetingAgendaItemDTO> UpdateAgendaItemAsync(int id, int itemId, int userId, bool isAdmin, UpdateAgendaItemRequestDTO request);
+        Task DeleteAgendaItemAsync(int id, int itemId, int userId, bool isAdmin);
+        Task<List<MeetingParticipantDTO>> AddParticipantsAsync(int id, int userId, bool isAdmin, AddMeetingParticipantsRequestDTO request);
+        Task RemoveParticipantAsync(int id, int userId, bool isAdmin, int participantUserId);
+        Task RespondAsync(int id, int userId, bool isAdmin, RespondToMeetingRequestDTO request);
         Task<MeetingGetResult> StartAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion);
         Task<MeetingGetResult> CloseAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion);
         Task<MeetingGetResult> ReopenAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion);
         Task<MeetingGetResult> CancelAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, CancelMeetingRequestDTO request);
-        Task<MeetingGetResult> PublishAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion);
+        Task<MeetingGetResult> PublishAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, bool ignoreWarnings = false);
         Task DeleteDraftAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion);
         Task<MeetingGetResult> UpdateAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, UpdateMeetingRequestDTO request);
         Task<PagedResultDTO<MeetingListItemDTO>> GetListAsync(int userId, bool isAdmin, MeetingQueryDTO query);
