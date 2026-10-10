@@ -31,6 +31,13 @@ namespace MeetingAndTaskManagement_API.Controllers
             return CreatedAtAction(nameof(Get), new { id = result.Meeting.Id }, result.Meeting);
         }
 
+        // FR-MTG-05: kiểm tra trước (không lưu) trùng phòng, cảnh báo và phòng trống thay thế
+        [HttpPost("check")]
+        public async Task<ActionResult<MeetingCheckResultDTO>> Check(CreateMeetingRequestDTO request)
+        {
+            return Ok(await _meetingService.CheckAsync(GetUserId(), request));
+        }
+
         // FR-MTG-10
         [HttpGet]
         public async Task<ActionResult<PagedResultDTO<MeetingListItemDTO>>> GetList([FromQuery] MeetingQueryDTO query)
@@ -54,6 +61,66 @@ namespace MeetingAndTaskManagement_API.Controllers
             var result = await _meetingService.UpdateAsync(id, GetUserId(), User.IsInRole(nameof(Role.Admin)), GetExpectedRowVersion(), request);
             Response.Headers.ETag = result.ETag;
             return Ok(result.Meeting);
+        }
+
+        // FR-MTG-13: điểm danh (chủ trì, thư ký, khi Đang họp); dữ liệu con nên không cần If-Match
+        [HttpPut("{id:int}/attendance")]
+        public async Task<ActionResult<List<MeetingParticipantDTO>>> UpdateAttendance(int id, UpdateAttendanceRequestDTO request)
+        {
+            return Ok(await _meetingService.UpdateAttendanceAsync(id, GetUserId(), IsAdmin(), request));
+        }
+
+        // FR-MTG-20: danh sách mục agenda theo thứ tự
+        [HttpGet("{id:int}/agenda-items")]
+        public async Task<ActionResult<List<MeetingAgendaItemDTO>>> GetAgendaItems(int id)
+        {
+            return Ok(await _meetingService.GetAgendaItemsAsync(id, GetUserId(), IsAdmin()));
+        }
+
+        // FR-MTG-20: thêm mục agenda vào cuối danh sách; dữ liệu con nên không cần If-Match
+        [HttpPost("{id:int}/agenda-items")]
+        public async Task<ActionResult<MeetingAgendaItemDTO>> AddAgendaItem(int id, MeetingAgendaItemInputDTO request)
+        {
+            var item = await _meetingService.AddAgendaItemAsync(id, GetUserId(), IsAdmin(), request);
+            return CreatedAtAction(nameof(GetAgendaItems), new { id }, item);
+        }
+
+        // FR-MTG-20: sửa mục (kể cả sortOrder, isDiscussed)
+        [HttpPut("{id:int}/agenda-items/{itemId:int}")]
+        public async Task<ActionResult<MeetingAgendaItemDTO>> UpdateAgendaItem(int id, int itemId, UpdateAgendaItemRequestDTO request)
+        {
+            return Ok(await _meetingService.UpdateAgendaItemAsync(id, itemId, GetUserId(), IsAdmin(), request));
+        }
+
+        // FR-MTG-20: xóa mục agenda
+        [HttpDelete("{id:int}/agenda-items/{itemId:int}")]
+        public async Task<IActionResult> DeleteAgendaItem(int id, int itemId)
+        {
+            await _meetingService.DeleteAgendaItemAsync(id, itemId, GetUserId(), IsAdmin());
+            return NoContent();
+        }
+
+        // FR-MTG-02, 09, 22: thêm người tham dự; dữ liệu con nên không cần If-Match
+        [HttpPost("{id:int}/participants")]
+        public async Task<ActionResult<List<MeetingParticipantDTO>>> AddParticipants(int id, AddMeetingParticipantsRequestDTO request)
+        {
+            return Ok(await _meetingService.AddParticipantsAsync(id, GetUserId(), IsAdmin(), request));
+        }
+
+        // FR-MTG-09: bớt người tham dự
+        [HttpDelete("{id:int}/participants/{userId:int}")]
+        public async Task<IActionResult> RemoveParticipant(int id, int userId)
+        {
+            await _meetingService.RemoveParticipantAsync(id, GetUserId(), IsAdmin(), userId);
+            return NoContent();
+        }
+
+        // FR-MTG-06: phản hồi lời mời; dữ liệu con nên không cần If-Match
+        [HttpPut("{id:int}/response")]
+        public async Task<IActionResult> Respond(int id, RespondToMeetingRequestDTO request)
+        {
+            await _meetingService.RespondAsync(id, GetUserId(), IsAdmin(), request);
+            return NoContent();
         }
 
         // FR-MTG-19: bắt đầu (Scheduled → InProgress); bắt buộc If-Match
@@ -86,9 +153,9 @@ namespace MeetingAndTaskManagement_API.Controllers
 
         // FR-MTG-18: gửi lời mời từ Nháp (Draft → Scheduled); bắt buộc If-Match
         [HttpPost("{id:int}/publish")]
-        public async Task<ActionResult<MeetingDTO>> Publish(int id)
+        public async Task<ActionResult<MeetingDTO>> Publish(int id, [FromBody] PublishMeetingRequestDTO? request = null)
         {
-            var result = await _meetingService.PublishAsync(id, GetUserId(), User.IsInRole(nameof(Role.Admin)), GetExpectedRowVersion());
+            var result = await _meetingService.PublishAsync(id, GetUserId(), User.IsInRole(nameof(Role.Admin)), GetExpectedRowVersion(), request?.IgnoreWarnings ?? false);
             Response.Headers.ETag = result.ETag;
             return Ok(result.Meeting);
         }

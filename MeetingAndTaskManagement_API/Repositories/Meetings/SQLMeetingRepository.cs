@@ -152,6 +152,31 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
                 && start < m.EndTime);
         }
 
+        public async Task<List<BusyParticipant>> FindBusyParticipantsAsync(IReadOnlyCollection<int> userIds, DateTime start, DateTime end, int? excludeMeetingId)
+        {
+            if (userIds.Count == 0)
+            {
+                return new List<BusyParticipant>();
+            }
+
+            var conflicts = await _dbContext.MeetingParticipants.AsNoTracking()
+                .Where(p => userIds.Contains(p.UserId)
+                    && p.Response != ParticipantResponse.Declined
+                    && (excludeMeetingId == null || p.MeetingId != excludeMeetingId)
+                    && (p.Meeting.Status == MeetingStatus.Scheduled || p.Meeting.Status == MeetingStatus.InProgress)
+                    && p.Meeting.StartTime < end
+                    && start < p.Meeting.EndTime)
+                .Select(p => new { p.UserId, p.Meeting.StartTime, p.Meeting.EndTime })
+                .ToListAsync();
+
+            return conflicts
+                .GroupBy(c => c.UserId)
+                .Select(g => g.OrderBy(c => c.StartTime).First())
+                .Select(c => new BusyParticipant(c.UserId, c.StartTime, c.EndTime))
+                .OrderBy(b => b.UserId)
+                .ToList();
+        }
+
         public Task<List<Room>> FindAvailableRoomsAsync(DateTime start, DateTime end, int minCapacity, int limit)
         {
             return _dbContext.Rooms.AsNoTracking()
@@ -191,6 +216,16 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
             _dbContext.MeetingParticipants.RemoveRange(meeting.Participants);
             _dbContext.MeetingAgendaItems.RemoveRange(meeting.AgendaItems);
             _dbContext.Meetings.Remove(meeting);
+        }
+
+        public void RemoveAgendaItem(MeetingAgendaItem item)
+        {
+            _dbContext.MeetingAgendaItems.Remove(item);
+        }
+
+        public void RemoveParticipant(MeetingParticipant participant)
+        {
+            _dbContext.MeetingParticipants.Remove(participant);
         }
 
         public async Task SaveChangesAsync()
