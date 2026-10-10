@@ -97,6 +97,39 @@ namespace MeetingAndTaskManagement_Web.ApiClients
             await EnsureSuccessAsync(response);
         }
 
+        // Đọc kèm ETag của tài nguyên để gửi lại trong If-Match khi sửa (SRS 8.1)
+        public async Task<ApiResult<T>> GetWithETagAsync<T>(string url)
+        {
+            using var response = await _httpClient.GetAsync(url);
+            var value = await ReadAsync<T>(response);
+            return new ApiResult<T>(value, response.Headers.ETag?.ToString());
+        }
+
+        public async Task<T> PostAsync<T>(string url, object? body, string eTag)
+        {
+            using var response = await SendWithETagAsync(HttpMethod.Post, url, body, eTag);
+            return await ReadAsync<T>(response);
+        }
+
+        public async Task<T> PutAsync<T>(string url, object? body, string eTag)
+        {
+            using var response = await SendWithETagAsync(HttpMethod.Put, url, body, eTag);
+            return await ReadAsync<T>(response);
+        }
+
+        public async Task<T> PatchAsync<T>(string url, object? body, string eTag)
+        {
+            using var response = await SendWithETagAsync(HttpMethod.Patch, url, body, eTag);
+            return await ReadAsync<T>(response);
+        }
+
+        private Task<HttpResponseMessage> SendWithETagAsync(HttpMethod method, string url, object? body, string eTag)
+        {
+            var request = new HttpRequestMessage(method, url) { Content = JsonContent.Create(body, options: JsonOptions) };
+            request.Headers.TryAddWithoutValidation("If-Match", eTag);
+            return _httpClient.SendAsync(request);
+        }
+
         private static async Task<T> ReadAsync<T>(HttpResponseMessage response)
         {
             await EnsureSuccessAsync(response);

@@ -1,0 +1,103 @@
+@using MeetingAndTaskManagement_Contracts.Enums
+@using MeetingAndTaskManagement_Web.Models.Meetings
+@using MeetingAndTaskManagement_Web.Models.Projects
+@model ProjectDetailsViewModel
+@{
+    var project = Model.Project;
+    ViewData["Title"] = project.Name;
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small mb-2">
+        <li class="breadcrumb-item"><a asp-action="Index">Dự án</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Chi tiết</li>
+    </ol>
+</nav>
+
+<div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+    <h1 class="h4 mb-0 text-break">@project.Name</h1>
+    <span class="badge @ProjectLabels.StatusBadge(project.Status)">@ProjectLabels.Status(project.Status)</span>
+    @if (project.IsArchived)
+    {
+        <span class="badge bg-light text-dark border">Đã lưu trữ</span>
+    }
+</div>
+<div class="text-muted mb-3">@ProjectLabels.Date(project.StartDate) – @ProjectLabels.Date(project.EndDate)</div>
+
+@if (project.IsArchived)
+{
+    <div class="alert alert-secondary">Dự án đã lưu trữ, chỉ xem được. Bỏ lưu trữ để sửa hoặc thao tác tiếp.</div>
+}
+
+@if (project.CanManage)
+{
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        @if (!project.IsArchived)
+        {
+            <a class="btn btn-outline-secondary" asp-action="Edit" asp-route-id="@project.Id">Sửa thông tin</a>
+            <a class="btn btn-outline-secondary" asp-action="Members" asp-route-id="@project.Id">Quản lý thành viên</a>
+            <form asp-action="Archive" asp-route-id="@project.Id" method="post" class="d-inline">
+                <input type="hidden" name="eTag" value="@Model.ETag" />
+                <button type="submit" class="btn btn-outline-warning">Lưu trữ</button>
+            </form>
+        }
+        else
+        {
+            <form asp-action="Unarchive" asp-route-id="@project.Id" method="post" class="d-inline">
+                <input type="hidden" name="eTag" value="@Model.ETag" />
+                <button type="submit" class="btn btn-outline-success">Bỏ lưu trữ</button>
+            </form>
+        }
+    </div>
+
+    @if (!project.IsArchived)
+    {
+        <form asp-action="ChangeStatus" asp-route-id="@project.Id" method="post" class="row g-2 align-items-end mb-3">
+            <input type="hidden" name="eTag" value="@Model.ETag" />
+            <div class="col-12 col-sm-6 col-md-4">
+                <label for="status" class="form-label">Trạng thái dự án</label>
+                <select id="status" name="status" class="form-select">
+                    @foreach (var status in Enum.GetValues<ProjectStatus>())
+                    {
+                        <option value="@status" selected="@(project.Status == status)">@ProjectLabels.Status(status)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-12 col-sm-6 col-md-3 d-grid">
+                <button type="submit" class="btn btn-outline-primary">Đổi trạng thái</button>
+            </div>
+        </form>
+    }
+}
+
+<div class="card mb-3">
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-3">Chủ sở hữu</dt>
+            <dd class="col-sm-9">@project.OwnerName</dd>
+            @if (project.ArchivedAt is { } archivedAt)
+            {
+                <dt class="col-sm-3">Lưu trữ lúc</dt>
+                <dd class="col-sm-9">@VietnamTime.Date(archivedAt) @VietnamTime.Time(archivedAt)</dd>
+            }
+            @if (!string.IsNullOrWhiteSpace(project.Description))
+            {
+                <dt class="col-sm-3">Mô tả</dt>
+                <dd class="col-sm-9 text-break" style="white-space: pre-line">@project.Description</dd>
+            }
+        </dl>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header fw-semibold">Thành viên (@project.Members.Count)</div>
+    <ul class="list-group list-group-flush">
+        @foreach (var member in project.Members)
+        {
+            <li class="list-group-item d-flex flex-wrap align-items-center gap-2">
+                <span class="text-break">@member.FullName</span>
+                <span class="badge @(member.ProjectRole == ProjectRole.Lead ? "bg-primary" : "bg-light text-dark border")">@ProjectLabels.Role(member.ProjectRole)</span>
+            </li>
+        }
+    </ul>
+</div>

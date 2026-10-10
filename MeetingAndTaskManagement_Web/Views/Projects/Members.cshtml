@@ -1,0 +1,107 @@
+@using MeetingAndTaskManagement_Contracts.Enums
+@using MeetingAndTaskManagement_Web.Models.Projects
+@model ProjectMembersViewModel
+@{
+    var project = Model.Project;
+    ViewData["Title"] = "Thành viên dự án";
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small mb-2">
+        <li class="breadcrumb-item"><a asp-action="Index">Dự án</a></li>
+        <li class="breadcrumb-item"><a asp-action="Details" asp-route-id="@project.Id">@project.Name</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Thành viên</li>
+    </ol>
+</nav>
+
+<h1 class="h4 mb-3">Thành viên dự án</h1>
+
+@if (project.IsArchived)
+{
+    <div class="alert alert-secondary">Dự án đã lưu trữ, không thay đổi được thành viên.</div>
+}
+
+<div class="card mb-3">
+    <div class="card-header fw-semibold">Thành viên hiện tại (@project.Members.Count)</div>
+    <ul class="list-group list-group-flush">
+        @foreach (var member in project.Members)
+        {
+            <li class="list-group-item">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="text-break">@member.FullName</span>
+                    <span class="badge @(member.ProjectRole == ProjectRole.Lead ? "bg-primary" : "bg-light text-dark border")">@ProjectLabels.Role(member.ProjectRole)</span>
+                </div>
+                @if (!project.IsArchived)
+                {
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        <form asp-action="ChangeMemberRole" asp-route-id="@project.Id" method="post" class="d-inline">
+                            <input type="hidden" name="userId" value="@member.UserId" />
+                            @if (member.ProjectRole == ProjectRole.Lead)
+                            {
+                                <input type="hidden" name="role" value="@ProjectRole.Member" />
+                                <button type="submit" class="btn btn-outline-secondary btn-sm">Chuyển thành thành viên</button>
+                            }
+                            else
+                            {
+                                <input type="hidden" name="role" value="@ProjectRole.Lead" />
+                                <button type="submit" class="btn btn-outline-secondary btn-sm">Chuyển thành trưởng dự án</button>
+                            }
+                        </form>
+                        <a class="btn btn-outline-danger btn-sm" asp-action="RemoveMember" asp-route-id="@project.Id" asp-route-userId="@member.UserId">Bớt khỏi dự án</a>
+                    </div>
+                }
+            </li>
+        }
+    </ul>
+</div>
+
+@if (!project.IsArchived)
+{
+    <div class="card mb-3">
+        <div class="card-header fw-semibold">Thêm thành viên</div>
+        <div class="card-body">
+            <form method="get" asp-action="Members" asp-route-id="@project.Id" class="row g-2 mb-2">
+                <div class="col-12 col-sm-8">
+                    <label for="keyword" class="visually-hidden">Tìm người dùng</label>
+                    <input id="keyword" name="keyword" value="@Model.Keyword" class="form-control" placeholder="Tìm theo họ tên hoặc email" autocomplete="off" />
+                </div>
+                <div class="col-12 col-sm-4 d-grid">
+                    <button type="submit" class="btn btn-outline-primary">Tìm</button>
+                </div>
+            </form>
+
+            @if (!string.IsNullOrWhiteSpace(Model.Keyword))
+            {
+                @if (Model.Candidates.Count == 0)
+                {
+                    <p class="text-muted mb-0">Không tìm thấy người dùng nào chưa tham gia dự án.</p>
+                }
+                else
+                {
+                    <ul class="list-group">
+                        @foreach (var user in Model.Candidates)
+                        {
+                            <li class="list-group-item">
+                                <div class="text-break fw-semibold">@user.FullName</div>
+                                <div class="small text-muted text-break">@user.Email@(string.IsNullOrEmpty(user.DepartmentName) ? "" : " · " + user.DepartmentName)</div>
+                                <form asp-action="AddMember" asp-route-id="@project.Id" method="post" class="row g-2 mt-1">
+                                    <input type="hidden" name="userId" value="@user.Id" />
+                                    <div class="col-7 col-sm-4">
+                                        <label for="role-@user.Id" class="visually-hidden">Vai trò</label>
+                                        <select id="role-@user.Id" name="role" class="form-select form-select-sm">
+                                            <option value="@ProjectRole.Member">@ProjectLabels.Role(ProjectRole.Member)</option>
+                                            <option value="@ProjectRole.Lead">@ProjectLabels.Role(ProjectRole.Lead)</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-5 col-sm-3 d-grid">
+                                        <button type="submit" class="btn btn-primary btn-sm">Thêm</button>
+                                    </div>
+                                </form>
+                            </li>
+                        }
+                    </ul>
+                }
+            }
+        </div>
+    </div>
+}
