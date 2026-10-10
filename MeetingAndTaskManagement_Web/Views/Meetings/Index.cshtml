@@ -1,0 +1,122 @@
+@using MeetingAndTaskManagement_Contracts.Enums
+@using MeetingAndTaskManagement_Web.Models.Meetings
+@using MeetingAndTaskManagement_Web.Navigation
+@model MeetingListViewModel
+@inject PageAvailability PageAvailability
+@{
+    ViewData["Title"] = "Cuộc họp";
+    var filter = Model.Filter;
+    // Trang chưa được làm thì không có link; tự bật khi có trang
+    var canCreate = PageAvailability.Exists("Meetings", "Create");
+    var hasDetails = PageAvailability.Exists("Meetings", "Details");
+    var scopes = new List<MeetingListScope>
+    {
+        MeetingListScope.Upcoming, MeetingListScope.Past, MeetingListScope.Organized, MeetingListScope.Invited, MeetingListScope.Drafts
+    };
+    if (Model.IsAdmin)
+    {
+        scopes.Add(MeetingListScope.All);
+    }
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h4 mb-0">Cuộc họp</h1>
+    @if (canCreate)
+    {
+        <a class="btn btn-primary" asp-action="Create">Tạo cuộc họp</a>
+    }
+</div>
+
+@* Các tab cuộn ngang được trên điện thoại; chuyển tab giữ nguyên bộ lọc *@
+<ul class="nav nav-pills meeting-tabs mb-3">
+    @foreach (var scope in scopes)
+    {
+        <li class="nav-item">
+            <a class="nav-link @(scope == filter.Scope ? "active" : "")"
+               asp-action="Index"
+               asp-route-scope="@scope"
+               asp-route-keyword="@filter.Keyword"
+               asp-route-status="@filter.Status"
+               asp-route-from="@filter.From?.ToString("yyyy-MM-dd")"
+               asp-route-to="@filter.To?.ToString("yyyy-MM-dd")">@MeetingLabels.Scope(scope)</a>
+        </li>
+    }
+</ul>
+
+<form method="get" asp-action="Index" class="row g-2 mb-3">
+    <input type="hidden" name="Scope" value="@filter.Scope" />
+    <div class="col-12 col-lg-4">
+        <label for="Keyword" class="visually-hidden">Từ khóa</label>
+        <input id="Keyword" name="Keyword" value="@filter.Keyword" class="form-control" placeholder="Tìm theo tiêu đề hoặc mô tả" />
+    </div>
+    <div class="col-12 col-sm-6 col-lg-2">
+        <label for="Status" class="visually-hidden">Trạng thái</label>
+        <select id="Status" name="Status" class="form-select">
+            <option value="">Mọi trạng thái</option>
+            @foreach (var status in Enum.GetValues<MeetingStatus>())
+            {
+                <option value="@status" selected="@(filter.Status == status)">@MeetingLabels.Status(status)</option>
+            }
+        </select>
+    </div>
+    <div class="col-6 col-sm-3 col-lg-2">
+        <label for="From" class="visually-hidden">Từ ngày</label>
+        <input id="From" name="From" type="date" value="@filter.From?.ToString("yyyy-MM-dd")" class="form-control" aria-label="Từ ngày" />
+    </div>
+    <div class="col-6 col-sm-3 col-lg-2">
+        <label for="To" class="visually-hidden">Đến ngày</label>
+        <input id="To" name="To" type="date" value="@filter.To?.ToString("yyyy-MM-dd")" class="form-control" aria-label="Đến ngày" />
+    </div>
+    <div class="col-12 col-lg-2 d-grid">
+        <button type="submit" class="btn btn-outline-primary">Lọc</button>
+    </div>
+</form>
+
+@if (Model.Meetings.Count == 0)
+{
+    <p class="text-muted">Không có cuộc họp nào khớp bộ lọc.</p>
+}
+else
+{
+    <ul class="list-group">
+        @foreach (var meeting in Model.Meetings)
+        {
+            <li class="list-group-item">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    @if (hasDetails)
+                    {
+                        <a class="fw-semibold text-decoration-none" asp-action="Details" asp-route-id="@meeting.Id">@meeting.Title</a>
+                    }
+                    else
+                    {
+                        <span class="fw-semibold">@meeting.Title</span>
+                    }
+                    <span class="badge @MeetingLabels.StatusBadge(meeting.Status)">@MeetingLabels.Status(meeting.Status)</span>
+                    @if (meeting.DisplayLabel != null)
+                    {
+                        <span class="badge bg-warning text-dark">@meeting.DisplayLabel</span>
+                    }
+                    @if (meeting.IsPrivate)
+                    {
+                        <span class="badge bg-light text-dark border">Riêng tư</span>
+                    }
+                </div>
+                <div class="small text-muted mt-1">@VietnamTime.Range(meeting.StartTime, meeting.EndTime)</div>
+                <div class="small text-muted">
+                    @MeetingLabels.Type(meeting.Type)@(meeting.RoomName != null ? " · " + meeting.RoomName : "")
+                </div>
+                <div class="small text-muted">
+                    Người tổ chức: @meeting.Organizer.FullName · @meeting.ParticipantCount người tham dự
+                </div>
+                @if (meeting.MyResponse is { } response && meeting.Status != MeetingStatus.Draft)
+                {
+                    <div class="mt-1">
+                        <span class="small text-muted">Phản hồi của bạn:</span>
+                        <span class="badge @MeetingLabels.ResponseBadge(response)">@MeetingLabels.Response(response)</span>
+                    </div>
+                }
+            </li>
+        }
+    </ul>
+    <partial name="_Pagination" model="Model.Pagination" />
+}

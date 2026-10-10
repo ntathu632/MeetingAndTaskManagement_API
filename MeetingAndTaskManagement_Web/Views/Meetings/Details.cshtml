@@ -1,0 +1,187 @@
+@using System.Security.Claims
+@using MeetingAndTaskManagement_Contracts.Enums
+@using MeetingAndTaskManagement_Web.Models.Meetings
+@model MeetingAndTaskManagement_Contracts.DTO.Meetings.MeetingDTO
+@{
+    ViewData["Title"] = Model.Title;
+    var currentUserId = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : 0;
+    var myParticipant = Model.Participants.FirstOrDefault(p => p.UserId == currentUserId);
+    var showAttendance = Model.Status is MeetingStatus.InProgress or MeetingStatus.Closed;
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small mb-2">
+        <li class="breadcrumb-item"><a asp-action="Index">Cuộc họp</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Chi tiết</li>
+    </ol>
+</nav>
+
+<div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+    <h1 class="h4 mb-0 text-break">@Model.Title</h1>
+    <span class="badge @MeetingLabels.StatusBadge(Model.Status)">@MeetingLabels.Status(Model.Status)</span>
+    @if (Model.DisplayLabel != null)
+    {
+        <span class="badge bg-warning text-dark">@Model.DisplayLabel</span>
+    }
+    @if (Model.IsPrivate)
+    {
+        <span class="badge bg-light text-dark border">Riêng tư</span>
+    }
+</div>
+<div class="text-muted mb-3">@VietnamTime.Range(Model.StartTime, Model.EndTime)</div>
+
+@if (Model.Status == MeetingStatus.Cancelled)
+{
+    <div class="alert alert-danger">
+        <strong>Cuộc họp đã bị hủy</strong>@(Model.CancelledAt is { } cancelledAt ? " lúc " + VietnamTime.Date(cancelledAt) + " " + VietnamTime.Time(cancelledAt) : "").
+        @if (!string.IsNullOrWhiteSpace(Model.CancelReason))
+        {
+            <div>Lý do: @Model.CancelReason</div>
+        }
+    </div>
+}
+
+@if (myParticipant != null && Model.Organizer.Id != currentUserId && Model.Status is MeetingStatus.Scheduled or MeetingStatus.InProgress)
+{
+    <div class="card mb-3">
+        <div class="card-header fw-semibold">
+            Phản hồi của bạn: <span class="badge @MeetingLabels.ResponseBadge(myParticipant.Response)">@MeetingLabels.Response(myParticipant.Response)</span>
+        </div>
+        <div class="card-body">
+            <form method="post" asp-action="Respond" asp-route-id="@Model.Id">
+                <div class="mb-2">
+                    <label for="comment" class="form-label">Lời nhắn (không bắt buộc)</label>
+                    <textarea id="comment" name="comment" class="form-control" rows="2" maxlength="500">@myParticipant.ResponseComment</textarea>
+                </div>
+                <div class="d-grid d-sm-flex gap-2">
+                    <button type="submit" name="response" value="Accepted" class="btn btn-success">Tham gia</button>
+                    <button type="submit" name="response" value="Tentative" class="btn btn-warning">Chưa chắc</button>
+                    <button type="submit" name="response" value="Declined" class="btn btn-outline-danger">Từ chối</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+<div class="card mb-3">
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-3">Hình thức</dt>
+            <dd class="col-sm-9">@MeetingLabels.Type(Model.Type)</dd>
+
+            @if (Model.RoomName != null)
+            {
+                <dt class="col-sm-3">Phòng họp</dt>
+                <dd class="col-sm-9">@Model.RoomName</dd>
+            }
+            @if (!string.IsNullOrWhiteSpace(Model.OnlineLink))
+            {
+                <dt class="col-sm-3">Liên kết họp</dt>
+                <dd class="col-sm-9 text-break">
+                    @if (Uri.TryCreate(Model.OnlineLink, UriKind.Absolute, out var link) && (link.Scheme == Uri.UriSchemeHttps || link.Scheme == Uri.UriSchemeHttp))
+                    {
+                        <a href="@link.AbsoluteUri" target="_blank" rel="noopener noreferrer">@Model.OnlineLink</a>
+                    }
+                    else
+                    {
+                        @Model.OnlineLink
+                    }
+                </dd>
+            }
+
+            <dt class="col-sm-3">Người tổ chức</dt>
+            <dd class="col-sm-9">@Model.Organizer.FullName</dd>
+            <dt class="col-sm-3">Chủ trì</dt>
+            <dd class="col-sm-9">@Model.Chair.FullName</dd>
+            @if (Model.Secretary != null)
+            {
+                <dt class="col-sm-3">Thư ký</dt>
+                <dd class="col-sm-9">@Model.Secretary.FullName</dd>
+            }
+            @if (Model.StartedAt is { } startedAt)
+            {
+                <dt class="col-sm-3">Bắt đầu thực tế</dt>
+                <dd class="col-sm-9">@VietnamTime.Date(startedAt) @VietnamTime.Time(startedAt)</dd>
+            }
+            @if (Model.ClosedAt is { } closedAt)
+            {
+                <dt class="col-sm-3">Kết thúc thực tế</dt>
+                <dd class="col-sm-9">@VietnamTime.Date(closedAt) @VietnamTime.Time(closedAt)</dd>
+            }
+            @if (Model.SeriesId != null)
+            {
+                <dt class="col-sm-3">Họp định kỳ</dt>
+                <dd class="col-sm-9">Thuộc chuỗi cuộc họp lặp lại</dd>
+            }
+            @if (!string.IsNullOrWhiteSpace(Model.Description))
+            {
+                <dt class="col-sm-3">Mô tả</dt>
+                <dd class="col-sm-9 text-break" style="white-space: pre-line">@Model.Description</dd>
+            }
+        </dl>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header fw-semibold">Chương trình họp (@Model.AgendaItems.Count)</div>
+    @if (Model.AgendaItems.Count == 0)
+    {
+        <div class="card-body text-muted">Chưa có nội dung nào.</div>
+    }
+    else
+    {
+        <ol class="list-group list-group-flush list-group-numbered">
+            @foreach (var item in Model.AgendaItems.OrderBy(i => i.SortOrder))
+            {
+                <li class="list-group-item">
+                    <span class="text-break">@item.Title</span>
+                    @if (item.IsDiscussed)
+                    {
+                        <span class="badge bg-success ms-1">Đã thảo luận</span>
+                    }
+                    @if (item.PresenterName != null)
+                    {
+                        <div class="small text-muted">Trình bày: @item.PresenterName</div>
+                    }
+                </li>
+            }
+        </ol>
+    }
+</div>
+
+<div class="card mb-3">
+    <div class="card-header fw-semibold">Người tham dự (@Model.Participants.Count)</div>
+    @if (Model.Participants.Count == 0)
+    {
+        <div class="card-body text-muted">Chưa có người tham dự.</div>
+    }
+    else
+    {
+        <ul class="list-group list-group-flush">
+            @foreach (var participant in Model.Participants)
+            {
+                <li class="list-group-item">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <span class="text-break">@participant.FullName</span>
+                        @if (participant.IsRequired)
+                        {
+                            <span class="badge bg-light text-dark border">Bắt buộc</span>
+                        }
+                        @if (Model.Status != MeetingStatus.Draft)
+                        {
+                            <span class="badge @MeetingLabels.ResponseBadge(participant.Response)">@MeetingLabels.Response(participant.Response)</span>
+                        }
+                        @if (showAttendance)
+                        {
+                            <span class="badge bg-light text-dark border">@MeetingLabels.AttendanceLabel(participant.Attendance)</span>
+                        }
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(participant.ResponseComment))
+                    {
+                        <div class="small text-muted text-break">“@participant.ResponseComment”</div>
+                    }
+                </li>
+            }
+        </ul>
+    }
+</div>
