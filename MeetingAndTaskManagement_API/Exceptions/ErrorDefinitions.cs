@@ -42,6 +42,8 @@ namespace MeetingAndTaskManagement_API.Exceptions
             [ErrorCodes.MeetingClosed] = (StatusCodes.Status409Conflict, "Cuộc họp không còn nhận phản hồi"),
             [ErrorCodes.CannotRemoveKeyParticipant] = (StatusCodes.Status409Conflict, "Không thể bớt người tổ chức, chủ trì hoặc thư ký khỏi cuộc họp"),
             [ErrorCodes.MeetingWarnings] = (StatusCodes.Status409Conflict, "Cuộc họp có cảnh báo cần xác nhận"),
+            [ErrorCodes.ProjectArchived] = (StatusCodes.Status409Conflict, "Dự án đã lưu trữ"),
+            [ErrorCodes.LastProjectLead] = (StatusCodes.Status409Conflict, "Dự án phải có ít nhất một trưởng dự án"),
             [ErrorCodes.InternalError] = (StatusCodes.Status500InternalServerError, "Đã có lỗi xảy ra, vui lòng thử lại")
         };
 
