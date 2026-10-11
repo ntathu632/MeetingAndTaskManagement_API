@@ -1,0 +1,53 @@
+@using MeetingAndTaskManagement_Web.Models.Attachments
+@using MeetingAndTaskManagement_Web.Models.Meetings
+@model AttachmentListViewModel
+@* Danh sách tệp đính kèm kèm nút tải lên (SRS 9.1, FR-MIN-07, FR-TSK-13) *@
+@if (Model.List.Items.Count == 0)
+{
+    <div class="card-body text-muted">Chưa có tài liệu nào.</div>
+}
+else
+{
+    <ul class="list-group list-group-flush">
+        @foreach (var item in Model.List.Items)
+        {
+            <li class="list-group-item d-flex flex-wrap align-items-center gap-2">
+                <div class="flex-grow-1 min-w-0">
+                    <a asp-controller="Attachments" asp-action="Download" asp-route-id="@item.Id" class="text-break">@item.FileName</a>
+                    <div class="small text-muted">
+                        @AttachmentLabels.Size(item.SizeBytes) · @item.UploadedByName · @VietnamTime.Time(item.UploadedAt) @VietnamTime.Date(item.UploadedAt)
+                    </div>
+                </div>
+                @if (item.CanDelete)
+                {
+                    <form asp-controller="Attachments" asp-action="Delete" method="post"
+                          onsubmit="return confirm('Xóa tệp này?');">
+                        <input type="hidden" name="id" value="@item.Id" />
+                        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                        <button type="submit" class="btn btn-outline-danger btn-sm">Xóa</button>
+                    </form>
+                }
+            </li>
+        }
+    </ul>
+}
+@if (Model.List.CanUpload)
+{
+    <div class="card-body border-top">
+        <form asp-controller="Attachments" asp-action="Upload" method="post" enctype="multipart/form-data" class="row g-2 align-items-end"
+              data-max-bytes="@Model.List.MaxFileBytes" data-attachment-form>
+            <input type="hidden" name="entityType" value="@Model.EntityType" />
+            <input type="hidden" name="entityId" value="@Model.EntityId" />
+            <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+            <div class="col-12 col-md">
+                <label for="attachmentFile" class="form-label small mb-1">Tải tài liệu lên</label>
+                <input id="attachmentFile" type="file" name="file" class="form-control"
+                       accept=".pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg" required />
+                <div class="form-text">PDF, Word, Excel, PowerPoint, PNG, JPG. Tối đa @AttachmentLabels.Size(Model.List.MaxFileBytes) mỗi tệp, @Model.List.MaxFiles tệp mỗi mục.</div>
+            </div>
+            <div class="col-12 col-md-auto">
+                <button type="submit" class="btn btn-primary w-100">Tải lên</button>
+            </div>
+        </form>
+    </div>
+}

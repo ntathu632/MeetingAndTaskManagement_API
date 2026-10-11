@@ -1,0 +1,179 @@
+@using MeetingAndTaskManagement_Contracts.Enums
+@using MeetingAndTaskManagement_Web.Models
+@using MeetingAndTaskManagement_Web.Models.Meetings
+@model MeetingFormViewModel
+@{
+    var isCreate = Model.Id == null;
+    var hasProblem = Model.Warnings.Count > 0 || Model.RoomConflict;
+}
+
+<div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+@if (Model.Warnings.Count > 0)
+{
+    <div class="alert alert-warning" role="alert">
+        <div class="fw-semibold mb-1">Cần xác nhận trước khi tiếp tục</div>
+        <ul class="mb-2 ps-3">
+            @foreach (var warning in Model.Warnings)
+            {
+                <li>@MeetingLabels.Warning(warning)</li>
+            }
+        </ul>
+        <div class="d-grid d-sm-flex gap-2">
+            <button type="button" class="btn btn-warning" data-confirm-warnings="@(isCreate ? "send" : "save")">@(isCreate ? "Vẫn gửi lời mời" : "Vẫn lưu thay đổi")</button>
+            <span class="small text-muted align-self-center">Hoặc chỉnh lại thời gian, phòng hoặc người tham dự bên dưới.</span>
+        </div>
+    </div>
+}
+
+@if (Model.RoomConflict && Model.SuggestedRooms.Count > 0)
+{
+    <div class="alert alert-info" role="alert">
+        <div class="fw-semibold mb-1">Phòng trống trong khoảng thời gian này</div>
+        <div class="d-flex flex-wrap gap-2">
+            @foreach (var room in Model.SuggestedRooms)
+            {
+                <button type="button" class="btn btn-outline-primary btn-sm" data-pick-room="@room.Id">@room.Name (@room.Capacity chỗ)</button>
+            }
+        </div>
+    </div>
+}
+
+<input type="hidden" asp-for="ETag" />
+<input type="hidden" name="IgnoreWarnings" value="false" />
+
+<div class="mb-3">
+    <label asp-for="Title" class="form-label"></label>
+    <input asp-for="Title" class="form-control" maxlength="200" autocomplete="off" />
+    <span asp-validation-for="Title" class="text-danger"></span>
+</div>
+<div class="mb-3">
+    <label asp-for="Description" class="form-label"></label>
+    <textarea asp-for="Description" class="form-control" rows="3" maxlength="4000"></textarea>
+    <span asp-validation-for="Description" class="text-danger"></span>
+</div>
+
+<div class="row">
+    <div class="col-12 col-sm-6 mb-3">
+        <label asp-for="StartLocal" class="form-label"></label>
+        <input asp-for="StartLocal" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" step="300" />
+        <span asp-validation-for="StartLocal" class="text-danger"></span>
+    </div>
+    <div class="col-12 col-sm-6 mb-3">
+        <label asp-for="EndLocal" class="form-label"></label>
+        <input asp-for="EndLocal" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" step="300" />
+        <span asp-validation-for="EndLocal" class="text-danger"></span>
+    </div>
+</div>
+<div class="form-text mb-3 mt-n2">Giờ Việt Nam (UTC+7).</div>
+
+<div class="mb-3">
+    <label asp-for="Type" class="form-label"></label>
+    <select asp-for="Type" class="form-select" id="meetingType">
+        @foreach (var type in Enum.GetValues<MeetingType>())
+        {
+            <option value="@type" selected="@(Model.Type == type)">@MeetingLabels.Type(type)</option>
+        }
+    </select>
+    <span asp-validation-for="Type" class="text-danger"></span>
+</div>
+<div class="mb-3" data-visible-for="Offline,Hybrid">
+    <label asp-for="RoomId" class="form-label"></label>
+    <select asp-for="RoomId" class="form-select" id="meetingRoom">
+        <option value="">Chọn phòng họp</option>
+        @foreach (var room in Model.RoomOptions)
+        {
+            <option value="@room.Id" selected="@(Model.RoomId == room.Id)">@room.Name (@room.Capacity chỗ)</option>
+        }
+    </select>
+    <span asp-validation-for="RoomId" class="text-danger"></span>
+</div>
+<div class="mb-3" data-visible-for="Online,Hybrid">
+    <label asp-for="OnlineLink" class="form-label"></label>
+    <input asp-for="OnlineLink" class="form-control" maxlength="500" autocomplete="off" placeholder="https://" />
+    <span asp-validation-for="OnlineLink" class="text-danger"></span>
+</div>
+
+<div class="mb-3">
+    <button type="button" class="btn btn-outline-secondary btn-sm" id="checkMeeting" data-check-url="/ajax/meetings/check">Kiểm tra phòng và lịch của người tham dự</button>
+    <div id="checkResult" class="mt-2" aria-live="polite"></div>
+</div>
+
+<div class="mb-3">
+    <label class="form-label">Chủ trì</label>
+    <partial name="_UserPicker" model="@(new UserPickerViewModel
+    {
+        Field = nameof(MeetingFormViewModel.ChairId),
+        NameField = nameof(MeetingFormViewModel.ChairName),
+        Placeholder = isCreate ? "Mặc định là người tổ chức; gõ tên để chọn người khác" : "Gõ tên để chọn chủ trì",
+        Selected = Model.ChairId is { } chairId ? new() { new PickedItem(chairId, Model.ChairName ?? "Chủ trì") } : new()
+    })" />
+    <span asp-validation-for="ChairId" class="text-danger"></span>
+</div>
+<div class="mb-3">
+    <label class="form-label">Thư ký</label>
+    <partial name="_UserPicker" model="@(new UserPickerViewModel
+    {
+        Field = nameof(MeetingFormViewModel.SecretaryId),
+        NameField = nameof(MeetingFormViewModel.SecretaryName),
+        Placeholder = "Không bắt buộc; gõ tên để chọn thư ký",
+        Selected = Model.SecretaryId is { } secretaryId ? new() { new PickedItem(secretaryId, Model.SecretaryName ?? "Thư ký") } : new()
+    })" />
+</div>
+
+@if (isCreate)
+{
+    <div class="mb-3">
+        <label class="form-label">Người tham dự</label>
+        <partial name="_UserPicker" model="@(new UserPickerViewModel
+        {
+            Field = nameof(MeetingFormViewModel.Participants),
+            Multiple = true,
+            RequiredToggle = true,
+            Placeholder = "Gõ tên để thêm người tham dự",
+            Selected = Model.Participants.Select(p => new PickedItem(p.UserId, p.FullName ?? "Người tham dự", p.IsRequired)).ToList()
+        })" />
+        <div class="form-text">Người tổ chức, chủ trì và thư ký tự động là người tham dự bắt buộc.</div>
+    </div>
+    <div class="mb-3">
+        <label class="form-label">Mời cả phòng ban</label>
+        <partial name="_UserPicker" model="@(new UserPickerViewModel
+        {
+            Source = "departments",
+            Field = nameof(MeetingFormViewModel.DepartmentIds),
+            Multiple = true,
+            Placeholder = "Chọn phòng ban",
+            Selected = Model.DepartmentIds.Select(d => new PickedItem(d, Model.DepartmentNames.GetValueOrDefault(d, "Phòng ban"))).ToList()
+        })" />
+        <div class="form-text">Mời các thành viên đang hoạt động trực tiếp của phòng ban tại thời điểm này.</div>
+    </div>
+    <div class="mb-3">
+        <label class="form-label">Chương trình họp</label>
+        <div id="agendaRows" class="d-grid gap-2" data-initial='@System.Text.Json.JsonSerializer.Serialize(Model.AgendaTitles)'></div>
+        <button type="button" class="btn btn-outline-secondary btn-sm mt-2" id="addAgendaRow">Thêm mục</button>
+    </div>
+}
+
+<div class="form-check mb-2">
+    <input asp-for="IsPrivate" class="form-check-input" />
+    <label asp-for="IsPrivate" class="form-check-label"></label>
+    <div class="form-text">Người không tham dự chỉ thấy khoảng thời gian bận ở lịch phòng.</div>
+</div>
+<div class="form-check mb-4">
+    <input asp-for="GuestsCanInviteOthers" class="form-check-input" />
+    <label asp-for="GuestsCanInviteOthers" class="form-check-label"></label>
+</div>
+
+<div class="d-flex flex-column flex-sm-row gap-2">
+    @if (isCreate)
+    {
+        <button type="submit" name="SubmitAction" value="send" class="btn btn-primary">Gửi lời mời</button>
+        <button type="submit" name="SubmitAction" value="draft" class="btn btn-outline-secondary">Lưu nháp</button>
+        <a class="btn btn-outline-secondary" asp-action="Index">Hủy</a>
+    }
+    else
+    {
+        <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+        <a class="btn btn-outline-secondary" asp-action="Details" asp-route-id="@Model.Id">Hủy</a>
+    }
+</div>

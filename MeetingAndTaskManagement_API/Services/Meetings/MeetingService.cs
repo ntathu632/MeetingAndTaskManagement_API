@@ -31,9 +31,9 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
         }
 
         // FR-MTG-01, 02, 03, 04, 18, 20, 21. Chưa làm: lặp lại, gắn dự án
-        public async Task<MeetingCreateResult> CreateAsync(int organizerId, CreateMeetingRequestDTO request)
+        public async Task<MeetingCreateResult> CreateAsync(int organizerId, CreateMeetingRequestDTO request, bool isAdmin = false)
         {
-            var prepared = await PrepareNewMeetingAsync(organizerId, request);
+            var prepared = await PrepareNewMeetingAsync(organizerId, request, isAdmin);
             var meeting = prepared.Meeting;
 
             // BR-MTG-02: Nháp không giữ phòng nên không kiểm tra và không khóa
@@ -68,9 +68,9 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
 
         // FR-MTG-05: kiểm tra trước, không lưu và không khóa. Dữ liệu sai vẫn trả 400 như khi tạo.
         // Nháp không giữ phòng và không bị cảnh báo
-        public async Task<MeetingCheckResultDTO> CheckAsync(int organizerId, CreateMeetingRequestDTO request)
+        public async Task<MeetingCheckResultDTO> CheckAsync(int organizerId, CreateMeetingRequestDTO request, bool isAdmin = false)
         {
-            var meeting = (await PrepareNewMeetingAsync(organizerId, request)).Meeting;
+            var meeting = (await PrepareNewMeetingAsync(organizerId, request, isAdmin)).Meeting;
             var result = new MeetingCheckResultDTO();
             if (meeting.Status != MeetingStatus.Scheduled)
             {
@@ -87,7 +87,7 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
         }
 
         // Kiểm tra dữ liệu và dựng cuộc họp mới (BR-MTG-01, 03, 07, 08, 15, 20) mà chưa lưu
-        private async Task<PreparedMeeting> PrepareNewMeetingAsync(int organizerId, CreateMeetingRequestDTO request)
+        private async Task<PreparedMeeting> PrepareNewMeetingAsync(int organizerId, CreateMeetingRequestDTO request, bool isAdmin)
         {
             if (request.Recurrence != null)
             {
@@ -107,6 +107,7 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
             var participants = await BuildParticipantsAsync(organizerId, chairId, request, now);
             ValidateAgenda(request.AgendaItems, participants);
             await ValidateRoomAsync(request.RoomId);
+            await ValidateProjectAsync(request.ProjectId, organizerId, isAdmin);
 
             var meeting = new Meeting
             {
@@ -120,6 +121,7 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
                 OrganizerId = organizerId,
                 ChairId = chairId,
                 SecretaryId = request.SecretaryId,
+                ProjectId = request.ProjectId,
                 IsPrivate = request.IsPrivate,
                 GuestsCanInviteOthers = request.GuestsCanInviteOthers,
                 Status = status,
@@ -218,6 +220,7 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
                 || meeting.OnlineLink != request.OnlineLink
                 || meeting.ChairId != chairId
                 || meeting.SecretaryId != request.SecretaryId
+                || meeting.ProjectId != request.ProjectId
                 || meeting.IsPrivate != request.IsPrivate
                 || meeting.GuestsCanInviteOthers != request.GuestsCanInviteOthers;
             var previousParticipantIds = meeting.Participants.Select(p => p.UserId).ToHashSet();
@@ -229,6 +232,11 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
             if (roomChanged || timeChanged)
             {
                 await ValidateRoomAsync(request.RoomId);
+            }
+            // FR-MTG-23: chỉ kiểm tra khi gắn dự án mới hoặc đổi dự án; dự án bị lưu trữ sau khi đã gắn thì cuộc họp vẫn hoạt động bình thường
+            if (request.ProjectId != meeting.ProjectId)
+            {
+                await ValidateProjectAsync(request.ProjectId, userId, isAdmin);
             }
             await ApplyKeyPeopleAsync(meeting, chairId, request.SecretaryId, userId, now);
 
@@ -255,6 +263,7 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
             meeting.Type = type;
             meeting.RoomId = request.RoomId;
             meeting.OnlineLink = request.OnlineLink;
+            meeting.ProjectId = request.ProjectId;
             meeting.IsPrivate = request.IsPrivate;
             meeting.GuestsCanInviteOthers = request.GuestsCanInviteOthers;
 
@@ -930,7 +939,8 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
                 sortByTitle ? MeetingSortField.Title : MeetingSortField.StartTime,
                 descending,
                 page,
-                pageSize);
+                pageSize,
+                query.ProjectId);
 
             var (rows, totalItems) = await _meetingRepository.SearchAsync(criteria);
             var now = _timeProvider.GetUtcNow().UtcDateTime;
@@ -964,13 +974,55 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
         public async Task<MeetingGetResult> GetAsync(int id, int userId, bool isAdmin)
         {
             var meeting = await _meetingRepository.GetByIdAsync(id);
-            if (meeting == null || !CanView(meeting, userId, isAdmin))
+            if (meeting == null || !await CanViewAsync(_meetingRepository, meeting, userId, isAdmin))
             {
                 throw new AppException(ErrorCodes.NotFound);
             }
 
             var now = _timeProvider.GetUtcNow().UtcDateTime;
-            return new MeetingGetResult(ToDTO(meeting, GetDisplayLabel(meeting.Status, meeting.StartTime, meeting.EndTime, now)), ToETag(meeting.RowVersion));
+            var dto = ToDTO(meeting, GetDisplayLabel(meeting.Status, meeting.StartTime, meeting.EndTime, now));
+            dto.AllowedActions = ComputeAllowedActions(meeting, userId, isAdmin, now);
+            return new MeetingGetResult(dto, ToETag(meeting.RowVersion));
+        }
+
+        // SRS 3B.1: các thao tác người đang xem được làm với cuộc họp, để giao diện ẩn / hiện nút (SRS 9.1). Phản ánh đúng điều kiện của từng thao tác ở các hàm bên dưới
+        internal static List<string> ComputeAllowedActions(Meeting meeting, int userId, bool isAdmin, DateTime now)
+        {
+            var status = meeting.Status;
+            var isOrganizer = meeting.OrganizerId == userId;
+            var isChair = meeting.ChairId == userId;
+            var isSecretary = meeting.SecretaryId == userId;
+            var isHost = isAdmin || isOrganizer || isChair;
+            var self = meeting.Participants.FirstOrDefault(p => p.UserId == userId);
+            var isDraftOrScheduled = status is MeetingStatus.Draft or MeetingStatus.Scheduled;
+            var isOpen = status is MeetingStatus.Draft or MeetingStatus.Scheduled or MeetingStatus.InProgress;
+
+            var actions = new List<string>();
+            void Allow(bool condition, string action)
+            {
+                if (condition)
+                {
+                    actions.Add(action);
+                }
+            }
+
+            Allow(isHost && isDraftOrScheduled, MeetingActions.Edit);
+            Allow(isHost && status == MeetingStatus.Draft, MeetingActions.Publish);
+            Allow(isHost && status == MeetingStatus.Scheduled && ToVietnamDate(now) >= ToVietnamDate(meeting.StartTime), MeetingActions.Start);
+            Allow(isHost && status == MeetingStatus.InProgress, MeetingActions.Close);
+            Allow(isHost && status == MeetingStatus.Closed, MeetingActions.Reopen);
+            Allow(isHost && status == MeetingStatus.Scheduled, MeetingActions.Cancel);
+            Allow((isAdmin || isOrganizer) && status == MeetingStatus.Draft, MeetingActions.Delete);
+            Allow(isOpen && (isHost || (self != null && meeting.GuestsCanInviteOthers && self.Response != ParticipantResponse.Declined)), MeetingActions.AddParticipants);
+            Allow(isHost && isDraftOrScheduled, MeetingActions.RemoveParticipants);
+            Allow(self != null && !isOrganizer && (status is MeetingStatus.Scheduled or MeetingStatus.InProgress), MeetingActions.Respond);
+            Allow((isChair || isSecretary) && status == MeetingStatus.InProgress, MeetingActions.TakeAttendance);
+            Allow(isOpen && (isAdmin || isOrganizer || isChair || isSecretary), MeetingActions.ManageAgenda);
+            Allow((isChair || isSecretary) && status == MeetingStatus.InProgress, MeetingActions.MarkAgendaDiscussed);
+            // BR-MIN-01, BR-MIN-05, BR-MIN-06: biên bản và việc cần làm sau họp do chủ trì hoặc thư ký, khi Đang họp
+            Allow((isChair || isSecretary) && status == MeetingStatus.InProgress, MeetingActions.EditMinutes);
+            Allow((isChair || isSecretary) && status == MeetingStatus.InProgress, MeetingActions.ManageTasks);
+            return actions;
         }
 
         // FR-MTG-12, BR-MTG-10: chỉ để hiển thị, không đổi trạng thái
@@ -984,7 +1036,41 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
             };
         }
 
-        private static bool CanView(Meeting meeting, int userId, bool isAdmin)
+        // Thành viên dự án xem được cuộc họp của dự án, trừ Nháp và Riêng tư (BR-MTG-19, SRS 3B.1)
+        internal static async Task<bool> CanViewAsync(IMeetingRepository meetingRepository, Meeting meeting, int userId, bool isAdmin)
+        {
+            if (CanView(meeting, userId, isAdmin))
+            {
+                return true;
+            }
+
+            return meeting.ProjectId is int projectId
+                && meeting.Status != MeetingStatus.Draft
+                && !meeting.IsPrivate
+                && await meetingRepository.IsProjectMemberAsync(projectId, userId);
+        }
+
+        // BR-MTG-19, FR-MTG-23: người gắn dự án phải là thành viên (trừ Admin) → 403; dự án đã lưu trữ → 409
+        private async Task ValidateProjectAsync(int? projectId, int userId, bool isAdmin)
+        {
+            if (projectId == null)
+            {
+                return;
+            }
+
+            var project = await _meetingRepository.GetProjectAsync(projectId.Value)
+                ?? throw new AppException(ErrorCodes.ValidationError, "Dự án không tồn tại");
+            if (!isAdmin && !await _meetingRepository.IsProjectMemberAsync(project.Id, userId))
+            {
+                throw new AppException(ErrorCodes.Forbidden);
+            }
+            if (project.IsArchived)
+            {
+                throw new AppException(ErrorCodes.ProjectArchived);
+            }
+        }
+
+        internal static bool CanView(Meeting meeting, int userId, bool isAdmin)
         {
             if (isAdmin || meeting.OrganizerId == userId || meeting.ChairId == userId || meeting.SecretaryId == userId)
             {
@@ -1229,6 +1315,8 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
                 Organizer = ToUserDTO(meeting.Organizer),
                 Chair = ToUserDTO(meeting.Chair),
                 Secretary = meeting.Secretary == null ? null : ToUserDTO(meeting.Secretary),
+                ProjectId = meeting.ProjectId,
+                ProjectName = meeting.Project?.Name,
                 IsPrivate = meeting.IsPrivate,
                 GuestsCanInviteOthers = meeting.GuestsCanInviteOthers,
                 Status = meeting.Status,

@@ -6,11 +6,17 @@ using MeetingAndTaskManagement_API.Data.Seed;
 using MeetingAndTaskManagement_API.Middlewares;
 using MeetingAndTaskManagement_API.Models.Domain;
 using MeetingAndTaskManagement_API.Options;
+using MeetingAndTaskManagement_API.Repositories.Attachments;
+using MeetingAndTaskManagement_API.Repositories.Calendar;
+using MeetingAndTaskManagement_API.Repositories.Minutes;
 using MeetingAndTaskManagement_API.Repositories.Auth;
 using MeetingAndTaskManagement_API.Repositories.Meetings;
 using MeetingAndTaskManagement_API.Repositories.Projects;
 using MeetingAndTaskManagement_API.Repositories.Rooms;
 using MeetingAndTaskManagement_API.Repositories.Users;
+using MeetingAndTaskManagement_API.Services.Attachments;
+using MeetingAndTaskManagement_API.Services.Calendar;
+using MeetingAndTaskManagement_API.Services.Minutes;
 using MeetingAndTaskManagement_API.Services.Auth;
 using MeetingAndTaskManagement_API.Services.Email;
 using MeetingAndTaskManagement_API.Services.Files;
@@ -143,6 +149,18 @@ builder.Services.AddScoped<INotificationRepository, SQLNotificationRepository>()
 builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IAvatarStorage, LocalAvatarStorage>();
+builder.Services.AddSingleton<IAttachmentStorage, LocalAttachmentStorage>();
+builder.Services.AddScoped<IAttachmentRepository, SQLAttachmentRepository>();
+builder.Services.AddScoped<IAttachmentService, AttachmentService>();
+builder.Services.AddScoped<IAttachmentTarget, MeetingAttachmentTarget>();
+builder.Services.AddScoped<ICalendarRepository, SQLCalendarRepository>();
+builder.Services.AddScoped<ICalendarService, CalendarService>();
+builder.Services.AddScoped<IMinutesRepository, SQLMinutesRepository>();
+builder.Services.AddScoped<IMinutesHtmlSanitizer, MinutesHtmlSanitizer>();
+builder.Services.AddScoped<IMinutesService, MinutesService>();
+builder.Services.AddScoped<IMeetingTaskRepository, SQLMeetingTaskRepository>();
+builder.Services.AddScoped<ILinkableTaskReader, TaskServiceLinkableTaskReader>();
+builder.Services.AddScoped<IMeetingTaskService, MeetingTaskService>();
 builder.Services.AddScoped<ISessionRevocationService, SessionRevocationService>();
 
 // SMTP không bắt buộc khi khởi động: thiếu secrets thì chỉ bỏ qua việc gửi email

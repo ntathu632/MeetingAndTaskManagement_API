@@ -29,6 +29,10 @@ namespace MeetingAndTaskManagement_API.Repositories.Rooms
         // BR-ROOM-02: đã từng có cuộc họp (mọi trạng thái) dùng phòng này
         Task<bool> HasAnyMeetingAsync(int roomId);
         Task<List<Equipment>> GetEquipmentByIdsAsync(List<int> ids);
+        // FR-ROOM-03: cuộc họp giữ phòng (Scheduled, InProgress, Closed) giao với khoảng [fromUtc, toUtc), kèm người tổ chức và người tham dự; sớm nhất trước
+        Task<List<Meeting>> GetScheduleAsync(int roomId, DateTime fromUtc, DateTime toUtc);
+        // FR-ROOM-04: phòng đang hoạt động, trống trong khung giờ, đủ sức chứa và thiết bị; sức chứa tăng dần
+        Task<(List<Room> Items, int TotalItems)> SearchAvailableAsync(DateTime startUtc, DateTime endUtc, int? minCapacity, List<int> equipmentIds, int page, int pageSize);
         void Add(Room room);
         void RemoveEquipment(RoomEquipment roomEquipment);
         Task SaveChangesAsync();

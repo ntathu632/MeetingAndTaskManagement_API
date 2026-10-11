@@ -15,6 +15,8 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Meetings
         public DateTime? To { get; set; }
         public MeetingStatus? Status { get; set; }
         public string? Keyword { get; set; }
+        // Chỉ cuộc họp thuộc dự án này; thành viên dự án xem được cả những cuộc họp họ không tham dự (trừ Nháp và Riêng tư)
+        public int? ProjectId { get; set; }
         public int Page { get; set; } = 1;
         public int PageSize { get; set; } = DefaultPageSize;
         // startTime | title

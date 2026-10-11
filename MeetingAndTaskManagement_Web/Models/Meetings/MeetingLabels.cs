@@ -5,6 +5,21 @@ namespace MeetingAndTaskManagement_Web.Models.Meetings
     // Nhãn tiếng Việt và màu huy hiệu (Bootstrap 5.1: không dùng text-bg-*, dùng bg-* kèm text-dark khi cần)
     public static class MeetingLabels
     {
+        // Dòng mô tả một cảnh báo mềm (BR-MTG-04)
+        public static string Warning(MeetingAndTaskManagement_Contracts.DTO.Meetings.MeetingWarningDTO warning)
+        {
+            if (warning.Code == MeetingAndTaskManagement_Contracts.DTO.Meetings.MeetingWarningCodes.ParticipantBusy)
+            {
+                var conflict = warning.ConflictStart is { } start && warning.ConflictEnd is { } end ? $" ({VietnamTime.Range(start, end)})" : string.Empty;
+                return $"{warning.FullName ?? "Một người tham dự"} đang có cuộc họp khác trong khoảng thời gian này{conflict}";
+            }
+            if (warning.Code == MeetingAndTaskManagement_Contracts.DTO.Meetings.MeetingWarningCodes.CapacityExceeded)
+            {
+                return $"Phòng chỉ chứa {warning.Capacity} người nhưng có {warning.ParticipantCount} người tham dự";
+            }
+            return warning.Code;
+        }
+
         public static string Status(MeetingStatus status) => status switch
         {
             MeetingStatus.Draft => "Nháp",

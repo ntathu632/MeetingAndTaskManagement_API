@@ -1,0 +1,59 @@
+@using MeetingAndTaskManagement_Web.Models.Rooms
+@model MeetingAndTaskManagement_Web.Models.Rooms.RoomListViewModel
+@{
+    ViewData["Title"] = "Phòng họp";
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h4 mb-0">Phòng họp</h1>
+    <a class="btn btn-primary" asp-action="Available">Tìm phòng trống</a>
+</div>
+
+<form method="get" asp-action="Index" class="row g-2 mb-3">
+    <div class="col-12 col-md-6">
+        <label for="Keyword" class="visually-hidden">Từ khóa</label>
+        <input id="Keyword" name="Keyword" value="@Model.Filter.Keyword" class="form-control" placeholder="Tìm theo tên hoặc vị trí" />
+    </div>
+    <div class="col-6 col-md-4">
+        <label for="MinCapacity" class="visually-hidden">Sức chứa tối thiểu</label>
+        <input id="MinCapacity" name="MinCapacity" type="number" min="1" max="500" value="@Model.Filter.MinCapacity" class="form-control" placeholder="Sức chứa tối thiểu" />
+    </div>
+    <div class="col-6 col-md-2 d-grid">
+        <button type="submit" class="btn btn-outline-primary">Lọc</button>
+    </div>
+</form>
+
+@if (Model.Rooms.Count == 0)
+{
+    <p class="text-muted">Không có phòng họp nào khớp bộ lọc.</p>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var room in Model.Rooms)
+        {
+            <div class="col-12 col-md-6 col-xl-4">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h2 class="h6 mb-1">@room.Name</h2>
+                        <div class="small text-muted mb-2">@(room.Location ?? "Chưa ghi vị trí") · @room.Capacity chỗ</div>
+                        @if (room.Equipment.Count > 0)
+                        {
+                            <div class="d-flex flex-wrap gap-1">
+                                @foreach (var item in room.Equipment)
+                                {
+                                    <span class="badge bg-light text-dark border">@item.Name</span>
+                                }
+                            </div>
+                        }
+                    </div>
+                    <div class="card-footer bg-white d-grid d-sm-flex gap-2">
+                        <a class="btn btn-outline-primary btn-sm" asp-action="Schedule" asp-route-id="@room.Id">Lịch sử dụng</a>
+                        <a class="btn btn-outline-secondary btn-sm" asp-controller="Meetings" asp-action="Create" asp-route-roomId="@room.Id">Đặt phòng</a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+    <partial name="_Pagination" model="Model.Pagination" />
+}

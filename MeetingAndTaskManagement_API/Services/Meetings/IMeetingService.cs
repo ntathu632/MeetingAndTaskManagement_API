@@ -10,8 +10,8 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
 
     public interface IMeetingService
     {
-        Task<MeetingCreateResult> CreateAsync(int organizerId, CreateMeetingRequestDTO request);
-        Task<MeetingCheckResultDTO> CheckAsync(int organizerId, CreateMeetingRequestDTO request);
+        Task<MeetingCreateResult> CreateAsync(int organizerId, CreateMeetingRequestDTO request, bool isAdmin = false);
+        Task<MeetingCheckResultDTO> CheckAsync(int organizerId, CreateMeetingRequestDTO request, bool isAdmin = false);
         Task<MeetingGetResult> GetAsync(int id, int userId, bool isAdmin);
         Task<List<MeetingParticipantDTO>> UpdateAttendanceAsync(int id, int userId, bool isAdmin, UpdateAttendanceRequestDTO request);
         Task<List<MeetingAgendaItemDTO>> GetAgendaItemsAsync(int id, int userId, bool isAdmin);

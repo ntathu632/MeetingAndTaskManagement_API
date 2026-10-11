@@ -226,6 +226,65 @@ namespace MeetingAndTaskManagement_API.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.Attachment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("EntityId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("ScanStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("StoredPath")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<int>("UploadedBy")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UploadedBy");
+
+                    b.HasIndex("EntityType", "EntityId");
+
+                    b.ToTable("Attachments");
+                });
+
             modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.ChecklistItem", b =>
                 {
                     b.Property<int>("Id")
@@ -483,6 +542,9 @@ namespace MeetingAndTaskManagement_API.Migrations
                     b.Property<DateTime?>("OriginalStartTime")
                         .HasColumnType("datetime2(0)");
 
+                    b.Property<int?>("ProjectId")
+                        .HasColumnType("int");
+
                     b.Property<int?>("RoomId")
                         .HasColumnType("int");
 
@@ -534,6 +596,8 @@ namespace MeetingAndTaskManagement_API.Migrations
                     b.HasIndex("CreatedBy");
 
                     b.HasIndex("OrganizerId");
+
+                    b.HasIndex("ProjectId");
 
                     b.HasIndex("SecretaryId");
 
@@ -603,6 +667,54 @@ namespace MeetingAndTaskManagement_API.Migrations
                     b.HasIndex("MeetingId", "SortOrder");
 
                     b.ToTable("MeetingAgendaItems");
+                });
+
+            modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.MeetingMinutes", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Conclusion")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("Content")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<int>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MeetingId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<int?>("UpdatedBy")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("MeetingId")
+                        .IsUnique();
+
+                    b.HasIndex("UpdatedBy");
+
+                    b.ToTable("MeetingMinutes", (string)null);
                 });
 
             modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.MeetingParticipant", b =>
@@ -679,6 +791,29 @@ namespace MeetingAndTaskManagement_API.Migrations
                     b.HasIndex("CreatedBy");
 
                     b.ToTable("MeetingSeries", (string)null);
+                });
+
+            modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.MeetingTask", b =>
+                {
+                    b.Property<int>("MeetingId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TaskId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("LinkedAt")
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<int>("LinkedBy")
+                        .HasColumnType("int");
+
+                    b.HasKey("MeetingId", "TaskId");
+
+                    b.HasIndex("LinkedBy");
+
+                    b.HasIndex("TaskId");
+
+                    b.ToTable("MeetingTasks");
                 });
 
             modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.Notification", b =>
@@ -1313,6 +1448,17 @@ namespace MeetingAndTaskManagement_API.Migrations
                     b.Navigation("Department");
                 });
 
+            modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.Attachment", b =>
+                {
+                    b.HasOne("MeetingAndTaskManagement_API.Models.Domain.AppUser", "Uploader")
+                        .WithMany()
+                        .HasForeignKey("UploadedBy")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Uploader");
+                });
+
             modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.ChecklistItem", b =>
                 {
                     b.HasOne("MeetingAndTaskManagement_API.Models.Domain.AppUser", null)
@@ -1402,6 +1548,11 @@ namespace MeetingAndTaskManagement_API.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
+                    b.HasOne("MeetingAndTaskManagement_API.Models.Domain.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("MeetingAndTaskManagement_API.Models.Domain.Room", "Room")
                         .WithMany()
                         .HasForeignKey("RoomId")
@@ -1425,6 +1576,8 @@ namespace MeetingAndTaskManagement_API.Migrations
                     b.Navigation("Chair");
 
                     b.Navigation("Organizer");
+
+                    b.Navigation("Project");
 
                     b.Navigation("Room");
 
@@ -1462,6 +1615,28 @@ namespace MeetingAndTaskManagement_API.Migrations
                     b.Navigation("Presenter");
                 });
 
+            modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.MeetingMinutes", b =>
+                {
+                    b.HasOne("MeetingAndTaskManagement_API.Models.Domain.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("MeetingAndTaskManagement_API.Models.Domain.Meeting", "Meeting")
+                        .WithOne()
+                        .HasForeignKey("MeetingAndTaskManagement_API.Models.Domain.MeetingMinutes", "MeetingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("MeetingAndTaskManagement_API.Models.Domain.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedBy")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Meeting");
+                });
+
             modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.MeetingParticipant", b =>
                 {
                     b.HasOne("MeetingAndTaskManagement_API.Models.Domain.AppUser", null)
@@ -1494,6 +1669,33 @@ namespace MeetingAndTaskManagement_API.Migrations
                         .HasForeignKey("CreatedBy")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.MeetingTask", b =>
+                {
+                    b.HasOne("MeetingAndTaskManagement_API.Models.Domain.AppUser", "Linker")
+                        .WithMany()
+                        .HasForeignKey("LinkedBy")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("MeetingAndTaskManagement_API.Models.Domain.Meeting", "Meeting")
+                        .WithMany()
+                        .HasForeignKey("MeetingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("MeetingAndTaskManagement_API.Models.Domain.WorkTask", "Task")
+                        .WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Linker");
+
+                    b.Navigation("Meeting");
+
+                    b.Navigation("Task");
                 });
 
             modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.Notification", b =>

@@ -26,7 +26,7 @@ namespace MeetingAndTaskManagement_API.Controllers
         [HttpPost]
         public async Task<ActionResult<MeetingCreatedDTO>> Create(CreateMeetingRequestDTO request)
         {
-            var result = await _meetingService.CreateAsync(GetUserId(), request);
+            var result = await _meetingService.CreateAsync(GetUserId(), request, IsAdmin());
             Response.Headers.ETag = result.ETag;
             return CreatedAtAction(nameof(Get), new { id = result.Meeting.Id }, result.Meeting);
         }
@@ -35,7 +35,7 @@ namespace MeetingAndTaskManagement_API.Controllers
         [HttpPost("check")]
         public async Task<ActionResult<MeetingCheckResultDTO>> Check(CreateMeetingRequestDTO request)
         {
-            return Ok(await _meetingService.CheckAsync(GetUserId(), request));
+            return Ok(await _meetingService.CheckAsync(GetUserId(), request, IsAdmin()));
         }
 
         // FR-MTG-10

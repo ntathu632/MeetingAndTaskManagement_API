@@ -48,6 +48,9 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Meetings
         public int? ChairId { get; set; }
         public int? SecretaryId { get; set; }
 
+        // Gắn cuộc họp với dự án (FR-MTG-23): người gắn phải là thành viên dự án, trừ Admin
+        public int? ProjectId { get; set; }
+
         public bool IsPrivate { get; set; }
         public bool GuestsCanInviteOthers { get; set; } = true;
 

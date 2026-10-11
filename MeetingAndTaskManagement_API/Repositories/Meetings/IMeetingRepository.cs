@@ -20,7 +20,9 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
         MeetingSortField SortBy,
         bool Descending,
         int Page,
-        int PageSize);
+        int PageSize,
+        // Chỉ cuộc họp thuộc dự án này, kèm cuộc họp mà thành viên dự án xem được (không phải Nháp, không Riêng tư)
+        int? ProjectId = null);
 
     // Một dòng danh sách: các cột cần hiển thị, đã nối sẵn phòng, người tổ chức, số người tham dự và phản hồi của người đang xem
     public record MeetingListRow(
@@ -55,6 +57,9 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
         // Có theo dõi thay đổi, kèm người tham dự; dùng khi sửa
         Task<Meeting?> GetTrackedByIdAsync(int id);
         Task<Room?> GetRoomAsync(int roomId);
+        // BR-MTG-19
+        Task<Project?> GetProjectAsync(int projectId);
+        Task<bool> IsProjectMemberAsync(int projectId, int userId);
         Task<List<AppUser>> GetUsersByIdsAsync(IReadOnlyCollection<int> ids);
         Task<List<int>> GetExistingDepartmentIdsAsync(IReadOnlyCollection<int> ids);
         // BR-MTG-08: thành viên đang hoạt động trực tiếp của các phòng ban

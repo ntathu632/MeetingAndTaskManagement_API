@@ -18,6 +18,8 @@ namespace MeetingAndTaskManagement_API.Models.Domain
         public int OrganizerId { get; set; }
         public int ChairId { get; set; }
         public int? SecretaryId { get; set; }
+        // Cuộc họp thuộc dự án (không bắt buộc, BR-MTG-19)
+        public int? ProjectId { get; set; }
         public bool IsPrivate { get; set; }
         public bool GuestsCanInviteOthers { get; set; } = true;
         public MeetingStatus Status { get; set; }
@@ -41,6 +43,7 @@ namespace MeetingAndTaskManagement_API.Models.Domain
         public AppUser Organizer { get; set; } = null!;
         public AppUser Chair { get; set; } = null!;
         public AppUser? Secretary { get; set; }
+        public Project? Project { get; set; }
         public MeetingSeries? Series { get; set; }
         public ICollection<MeetingParticipant> Participants { get; set; } = new List<MeetingParticipant>();
         public ICollection<MeetingAgendaItem> AgendaItems { get; set; } = new List<MeetingAgendaItem>();

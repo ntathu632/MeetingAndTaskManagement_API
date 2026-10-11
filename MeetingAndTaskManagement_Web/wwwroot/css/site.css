@@ -165,3 +165,78 @@ body {
 .notification-item {
   white-space: normal;
 }
+
+.min-w-0 {
+  min-width: 0;
+}
+
+/* Lịch cá nhân (SRS 9.1): cuộc họp xanh dương, Nháp viền nét đứt, hạn chót công việc cam, quá hạn đỏ; màu đạt tương phản AA */
+.cal-meeting {
+  --fc-event-bg-color: #0b5ed7;
+  --fc-event-border-color: #0b5ed7;
+  --fc-event-text-color: #fff;
+}
+
+.cal-unconfirmed {
+  --fc-event-bg-color: #cfe2ff;
+  --fc-event-border-color: #0b5ed7;
+  --fc-event-text-color: #052c65;
+}
+
+.cal-draft {
+  --fc-event-bg-color: #fff;
+  --fc-event-border-color: #0b5ed7;
+  --fc-event-text-color: #0a58ca;
+  border-style: dashed;
+  border-width: 2px;
+}
+
+.cal-closed {
+  --fc-event-bg-color: #6c757d;
+  --fc-event-border-color: #6c757d;
+  --fc-event-text-color: #fff;
+}
+
+.cal-task {
+  --fc-event-bg-color: #ffd8a8;
+  --fc-event-border-color: #fd7e14;
+  --fc-event-text-color: #5c2e00;
+}
+
+.cal-task-overdue {
+  --fc-event-bg-color: #dc3545;
+  --fc-event-border-color: #b02a37;
+  --fc-event-text-color: #fff;
+}
+
+.cal-legend .cal-swatch {
+  display: inline-block;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 0.2rem;
+  vertical-align: -0.1rem;
+  border: 2px solid transparent;
+}
+
+.cal-swatch-meeting { background-color: #0b5ed7; border-color: #0b5ed7; }
+.cal-swatch-unconfirmed { background-color: #cfe2ff; border-color: #0b5ed7; }
+.cal-swatch-draft { background-color: #fff; border: 2px dashed #0b5ed7; }
+.cal-swatch-closed { background-color: #6c757d; border-color: #6c757d; }
+.cal-swatch-task { background-color: #ffd8a8; border-color: #fd7e14; }
+.cal-swatch-overdue { background-color: #dc3545; border-color: #b02a37; }
+
+/* Thanh công cụ của lịch xuống dòng được trên điện thoại */
+#calendar .fc-toolbar {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+#calendar .fc-toolbar-title {
+  font-size: 1.1rem;
+}
+
+@media (min-width: 768px) {
+  #calendar .fc-toolbar-title {
+    font-size: 1.4rem;
+  }
+}

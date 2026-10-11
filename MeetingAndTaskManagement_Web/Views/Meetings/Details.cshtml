@@ -1,5 +1,6 @@
 @using System.Security.Claims
 @using MeetingAndTaskManagement_Contracts.Enums
+@using MeetingAndTaskManagement_Web.Models
 @using MeetingAndTaskManagement_Web.Models.Meetings
 @model MeetingAndTaskManagement_Contracts.DTO.Meetings.MeetingDTO
 @{
@@ -7,6 +8,14 @@
     var currentUserId = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : 0;
     var myParticipant = Model.Participants.FirstOrDefault(p => p.UserId == currentUserId);
     var showAttendance = Model.Status is MeetingStatus.InProgress or MeetingStatus.Closed;
+    var eTag = ViewData["ETag"] as string ?? string.Empty;
+    // SRS 9.1: nút thao tác chỉ ẩn / hiện theo allowedActions do API trả về, giao diện không tự tính quyền
+    bool Can(string action) => Model.AllowedActions.Contains(action);
+    var keyPeople = new HashSet<int> { Model.Organizer.Id, Model.Chair.Id };
+    if (Model.Secretary != null)
+    {
+        keyPeople.Add(Model.Secretary.Id);
+    }
 }
 
 <nav aria-label="breadcrumb">
@@ -41,7 +50,77 @@
     </div>
 }
 
-@if (myParticipant != null && Model.Organizer.Id != currentUserId && Model.Status is MeetingStatus.Scheduled or MeetingStatus.InProgress)
+@* Thanh thao tác của người tổ chức, chủ trì (FR-MTG-07, 08, 18, 19) *@
+@if (Can(MeetingActions.Edit) || Can(MeetingActions.Publish) || Can(MeetingActions.Start) || Can(MeetingActions.Close)
+    || Can(MeetingActions.Reopen) || Can(MeetingActions.Cancel) || Can(MeetingActions.Delete))
+{
+    <div class="d-grid d-sm-flex flex-wrap gap-2 mb-3">
+        @if (Can(MeetingActions.Edit))
+        {
+            <a class="btn btn-outline-primary" asp-action="Edit" asp-route-id="@Model.Id">Sửa</a>
+        }
+        @if (Can(MeetingActions.Publish))
+        {
+            <form asp-action="Publish" asp-route-id="@Model.Id" method="post" class="d-grid">
+                <input type="hidden" name="eTag" value="@eTag" />
+                <button type="submit" class="btn btn-primary">Gửi lời mời</button>
+            </form>
+        }
+        @if (Can(MeetingActions.Start))
+        {
+            <form asp-action="Start" asp-route-id="@Model.Id" method="post" class="d-grid">
+                <input type="hidden" name="eTag" value="@eTag" />
+                <button type="submit" class="btn btn-success">Bắt đầu họp</button>
+            </form>
+        }
+        @if (Can(MeetingActions.Close))
+        {
+            <form asp-action="Close" asp-route-id="@Model.Id" method="post" class="d-grid"
+                  onsubmit="return confirm('Kết thúc cuộc họp? Sau khi kết thúc, chương trình họp và điểm danh sẽ bị khóa.');">
+                <input type="hidden" name="eTag" value="@eTag" />
+                <button type="submit" class="btn btn-dark">Kết thúc họp</button>
+            </form>
+        }
+        @if (Can(MeetingActions.Reopen))
+        {
+            <form asp-action="Reopen" asp-route-id="@Model.Id" method="post" class="d-grid">
+                <input type="hidden" name="eTag" value="@eTag" />
+                <button type="submit" class="btn btn-outline-primary">Mở lại cuộc họp</button>
+            </form>
+        }
+        @if (Can(MeetingActions.Cancel))
+        {
+            <button type="button" class="btn btn-outline-danger" data-bs-toggle="collapse" data-bs-target="#cancelPanel" aria-expanded="false" aria-controls="cancelPanel">Hủy cuộc họp</button>
+        }
+        @if (Can(MeetingActions.Delete))
+        {
+            <form asp-action="DeleteDraft" asp-route-id="@Model.Id" method="post" class="d-grid"
+                  onsubmit="return confirm('Xóa hẳn cuộc họp nháp này?');">
+                <input type="hidden" name="eTag" value="@eTag" />
+                <button type="submit" class="btn btn-outline-danger">Xóa nháp</button>
+            </form>
+        }
+    </div>
+}
+
+@if (Can(MeetingActions.Cancel))
+{
+    <div class="collapse mb-3" id="cancelPanel">
+        <div class="card border-danger">
+            <div class="card-body">
+                <form asp-action="Cancel" asp-route-id="@Model.Id" method="post">
+                    <input type="hidden" name="eTag" value="@eTag" />
+                    <label for="cancelReason" class="form-label">Lý do hủy</label>
+                    <textarea id="cancelReason" name="reason" class="form-control mb-2" rows="2" maxlength="500" required></textarea>
+                    <div class="form-text mb-2">Mọi người tham dự sẽ nhận thông báo kèm lý do này.</div>
+                    <button type="submit" class="btn btn-danger">Xác nhận hủy cuộc họp</button>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+@if (Can(MeetingActions.Respond) && myParticipant != null)
 {
     <div class="card mb-3">
         <div class="card-header fw-semibold">
@@ -122,6 +201,7 @@
     </div>
 </div>
 
+@* Chương trình họp (FR-MTG-20, BR-MTG-20) *@
 <div class="card mb-3">
     <div class="card-header fw-semibold">Chương trình họp (@Model.AgendaItems.Count)</div>
     @if (Model.AgendaItems.Count == 0)
@@ -130,25 +210,108 @@
     }
     else
     {
+        var orderedAgenda = Model.AgendaItems.OrderBy(i => i.SortOrder).ToList();
         <ol class="list-group list-group-flush list-group-numbered">
-            @foreach (var item in Model.AgendaItems.OrderBy(i => i.SortOrder))
+            @foreach (var item in orderedAgenda)
             {
+                var position = orderedAgenda.IndexOf(item);
                 <li class="list-group-item">
-                    <span class="text-break">@item.Title</span>
-                    @if (item.IsDiscussed)
-                    {
-                        <span class="badge bg-success ms-1">Đã thảo luận</span>
-                    }
+                    <div class="d-flex flex-wrap align-items-baseline gap-2">
+                        <span class="text-break">@item.Title</span>
+                        @if (item.IsDiscussed)
+                        {
+                            <span class="badge bg-success">Đã thảo luận</span>
+                        }
+                    </div>
                     @if (item.PresenterName != null)
                     {
                         <div class="small text-muted">Trình bày: @item.PresenterName</div>
+                    }
+                    @if (Can(MeetingActions.ManageAgenda) || Can(MeetingActions.MarkAgendaDiscussed))
+                    {
+                        <div class="d-flex flex-wrap gap-2 mt-2">
+                            @if (Can(MeetingActions.MarkAgendaDiscussed))
+                            {
+                                <form asp-action="ToggleAgendaItem" asp-route-id="@Model.Id" method="post">
+                                    <input type="hidden" name="itemId" value="@item.Id" />
+                                    <input type="hidden" name="isDiscussed" value="@(item.IsDiscussed ? "false" : "true")" />
+                                    <button type="submit" class="btn btn-outline-success btn-sm">@(item.IsDiscussed ? "Bỏ đánh dấu đã thảo luận" : "Đã thảo luận")</button>
+                                </form>
+                            }
+                            @if (Can(MeetingActions.ManageAgenda))
+                            {
+                                <form asp-action="MoveAgendaItem" asp-route-id="@Model.Id" method="post">
+                                    <input type="hidden" name="itemId" value="@item.Id" />
+                                    <input type="hidden" name="direction" value="up" />
+                                    <button type="submit" class="btn btn-outline-secondary btn-sm" disabled="@(position == 0)" aria-label="Chuyển lên">Lên</button>
+                                </form>
+                                <form asp-action="MoveAgendaItem" asp-route-id="@Model.Id" method="post">
+                                    <input type="hidden" name="itemId" value="@item.Id" />
+                                    <input type="hidden" name="direction" value="down" />
+                                    <button type="submit" class="btn btn-outline-secondary btn-sm" disabled="@(position == orderedAgenda.Count - 1)" aria-label="Chuyển xuống">Xuống</button>
+                                </form>
+                                <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="collapse" data-bs-target="#agendaEdit@(item.Id)" aria-expanded="false">Sửa</button>
+                                <form asp-action="DeleteAgendaItem" asp-route-id="@Model.Id" method="post" onsubmit="return confirm('Xóa mục này khỏi chương trình họp?');">
+                                    <input type="hidden" name="itemId" value="@item.Id" />
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Xóa</button>
+                                </form>
+                            }
+                        </div>
+                        @if (Can(MeetingActions.ManageAgenda))
+                        {
+                            <div class="collapse mt-2" id="agendaEdit@(item.Id)">
+                                <form asp-action="UpdateAgendaItem" asp-route-id="@Model.Id" method="post" class="row g-2">
+                                    <input type="hidden" name="itemId" value="@item.Id" />
+                                    <div class="col-12 col-md-6">
+                                        <input type="text" name="title" value="@item.Title" class="form-control" maxlength="200" required aria-label="Nội dung mục" />
+                                    </div>
+                                    <div class="col-12 col-md-4">
+                                        <select name="presenterId" class="form-select" aria-label="Người trình bày">
+                                            <option value="">Chưa chọn người trình bày</option>
+                                            @foreach (var person in Model.Participants)
+                                            {
+                                                <option value="@person.UserId" selected="@(item.PresenterId == person.UserId)">@person.FullName</option>
+                                            }
+                                        </select>
+                                    </div>
+                                    <div class="col-12 col-md-2 d-grid">
+                                        <button type="submit" class="btn btn-primary">Lưu</button>
+                                    </div>
+                                </form>
+                            </div>
+                        }
                     }
                 </li>
             }
         </ol>
     }
+    @if (Can(MeetingActions.ManageAgenda))
+    {
+        <div class="card-body border-top">
+            <form asp-action="AddAgendaItem" asp-route-id="@Model.Id" method="post" class="row g-2">
+                <div class="col-12 col-md-6">
+                    <label for="newAgendaTitle" class="visually-hidden">Nội dung mục mới</label>
+                    <input id="newAgendaTitle" type="text" name="title" class="form-control" maxlength="200" placeholder="Thêm mục vào chương trình họp" required />
+                </div>
+                <div class="col-12 col-md-4">
+                    <label for="newAgendaPresenter" class="visually-hidden">Người trình bày</label>
+                    <select id="newAgendaPresenter" name="presenterId" class="form-select">
+                        <option value="">Chưa chọn người trình bày</option>
+                        @foreach (var person in Model.Participants)
+                        {
+                            <option value="@person.UserId">@person.FullName</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12 col-md-2 d-grid">
+                    <button type="submit" class="btn btn-outline-primary">Thêm</button>
+                </div>
+            </form>
+        </div>
+    }
 </div>
 
+@* Người tham dự, điểm danh, mời thêm (FR-MTG-02, 09, 13, 22) *@
 <div class="card mb-3">
     <div class="card-header fw-semibold">Người tham dự (@Model.Participants.Count)</div>
     @if (Model.Participants.Count == 0)
@@ -158,8 +321,9 @@
     else
     {
         <ul class="list-group list-group-flush">
-            @foreach (var participant in Model.Participants)
+            @for (var i = 0; i < Model.Participants.Count; i++)
             {
+                var participant = Model.Participants[i];
                 <li class="list-group-item">
                     <div class="d-flex flex-wrap align-items-center gap-2">
                         <span class="text-break">@participant.FullName</span>
@@ -171,9 +335,27 @@
                         {
                             <span class="badge @MeetingLabels.ResponseBadge(participant.Response)">@MeetingLabels.Response(participant.Response)</span>
                         }
-                        @if (showAttendance)
+                        @if (Can(MeetingActions.TakeAttendance))
+                        {
+                            <input type="hidden" name="items[@i].UserId" value="@participant.UserId" form="attendanceForm" />
+                            <select name="items[@i].Attendance" class="form-select form-select-sm w-auto" form="attendanceForm" aria-label="Điểm danh @participant.FullName">
+                                @foreach (var option in new[] { Attendance.Unknown, Attendance.Present, Attendance.Absent })
+                                {
+                                    <option value="@option" selected="@(participant.Attendance == option)">@MeetingLabels.AttendanceLabel(option)</option>
+                                }
+                            </select>
+                        }
+                        else if (showAttendance)
                         {
                             <span class="badge bg-light text-dark border">@MeetingLabels.AttendanceLabel(participant.Attendance)</span>
+                        }
+                        @if (Can(MeetingActions.RemoveParticipants) && !keyPeople.Contains(participant.UserId))
+                        {
+                            <form asp-action="RemoveParticipant" asp-route-id="@Model.Id" method="post" class="ms-auto"
+                                  onsubmit="return confirm('Bớt @participant.FullName khỏi cuộc họp?');">
+                                <input type="hidden" name="userId" value="@participant.UserId" />
+                                <button type="submit" class="btn btn-outline-danger btn-sm">Bớt</button>
+                            </form>
                         }
                     </div>
                     @if (!string.IsNullOrWhiteSpace(participant.ResponseComment))
@@ -184,4 +366,52 @@
             }
         </ul>
     }
+    @if (Can(MeetingActions.TakeAttendance))
+    {
+        <div class="card-body border-top">
+            <form id="attendanceForm" asp-action="SaveAttendance" asp-route-id="@Model.Id" method="post">
+                <button type="submit" class="btn btn-primary">Lưu điểm danh</button>
+            </form>
+        </div>
+    }
+    @if (Can(MeetingActions.AddParticipants))
+    {
+        <div class="card-body border-top">
+            <div class="fw-semibold mb-2">Mời thêm người tham dự</div>
+            <form asp-action="AddParticipants" asp-route-id="@Model.Id" method="post">
+                <div class="mb-2">
+                    <label class="form-label small mb-1">Người</label>
+                    <partial name="_UserPicker" model="@(new UserPickerViewModel { Field = "userIds", Multiple = true, Placeholder = "Gõ tên để thêm người" })" />
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small mb-1">Phòng ban</label>
+                    <partial name="_UserPicker" model="@(new UserPickerViewModel { Source = "departments", Field = "departmentIds", Multiple = true, Placeholder = "Chọn phòng ban" })" />
+                </div>
+                @if (Can(MeetingActions.RemoveParticipants))
+                {
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" id="addRequired" name="isRequired" value="true" />
+                        <label class="form-check-label" for="addRequired">Đánh dấu là người tham dự bắt buộc</label>
+                    </div>
+                }
+                <button type="submit" class="btn btn-outline-primary">Thêm vào cuộc họp</button>
+            </form>
+        </div>
+    }
 </div>
+
+@if (ViewData["Attachments"] is MeetingAndTaskManagement_Web.Models.Attachments.AttachmentListViewModel attachments)
+{
+    <div class="card mb-3">
+        <div class="card-header fw-semibold">Tài liệu (@attachments.List.Items.Count)</div>
+        <partial name="_AttachmentList" model="attachments" />
+    </div>
+}
+
+@section Scripts {
+    <script src="~/js/attachments.js" asp-append-version="true"></script>
+    @if (Can(MeetingActions.AddParticipants))
+    {
+        <script src="~/js/user-picker.js" asp-append-version="true"></script>
+    }
+}

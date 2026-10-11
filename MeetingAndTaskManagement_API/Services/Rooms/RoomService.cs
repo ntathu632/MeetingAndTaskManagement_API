@@ -62,6 +62,91 @@ namespace MeetingAndTaskManagement_API.Services.Rooms
             return ToDTO(room);
         }
 
+        // FR-ROOM-03: lịch sử dụng phòng trong khoảng ngày (giờ Việt Nam, BR-GEN-01), tối đa 31 ngày.
+        // Cuộc họp Riêng tư mà người xem không tham dự chỉ lộ thời gian và chữ "Bận" (BR-MTG-16); Admin vẫn xem được
+        public async Task<List<RoomScheduleItemDTO>> GetScheduleAsync(int id, RoomScheduleQueryDTO query, int userId, bool isAdmin)
+        {
+            if (query.From == null || query.To == null)
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Vui lòng chọn khoảng ngày cần xem");
+            }
+            var from = query.From.Value;
+            var to = query.To.Value;
+            if (to < from)
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Ngày kết thúc không được trước ngày bắt đầu");
+            }
+            if (to.DayNumber - from.DayNumber + 1 > RoomScheduleQueryDTO.MaxDays)
+            {
+                throw new AppException(ErrorCodes.ValidationError, $"Chỉ xem được tối đa {RoomScheduleQueryDTO.MaxDays} ngày một lần");
+            }
+
+            var room = await _roomRepository.GetByIdAsync(id);
+            if (room == null || (!isAdmin && !room.IsActive))
+            {
+                throw new AppException(ErrorCodes.NotFound);
+            }
+
+            var meetings = await _roomRepository.GetScheduleAsync(id, VietnamMidnightToUtc(from), VietnamMidnightToUtc(to.AddDays(1)));
+            return meetings.Select(m =>
+            {
+                var canSee = isAdmin || !m.IsPrivate || m.OrganizerId == userId || m.Participants.Any(p => p.UserId == userId);
+                return canSee
+                    ? new RoomScheduleItemDTO
+                    {
+                        MeetingId = m.Id,
+                        Title = m.Title,
+                        OrganizerName = m.Organizer.IsAnonymized ? "Người dùng đã xóa" : m.Organizer.FullName,
+                        Status = m.Status,
+                        Start = m.StartTime,
+                        End = m.EndTime
+                    }
+                    : new RoomScheduleItemDTO { Start = m.StartTime, End = m.EndTime, Busy = true };
+            }).ToList();
+        }
+
+        // FR-ROOM-04: phòng đang hoạt động, không trùng lịch (BR-MTG-02), đủ sức chứa và thiết bị, sức chứa tăng dần
+        public async Task<PagedResultDTO<RoomDTO>> FindAvailableAsync(RoomAvailabilityQueryDTO query)
+        {
+            if (query.Start == null || query.End == null)
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Vui lòng chọn thời gian bắt đầu và kết thúc");
+            }
+            var start = query.Start.Value.UtcDateTime;
+            var end = query.End.Value.UtcDateTime;
+            if (end <= start)
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Thời gian kết thúc phải sau thời gian bắt đầu");
+            }
+            if (end - start > TimeSpan.FromHours(24))
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Khung giờ tối đa 24 giờ");
+            }
+            if (query.Capacity is < 1 or > 500)
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Số người tham dự từ 1 đến 500");
+            }
+
+            var page = query.Page < 1 ? 1 : query.Page;
+            var pageSize = query.PageSize < 1 ? RoomAvailabilityQueryDTO.DefaultPageSize : Math.Min(query.PageSize, RoomAvailabilityQueryDTO.MaxPageSize);
+            var (items, totalItems) = await _roomRepository.SearchAvailableAsync(start, end, query.Capacity, query.EquipmentIds, page, pageSize);
+
+            return new PagedResultDTO<RoomDTO>
+            {
+                Items = items.Select(ToDTO).ToList(),
+                Page = page,
+                PageSize = pageSize,
+                TotalItems = totalItems,
+                TotalPages = (int)Math.Ceiling(totalItems / (double)pageSize)
+            };
+        }
+
+        // Nửa đêm giờ Việt Nam của ngày đó, đổi sang UTC
+        private static DateTime VietnamMidnightToUtc(DateOnly date)
+        {
+            return DateTime.SpecifyKind(date.ToDateTime(TimeOnly.MinValue) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        }
+
         // FR-ROOM-01
         public async Task<RoomDTO> CreateAsync(SaveRoomRequestDTO request)
         {

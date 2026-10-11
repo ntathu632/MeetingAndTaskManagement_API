@@ -40,6 +40,8 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Meetings
         public MeetingUserDTO Organizer { get; set; } = new();
         public MeetingUserDTO Chair { get; set; } = new();
         public MeetingUserDTO? Secretary { get; set; }
+        public int? ProjectId { get; set; }
+        public string? ProjectName { get; set; }
         public bool IsPrivate { get; set; }
         public bool GuestsCanInviteOthers { get; set; }
         public MeetingStatus Status { get; set; }
@@ -53,6 +55,9 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Meetings
         public DateTime? OriginalStartTime { get; set; }
         public List<MeetingParticipantDTO> Participants { get; set; } = new();
         public List<MeetingAgendaItemDTO> AgendaItems { get; set; } = new();
+
+        // Các thao tác người đang xem được làm (xem MeetingActions)
+        public List<string> AllowedActions { get; set; } = new();
     }
 
     public class MeetingParticipantDTO

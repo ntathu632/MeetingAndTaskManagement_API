@@ -40,6 +40,9 @@ namespace MeetingAndTaskManagement_API.Data
         public DbSet<NotificationSetting> NotificationSettings { get; set; }
         public DbSet<ReminderLog> ReminderLogs { get; set; }
         public DbSet<EmailOutbox> EmailOutbox { get; set; }
+        public DbSet<Attachment> Attachments { get; set; }
+        public DbSet<MeetingMinutes> MeetingMinutes { get; set; }
+        public DbSet<MeetingTask> MeetingTasks { get; set; }
 
         protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
         {

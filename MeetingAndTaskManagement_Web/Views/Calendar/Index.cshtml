@@ -1,0 +1,45 @@
+@{
+    ViewData["Title"] = "Lịch";
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h4 mb-0">Lịch của tôi</h1>
+    <a class="btn btn-primary" asp-controller="Meetings" asp-action="Create">Tạo cuộc họp</a>
+</div>
+
+<ul class="list-inline small mb-2 cal-legend" aria-label="Chú thích màu">
+    <li class="list-inline-item"><span class="cal-swatch cal-swatch-meeting"></span> Cuộc họp</li>
+    <li class="list-inline-item"><span class="cal-swatch cal-swatch-unconfirmed"></span> Chưa xác nhận</li>
+    <li class="list-inline-item"><span class="cal-swatch cal-swatch-draft"></span> Nháp</li>
+    <li class="list-inline-item"><span class="cal-swatch cal-swatch-closed"></span> Đã kết thúc</li>
+    <li class="list-inline-item"><span class="cal-swatch cal-swatch-task"></span> Hạn chót công việc</li>
+    <li class="list-inline-item"><span class="cal-swatch cal-swatch-overdue"></span> Quá hạn</li>
+</ul>
+
+<div id="calendarMessage" class="alert alert-warning d-none" role="alert"></div>
+<div id="calendar" data-events-url="/ajax/calendar/events" data-move-url="/ajax/meetings/{id}/move" data-create-url="@Url.Action("Create", "Meetings")"></div>
+<form id="calendarToken" class="d-none">@Html.AntiForgeryToken()</form>
+
+<div class="modal fade" id="calendarEventModal" tabindex="-1" aria-labelledby="calendarEventTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5 text-break" id="calendarEventTitle"></h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <dl class="row mb-0" id="calendarEventBody"></dl>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Đóng</button>
+                <a class="btn btn-primary" id="calendarEventLink" href="#">Xem chi tiết</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/fullcalendar/index.global.min.js"></script>
+    <script src="~/lib/fullcalendar/vi.global.min.js"></script>
+    <script src="~/js/calendar.js" asp-append-version="true"></script>
+}

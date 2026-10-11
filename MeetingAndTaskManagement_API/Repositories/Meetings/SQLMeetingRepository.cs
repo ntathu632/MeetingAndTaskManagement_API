@@ -47,6 +47,16 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
                 _ => query
             };
 
+            // Lọc theo dự án: người liên quan thấy cuộc họp của mình; thành viên dự án thấy cuộc họp không phải Nháp và không Riêng tư (BR-MTG-19)
+            if (criteria.ProjectId is int projectId)
+            {
+                query = _dbContext.Meetings.AsNoTracking().Where(m => m.ProjectId == projectId
+                    && (m.OrganizerId == userId || m.ChairId == userId || m.SecretaryId == userId
+                        || (m.Status != MeetingStatus.Draft
+                            && (m.Participants.Any(p => p.UserId == userId)
+                                || (!m.IsPrivate && _dbContext.ProjectMembers.Any(pm => pm.ProjectId == projectId && pm.UserId == userId))))));
+            }
+
             if (criteria.From != null)
             {
                 query = query.Where(m => m.StartTime >= criteria.From);
@@ -105,6 +115,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
                 .Include(m => m.Organizer)
                 .Include(m => m.Chair)
                 .Include(m => m.Secretary)
+                .Include(m => m.Project)
                 .Include(m => m.Participants).ThenInclude(p => p.User)
                 .Include(m => m.AgendaItems).ThenInclude(a => a.Presenter)
                 .AsSplitQuery()
@@ -122,6 +133,16 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
         public Task<Room?> GetRoomAsync(int roomId)
         {
             return _dbContext.Rooms.AsNoTracking().FirstOrDefaultAsync(r => r.Id == roomId);
+        }
+
+        public Task<Project?> GetProjectAsync(int projectId)
+        {
+            return _dbContext.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == projectId);
+        }
+
+        public Task<bool> IsProjectMemberAsync(int projectId, int userId)
+        {
+            return _dbContext.ProjectMembers.AnyAsync(pm => pm.ProjectId == projectId && pm.UserId == userId);
         }
 
         public Task<List<AppUser>> GetUsersByIdsAsync(IReadOnlyCollection<int> ids)

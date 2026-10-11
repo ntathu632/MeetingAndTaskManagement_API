@@ -1,7 +1,10 @@
+using System.IdentityModel.Tokens.Jwt;
+using MeetingAndTaskManagement_API.Exceptions;
 using MeetingAndTaskManagement_API.Services.Rooms;
 using MeetingAndTaskManagement_Contracts.DTO;
 using MeetingAndTaskManagement_Contracts.DTO.Rooms;
 using MeetingAndTaskManagement_Contracts.Enums;
+using MeetingAndTaskManagement_Contracts.Errors;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -24,6 +27,23 @@ namespace MeetingAndTaskManagement_API.Controllers
         public async Task<ActionResult<PagedResultDTO<RoomDTO>>> GetList([FromQuery] RoomQueryDTO query)
         {
             return Ok(await _roomService.GetListAsync(query, User.IsInRole(nameof(Role.Admin))));
+        }
+
+        // FR-ROOM-04: tìm phòng trống theo khung giờ, số người và thiết bị cần có
+        [HttpGet("available")]
+        public async Task<ActionResult<PagedResultDTO<RoomDTO>>> GetAvailable([FromQuery] RoomAvailabilityQueryDTO query)
+        {
+            return Ok(await _roomService.FindAvailableAsync(query));
+        }
+
+        // FR-ROOM-03: lịch sử dụng phòng trong khoảng ngày
+        [HttpGet("{id:int}/schedule")]
+        public async Task<ActionResult<List<RoomScheduleItemDTO>>> GetSchedule(int id, [FromQuery] RoomScheduleQueryDTO query)
+        {
+            var userId = int.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var value)
+                ? value
+                : throw new AppException(ErrorCodes.Unauthorized);
+            return Ok(await _roomService.GetScheduleAsync(id, query, userId, User.IsInRole(nameof(Role.Admin))));
         }
 
         // FR-ROOM-03

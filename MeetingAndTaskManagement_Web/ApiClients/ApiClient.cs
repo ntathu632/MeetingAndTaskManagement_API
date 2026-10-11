@@ -91,6 +91,36 @@ namespace MeetingAndTaskManagement_Web.ApiClients
             return await ReadAsync<T>(response);
         }
 
+        // Tải lên một tệp kèm các trường văn bản (POST /attachments). Nội dung được đọc hết vào bộ nhớ như PutFileAsync
+        public async Task<T> PostFileAsync<T>(string url, IReadOnlyDictionary<string, string> fields, string fieldName, string fileName, string? contentType, byte[] content)
+        {
+            using var form = new MultipartFormDataContent();
+            foreach (var (name, value) in fields)
+            {
+                form.Add(new StringContent(value), name);
+            }
+            var file = new ByteArrayContent(content);
+            if (!string.IsNullOrEmpty(contentType))
+            {
+                file.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+            }
+            form.Add(file, fieldName, fileName);
+
+            using var response = await _httpClient.PostAsync(url, form);
+            return await ReadAsync<T>(response);
+        }
+
+        // Tải tệp kèm tên gốc do API trả trong Content-Disposition
+        public async Task<(byte[] Content, string ContentType, string FileName)> DownloadFileAsync(string url)
+        {
+            using var response = await _httpClient.GetAsync(url);
+            await EnsureSuccessAsync(response);
+            var disposition = response.Content.Headers.ContentDisposition;
+            var fileName = disposition?.FileNameStar ?? disposition?.FileName?.Trim('"') ?? "tai-lieu";
+            var contentType = response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
+            return (await response.Content.ReadAsByteArrayAsync(), contentType, fileName);
+        }
+
         public async Task DeleteAsync(string url)
         {
             using var response = await _httpClient.DeleteAsync(url);

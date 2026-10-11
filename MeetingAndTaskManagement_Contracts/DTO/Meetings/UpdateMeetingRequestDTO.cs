@@ -51,6 +51,9 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Meetings
         // Bỏ trống = không có thư ký; người cũ vẫn là người tham dự (BR-MTG-07)
         public int? SecretaryId { get; set; }
 
+        // Gắn / đổi / bỏ dự án (FR-MTG-23); chỉ kiểm tra khi giá trị thay đổi
+        public int? ProjectId { get; set; }
+
         public bool IsPrivate { get; set; }
         public bool GuestsCanInviteOthers { get; set; } = true;
 

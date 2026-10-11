@@ -1,0 +1,24 @@
+@using MeetingAndTaskManagement_Web.Models.Meetings
+@model MeetingWarningsViewModel
+@{
+    ViewData["Title"] = Model.Heading;
+}
+
+<h1 class="h4 mb-3">@Model.Heading</h1>
+<div class="alert alert-warning" role="alert">
+    <div class="fw-semibold mb-1">Cần xác nhận trước khi tiếp tục</div>
+    <ul class="mb-0 ps-3">
+        @foreach (var warning in Model.Warnings)
+        {
+            <li>@MeetingLabels.Warning(warning)</li>
+        }
+    </ul>
+</div>
+<form asp-action="@Model.Action" method="post" class="d-grid d-sm-flex gap-2">
+    @foreach (var field in Model.Fields)
+    {
+        <input type="hidden" name="@field.Key" value="@field.Value" />
+    }
+    <button type="submit" class="btn btn-warning">@Model.ConfirmLabel</button>
+    <a class="btn btn-outline-secondary" href="@Model.BackUrl">Quay lại</a>
+</form>

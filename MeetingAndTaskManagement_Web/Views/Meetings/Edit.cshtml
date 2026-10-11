@@ -1,0 +1,24 @@
+@using MeetingAndTaskManagement_Web.Models.Meetings
+@model MeetingFormViewModel
+@{
+    ViewData["Title"] = "Sửa cuộc họp";
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small mb-2">
+        <li class="breadcrumb-item"><a asp-action="Index">Cuộc họp</a></li>
+        <li class="breadcrumb-item"><a asp-action="Details" asp-route-id="@Model.Id">Chi tiết</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Sửa</li>
+    </ol>
+</nav>
+<h1 class="h4 mb-3">Sửa cuộc họp</h1>
+
+<form asp-action="Edit" asp-route-id="@Model.Id" method="post" id="meetingForm" class="meeting-form">
+    <partial name="_Form" model="Model" />
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/user-picker.js" asp-append-version="true"></script>
+    <script src="~/js/meeting-form.js" asp-append-version="true"></script>
+}

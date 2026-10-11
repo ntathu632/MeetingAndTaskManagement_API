@@ -1,8 +1,12 @@
 using MeetingAndTaskManagement_API.Exceptions;
 using MeetingAndTaskManagement_API.Models.Domain;
 using MeetingAndTaskManagement_API.Repositories.Meetings;
+using MeetingAndTaskManagement_API.Services.Attachments;
 using MeetingAndTaskManagement_API.Services.Meetings;
 using MeetingAndTaskManagement_API.Services.Notifications;
+using MeetingAndTaskManagement_API.Repositories.Minutes;
+using MeetingAndTaskManagement_API.Services.Minutes;
+using MeetingAndTaskManagement_Contracts.DTO.Minutes;
 using MeetingAndTaskManagement_API.Tests.Services.Notifications;
 using MeetingAndTaskManagement_Contracts.DTO.Meetings;
 using MeetingAndTaskManagement_Contracts.Enums;
@@ -2409,6 +2413,729 @@ namespace MeetingAndTaskManagement_API.Tests.Services
             Assert.Equal(7, warning.ParticipantCount);
         }
 
+        private static async Task<List<string>> ActionsFor(MeetingService service, Meeting meeting, int userId, bool isAdmin = false) =>
+            (await service.GetAsync(meeting.Id, userId, isAdmin)).Meeting.AllowedActions.OrderBy(a => a).ToList();
+
+        private static List<string> Sorted(params string[] actions) => actions.OrderBy(a => a).ToList();
+
+        [Fact]
+        public async Task AllowedActions_Organizer_OfAScheduledMeetingThatHasNotReachedItsStartDate()
+        {
+            var (_, service, meeting) = await CreateMeetingAsync();
+
+            var actions = await ActionsFor(service, meeting, OrganizerId);
+
+            Assert.Equal(Sorted(MeetingActions.Edit, MeetingActions.Cancel, MeetingActions.AddParticipants, MeetingActions.RemoveParticipants, MeetingActions.ManageAgenda), actions);
+        }
+
+        [Fact]
+        public async Task AllowedActions_CanStartOnceTheStartDateIsReached()
+        {
+            var (_, service, meeting) = await CreateStartableMeetingAsync();
+
+            var actions = await ActionsFor(service, meeting, OrganizerId);
+
+            Assert.Contains(MeetingActions.Start, actions);
+        }
+
+        [Fact]
+        public async Task AllowedActions_Draft_OnlyTheOrganizerAndAdminMayDelete_ChairCannot()
+        {
+            var (_, service, meeting) = await CreateMeetingAsync(r => { r.SaveAsDraft = true; r.ChairId = 2; });
+
+            var organizer = await ActionsFor(service, meeting, OrganizerId);
+            var chair = await ActionsFor(service, meeting, 2);
+            var admin = await ActionsFor(service, meeting, 99, isAdmin: true);
+
+            Assert.Equal(Sorted(MeetingActions.Edit, MeetingActions.Publish, MeetingActions.Delete, MeetingActions.AddParticipants, MeetingActions.RemoveParticipants, MeetingActions.ManageAgenda), organizer);
+            Assert.DoesNotContain(MeetingActions.Delete, chair);
+            Assert.Contains(MeetingActions.Publish, chair);
+            Assert.Contains(MeetingActions.Delete, admin);
+            Assert.DoesNotContain(MeetingActions.Respond, admin);
+        }
+
+        [Fact]
+        public async Task AllowedActions_ParticipantsAndSecretary_GetOnlyWhatTheirRoleAllows()
+        {
+            var (_, service, meeting) = await CreateMeetingAsync(r => { r.SecretaryId = 3; r.Participants = new() { new() { UserId = 4 } }; });
+
+            var participant = await ActionsFor(service, meeting, 4);
+            var secretary = await ActionsFor(service, meeting, 3);
+            var organizer = await ActionsFor(service, meeting, OrganizerId);
+
+            Assert.Equal(Sorted(MeetingActions.Respond, MeetingActions.AddParticipants), participant);
+            Assert.Equal(Sorted(MeetingActions.Respond, MeetingActions.AddParticipants, MeetingActions.ManageAgenda), secretary);
+            Assert.DoesNotContain(MeetingActions.Respond, organizer);
+        }
+
+        [Fact]
+        public async Task AllowedActions_ADeclinedParticipantOrAMeetingThatForbidsGuestInvites_CannotAddPeople()
+        {
+            var (_, service, meeting) = await CreateMeetingAsync(r => r.Participants = new() { new() { UserId = 4 } });
+            meeting.Participants.Single(p => p.UserId == 4).Response = ParticipantResponse.Declined;
+            var declined = await ActionsFor(service, meeting, 4);
+            meeting.Participants.Single(p => p.UserId == 4).Response = ParticipantResponse.Accepted;
+            meeting.GuestsCanInviteOthers = false;
+            var noGuests = await ActionsFor(service, meeting, 4);
+
+            Assert.DoesNotContain(MeetingActions.AddParticipants, declined);
+            Assert.DoesNotContain(MeetingActions.AddParticipants, noGuests);
+        }
+
+        [Fact]
+        public async Task AllowedActions_InProgress_ChairClosesAndTakesAttendance_NobodyEditsTheDetails()
+        {
+            var (_, service, meeting) = await CreateStartableMeetingAsync(r => { r.ChairId = 2; r.SecretaryId = 3; r.Participants = new() { new() { UserId = 4 } }; });
+            await service.StartAsync(meeting.Id, OrganizerId, false, meeting.RowVersion);
+
+            var chair = await ActionsFor(service, meeting, 2);
+            var secretary = await ActionsFor(service, meeting, 3);
+            var participant = await ActionsFor(service, meeting, 4);
+
+            Assert.Equal(Sorted(MeetingActions.Close, MeetingActions.AddParticipants, MeetingActions.TakeAttendance, MeetingActions.ManageAgenda, MeetingActions.MarkAgendaDiscussed, MeetingActions.EditMinutes, MeetingActions.ManageTasks, MeetingActions.Respond), chair);
+            Assert.Contains(MeetingActions.TakeAttendance, secretary);
+            Assert.DoesNotContain(MeetingActions.Edit, chair);
+            Assert.DoesNotContain(MeetingActions.TakeAttendance, participant);
+        }
+
+        [Fact]
+        public async Task AllowedActions_ClosedMeeting_CanOnlyBeReopenedByTheHosts()
+        {
+            var (_, service, meeting) = await CreateMeetingAsync(r => r.Participants = new() { new() { UserId = 4 } });
+            meeting.Status = MeetingStatus.Closed;
+
+            var organizer = await ActionsFor(service, meeting, OrganizerId);
+            var participant = await ActionsFor(service, meeting, 4);
+
+            Assert.Equal(Sorted(MeetingActions.Reopen), organizer);
+            Assert.Empty(participant);
+        }
+
+        private static (MinutesService Service, FakeMinutesRepository Minutes) NewMinutesService(FakeMeetingRepository meetings)
+        {
+            var minutes = new FakeMinutesRepository();
+            return (new MinutesService(meetings, minutes, new MinutesHtmlSanitizer()), minutes);
+        }
+
+        // Cuộc họp Đang họp, chủ trì 2, thư ký 3, người tham dự 4
+        private static async Task<(FakeMeetingRepository Repository, MinutesService Service, FakeMinutesRepository Minutes, Meeting Meeting)> InProgressMeetingAsync()
+        {
+            var (repository, service, meeting) = await CreateStartableMeetingAsync(r =>
+            {
+                r.ChairId = 2;
+                r.SecretaryId = 3;
+                r.Participants = new() { new() { UserId = 4 } };
+            });
+            await service.StartAsync(meeting.Id, OrganizerId, false, meeting.RowVersion);
+            var (minutesService, minutes) = NewMinutesService(repository);
+            return (repository, minutesService, minutes, meeting);
+        }
+
+        private static byte[] VersionOf(MinutesResult result) =>
+            Convert.FromBase64String(result.ETag!.Trim('"'));
+
+        [Fact]
+        public async Task Minutes_BeforeTheFirstSave_AreEmptyWithoutAnETag_AndEditableByTheChairAndSecretaryOnly()
+        {
+            var (_, service, _, meeting) = await InProgressMeetingAsync();
+
+            var asChair = await service.GetAsync(meeting.Id, 2, false);
+            var asSecretary = await service.GetAsync(meeting.Id, 3, false);
+            var asParticipant = await service.GetAsync(meeting.Id, 4, false);
+            var asOrganizer = await service.GetAsync(meeting.Id, OrganizerId, false);
+
+            Assert.Null(asChair.ETag);
+            Assert.Null(asChair.Minutes.Content);
+            Assert.Null(asChair.Minutes.Conclusion);
+            Assert.True(asChair.Minutes.CanEdit);
+            Assert.True(asSecretary.Minutes.CanEdit);
+            Assert.False(asParticipant.Minutes.CanEdit);
+            Assert.False(asOrganizer.Minutes.CanEdit);
+        }
+
+        [Fact]
+        public async Task Minutes_FirstSave_CreatesTheRecordWithAnETag_AndLaterSavesNeedThatETag()
+        {
+            var (_, service, minutes, meeting) = await InProgressMeetingAsync();
+
+            var first = await service.SaveAsync(meeting.Id, 3, false, null, new SaveMinutesRequestDTO { Content = "<p>Thống nhất kế hoạch</p>", Conclusion = "  Chốt phương án B  " });
+            var second = await service.SaveAsync(meeting.Id, 2, false, VersionOf(first), new SaveMinutesRequestDTO { Content = "<p>Thống nhất kế hoạch</p><p>Giao việc</p>", Conclusion = "Chốt phương án B" });
+            var read = await service.GetAsync(meeting.Id, 4, false);
+
+            Assert.Single(minutes.Items);
+            Assert.NotNull(first.ETag);
+            Assert.NotEqual(first.ETag, second.ETag);
+            Assert.Equal("Chốt phương án B", first.Minutes.Conclusion);
+            Assert.Equal("<p>Thống nhất kế hoạch</p><p>Giao việc</p>", read.Minutes.Content);
+            Assert.Equal(second.ETag, read.ETag);
+        }
+
+        [Fact]
+        public async Task Minutes_Save_TheSecondWriterWithAStaleETag_IsRejected()
+        {
+            var (_, service, _, meeting) = await InProgressMeetingAsync();
+            var first = await service.SaveAsync(meeting.Id, 3, false, null, new SaveMinutesRequestDTO { Content = "<p>Bản đầu</p>" });
+            await service.SaveAsync(meeting.Id, 2, false, VersionOf(first), new SaveMinutesRequestDTO { Content = "<p>Chủ trì sửa</p>" });
+
+            var stale = await Assert.ThrowsAsync<AppException>(() =>
+                service.SaveAsync(meeting.Id, 3, false, VersionOf(first), new SaveMinutesRequestDTO { Content = "<p>Thư ký sửa</p>" }));
+            var alreadyThere = await Assert.ThrowsAsync<AppException>(() =>
+                service.SaveAsync(meeting.Id, 3, false, null, new SaveMinutesRequestDTO { Content = "<p>Tạo lại</p>" }));
+            var current = await service.GetAsync(meeting.Id, 3, false);
+
+            Assert.Equal(ErrorCodes.ConcurrencyConflict, stale.Code);
+            Assert.Equal(ErrorCodes.ConcurrencyConflict, alreadyThere.Code);
+            Assert.Equal("<p>Chủ trì sửa</p>", current.Minutes.Content);
+        }
+
+        [Fact]
+        public async Task Minutes_Save_CreatingWithAVersionWhenNothingExistsYet_IsAConflict()
+        {
+            var (_, service, _, meeting) = await InProgressMeetingAsync();
+
+            var exception = await Assert.ThrowsAsync<AppException>(() =>
+                service.SaveAsync(meeting.Id, 2, false, new byte[8], new SaveMinutesRequestDTO { Content = "<p>x</p>" }));
+
+            Assert.Equal(ErrorCodes.ConcurrencyConflict, exception.Code);
+        }
+
+        [Fact]
+        public async Task Minutes_Save_OnlyTheChairOrSecretary_Others403_StrangersAndUnknown404()
+        {
+            var (_, service, _, meeting) = await InProgressMeetingAsync();
+            var request = new SaveMinutesRequestDTO { Content = "<p>x</p>" };
+
+            var organizer = await Assert.ThrowsAsync<AppException>(() => service.SaveAsync(meeting.Id, OrganizerId, false, null, request));
+            var admin = await Assert.ThrowsAsync<AppException>(() => service.SaveAsync(meeting.Id, 99, true, null, request));
+            var participant = await Assert.ThrowsAsync<AppException>(() => service.SaveAsync(meeting.Id, 4, false, null, request));
+            var stranger = await Assert.ThrowsAsync<AppException>(() => service.SaveAsync(meeting.Id, 6, false, null, request));
+            var unknown = await Assert.ThrowsAsync<AppException>(() => service.SaveAsync(999, 2, false, null, request));
+
+            Assert.Equal(ErrorCodes.Forbidden, organizer.Code);
+            Assert.Equal(ErrorCodes.Forbidden, admin.Code);
+            Assert.Equal(ErrorCodes.Forbidden, participant.Code);
+            Assert.Equal(ErrorCodes.NotFound, stranger.Code);
+            Assert.Equal(ErrorCodes.NotFound, unknown.Code);
+        }
+
+        [Theory]
+        [InlineData(MeetingStatus.Scheduled)]
+        [InlineData(MeetingStatus.Closed)]
+        [InlineData(MeetingStatus.Cancelled)]
+        public async Task Minutes_Save_IsRefusedOutsideInProgress(MeetingStatus status)
+        {
+            var (_, service, _, meeting) = await InProgressMeetingAsync();
+            meeting.Status = status;
+
+            var exception = await Assert.ThrowsAsync<AppException>(() =>
+                service.SaveAsync(meeting.Id, 2, false, null, new SaveMinutesRequestDTO { Content = "<p>x</p>" }));
+
+            Assert.Equal(ErrorCodes.MeetingNotEditable, exception.Code);
+        }
+
+        [Fact]
+        public async Task Minutes_Save_CleansTheHtml_KeepingOnlyTheAllowedTags()
+        {
+            var (_, service, _, meeting) = await InProgressMeetingAsync();
+            var dirty = "<h1 style=\"color:red\">Tiêu đề</h1><p onclick=\"steal()\">Nội dung <strong>quan trọng</strong><script>alert(1)</script></p>"
+                + "<a href=\"javascript:alert(1)\">xấu</a><a href=\"https://example.org/tai-lieu\">tốt</a><img src=x onerror=alert(1)><ul><li>Một</li></ul>";
+
+            var saved = await service.SaveAsync(meeting.Id, 2, false, null, new SaveMinutesRequestDTO { Content = dirty });
+            var content = saved.Minutes.Content!;
+
+            Assert.DoesNotContain("<script", content);
+            Assert.DoesNotContain("alert(1)</", content);
+            Assert.DoesNotContain("onclick", content);
+            Assert.DoesNotContain("onerror", content);
+            Assert.DoesNotContain("style", content);
+            Assert.DoesNotContain("javascript:", content);
+            Assert.DoesNotContain("<img", content);
+            Assert.DoesNotContain("<h1", content);
+            Assert.Contains("<strong>quan trọng</strong>", content);
+            Assert.Contains("href=\"https://example.org/tai-lieu\"", content);
+            Assert.Contains("<ul><li>Một</li></ul>", content);
+        }
+
+        [Fact]
+        public async Task Minutes_Save_RefusesTooLongContentOrConclusion_AndStoresEmptyValuesAsNull()
+        {
+            var (_, service, _, meeting) = await InProgressMeetingAsync();
+
+            var tooLong = await Assert.ThrowsAsync<AppException>(() =>
+                service.SaveAsync(meeting.Id, 2, false, null, new SaveMinutesRequestDTO { Content = "<p>" + new string('a', 200_001) + "</p>" }));
+            var longConclusion = await Assert.ThrowsAsync<AppException>(() =>
+                service.SaveAsync(meeting.Id, 2, false, null, new SaveMinutesRequestDTO { Conclusion = new string('b', 4001) }));
+            var empty = await service.SaveAsync(meeting.Id, 2, false, null, new SaveMinutesRequestDTO { Content = "   ", Conclusion = "  " });
+
+            Assert.Equal(ErrorCodes.ValidationError, tooLong.Code);
+            Assert.Equal(ErrorCodes.ValidationError, longConclusion.Code);
+            Assert.Null(empty.Minutes.Content);
+            Assert.Null(empty.Minutes.Conclusion);
+        }
+
+        [Fact]
+        public async Task Minutes_ProjectMembersAndParticipantsCanRead_AfterTheMeetingIsClosed_ButNobodyEdits()
+        {
+            var (repository, service, _, meeting) = await InProgressMeetingAsync();
+            await service.SaveAsync(meeting.Id, 2, false, null, new SaveMinutesRequestDTO { Content = "<p>Biên bản cuối</p>", Conclusion = "Đã chốt" });
+            meeting.Status = MeetingStatus.Closed;
+
+            var participant = await service.GetAsync(meeting.Id, 4, false);
+            var chair = await service.GetAsync(meeting.Id, 2, false);
+
+            Assert.Equal("<p>Biên bản cuối</p>", participant.Minutes.Content);
+            Assert.Equal("Đã chốt", participant.Minutes.Conclusion);
+            Assert.False(chair.Minutes.CanEdit);
+        }
+
+        private class FakeMinutesRepository : IMinutesRepository
+        {
+            private readonly List<MeetingMinutes> _pending = new();
+            private long _version = 1;
+
+            public List<MeetingMinutes> Items { get; } = new();
+
+            public Task<MeetingMinutes?> GetByMeetingIdAsync(int meetingId) =>
+                Task.FromResult(Items.FirstOrDefault(m => m.MeetingId == meetingId));
+
+            public void Add(MeetingMinutes minutes) => _pending.Add(minutes);
+
+            public Task SaveChangesAsync()
+            {
+                foreach (var minutes in _pending)
+                {
+                    minutes.Id = Items.Count + 1;
+                    minutes.CreatedAt = DateTime.UtcNow;
+                    Items.Add(minutes);
+                }
+                _pending.Clear();
+                // Giống SQL Server: mỗi lần lưu, RowVersion của bản ghi đổi
+                foreach (var minutes in Items)
+                {
+                    minutes.RowVersion = BitConverter.GetBytes(++_version);
+                }
+                return Task.CompletedTask;
+            }
+        }
+
+        private static async Task<(FakeMeetingRepository Repository, MeetingTaskService Service, FakeMeetingTaskRepository Tasks, FakeTaskReader Reader, RecordingNotificationService Notifications, Meeting Meeting)>
+            TaskWorldAsync()
+        {
+            var (repository, service, meeting) = await CreateStartableMeetingAsync(r =>
+            {
+                r.ChairId = 2;
+                r.SecretaryId = 3;
+                r.Participants = new() { new() { UserId = 4 }, new() { UserId = 6 } };
+            });
+            await service.StartAsync(meeting.Id, OrganizerId, false, meeting.RowVersion);
+            var tasks = new FakeMeetingTaskRepository(repository);
+            var reader = new FakeTaskReader();
+            var notifications = new RecordingNotificationService();
+            var taskService = new MeetingTaskService(repository, tasks, reader, notifications, new FixedTimeProvider(Now));
+            return (repository, taskService, tasks, reader, notifications, meeting);
+        }
+
+        private static CreateMeetingTaskRequestDTO NewTaskRequest(int assigneeId = 4, Action<CreateMeetingTaskRequestDTO>? change = null)
+        {
+            var request = new CreateMeetingTaskRequestDTO { Title = "Gửi báo giá cho khách hàng", AssigneeId = assigneeId, DueDate = new DateOnly(2026, 10, 20), Priority = TaskPriority.High };
+            change?.Invoke(request);
+            return request;
+        }
+
+        [Fact]
+        public async Task MeetingTasks_Create_ByTheSecretary_StoresTheTaskLinkedToTheMeeting_AndNotifiesTheAssignee()
+        {
+            var (_, service, tasks, _, notifications, meeting) = await TaskWorldAsync();
+
+            var created = await service.CreateAsync(meeting.Id, 3, false, NewTaskRequest());
+
+            var task = Assert.Single(tasks.Tasks);
+            Assert.Equal(meeting.Id, task.MeetingId);
+            Assert.Equal(4, task.AssigneeId);
+            Assert.Equal(3, task.AssignerId);
+            Assert.Equal(WorkTaskStatus.Todo, task.Status);
+            Assert.Equal(task.Id, task.SortOrder);
+            Assert.Single(tasks.Links);
+            Assert.True(created.CreatedInMeeting);
+            Assert.Equal("Người dự", created.AssigneeName);
+            var entry = Assert.Single(notifications.Entries);
+            Assert.Equal(NotificationTypes.TaskAssigned, entry.Type);
+            Assert.Equal(new[] { 4 }, entry.RecipientIds);
+            Assert.Equal(3, entry.ActorId);
+            Assert.Equal($"/Tasks/Details/{task.Id}", entry.Link);
+        }
+
+        [Fact]
+        public async Task MeetingTasks_Create_AssigneeMustBeAParticipantWhoHasNotDeclined()
+        {
+            var (_, service, _, _, _, meeting) = await TaskWorldAsync();
+            meeting.Participants.Single(p => p.UserId == 6).Response = ParticipantResponse.Declined;
+
+            var stranger = await Assert.ThrowsAsync<AppException>(() => service.CreateAsync(meeting.Id, 2, false, NewTaskRequest(assigneeId: 7)));
+            var declined = await Assert.ThrowsAsync<AppException>(() => service.CreateAsync(meeting.Id, 2, false, NewTaskRequest(assigneeId: 6)));
+            var tentative = await service.CreateAsync(meeting.Id, 2, false, NewTaskRequest(assigneeId: 4));
+
+            Assert.Equal(ErrorCodes.AssigneeNotParticipant, stranger.Code);
+            Assert.Equal(ErrorCodes.AssigneeNotParticipant, declined.Code);
+            Assert.Equal(4, tentative.AssigneeId);
+        }
+
+        [Fact]
+        public async Task MeetingTasks_Create_OnlyTheChairOrSecretary_AndOnlyWhileInProgress()
+        {
+            var (_, service, tasks, _, _, meeting) = await TaskWorldAsync();
+
+            var organizer = await Assert.ThrowsAsync<AppException>(() => service.CreateAsync(meeting.Id, OrganizerId, false, NewTaskRequest()));
+            var participant = await Assert.ThrowsAsync<AppException>(() => service.CreateAsync(meeting.Id, 4, false, NewTaskRequest()));
+            var stranger = await Assert.ThrowsAsync<AppException>(() => service.CreateAsync(meeting.Id, 5, false, NewTaskRequest()));
+            meeting.Status = MeetingStatus.Closed;
+            var closed = await Assert.ThrowsAsync<AppException>(() => service.CreateAsync(meeting.Id, 2, false, NewTaskRequest()));
+
+            Assert.Equal(ErrorCodes.Forbidden, organizer.Code);
+            Assert.Equal(ErrorCodes.Forbidden, participant.Code);
+            Assert.Equal(ErrorCodes.NotFound, stranger.Code);
+            Assert.Equal(ErrorCodes.MeetingNotEditable, closed.Code);
+            Assert.Empty(tasks.Tasks);
+        }
+
+        [Fact]
+        public async Task MeetingTasks_Create_DefaultsToTheMeetingsProject_AndRequiresBothPeopleToBeMembers()
+        {
+            var (_, service, tasks, _, _, meeting) = await TaskWorldAsync();
+            meeting.ProjectId = 1;
+            tasks.Projects.Add(new Project { Id = 1, Name = "Cổng thông tin nội bộ" });
+            tasks.ProjectMembers.Add((1, 2));
+
+            var assigneeOutside = await Assert.ThrowsAsync<AppException>(() => service.CreateAsync(meeting.Id, 2, false, NewTaskRequest(assigneeId: 4)));
+            tasks.ProjectMembers.Add((1, 4));
+            await service.CreateAsync(meeting.Id, 2, false, NewTaskRequest(assigneeId: 4));
+            var creatorOutside = await Assert.ThrowsAsync<AppException>(() => service.CreateAsync(meeting.Id, 3, false, NewTaskRequest(assigneeId: 4)));
+            tasks.Projects.Single().IsArchived = true;
+            var archived = await Assert.ThrowsAsync<AppException>(() => service.CreateAsync(meeting.Id, 2, false, NewTaskRequest(assigneeId: 4)));
+
+            Assert.Equal(ErrorCodes.AssigneeNotProjectMember, assigneeOutside.Code);
+            Assert.Equal(1, tasks.Tasks.Single().ProjectId);
+            Assert.Equal(ErrorCodes.Forbidden, creatorOutside.Code);
+            Assert.Equal(ErrorCodes.ProjectArchived, archived.Code);
+        }
+
+        [Fact]
+        public async Task MeetingTasks_Create_ACreatorWhoIsAssigneeDoesNotNotifyThemselves_OnTheNotificationService()
+        {
+            var (_, service, _, _, notifications, meeting) = await TaskWorldAsync();
+
+            await service.CreateAsync(meeting.Id, 2, false, NewTaskRequest(assigneeId: 2));
+
+            var entry = Assert.Single(notifications.Entries);
+            Assert.Equal(2, entry.ActorId);
+            Assert.Contains(2, entry.RecipientIds);
+        }
+
+        [Fact]
+        public async Task MeetingTasks_Link_OnlyTasksThePersonCanSee_AndLinkingTwiceKeepsOneRow()
+        {
+            var (_, service, tasks, reader, _, meeting) = await TaskWorldAsync();
+            reader.Visible[31] = new LinkableTask(31, "Cập nhật bảng giá quý IV", WorkTaskStatus.InProgress, TaskPriority.Medium, 4, "Người dự", new DateOnly(2026, 10, 10), null);
+            tasks.AddExisting(31, "Cập nhật bảng giá quý IV", 4);
+
+            var invisible = await Assert.ThrowsAsync<AppException>(() => service.LinkAsync(meeting.Id, 2, false, 99));
+            var first = await service.LinkAsync(meeting.Id, 2, false, 31);
+            var again = await service.LinkAsync(meeting.Id, 3, false, 31);
+
+            Assert.Equal(ErrorCodes.NotFound, invisible.Code);
+            Assert.Single(tasks.Links);
+            Assert.False(first.CreatedInMeeting);
+            Assert.Equal(first.LinkedAt, again.LinkedAt);
+            Assert.Equal("Cập nhật bảng giá quý IV", first.Title);
+            Assert.True(first.IsOverdue);
+        }
+
+        [Fact]
+        public async Task MeetingTasks_Link_AndUnlink_AreRestrictedLikeCreation()
+        {
+            var (_, service, tasks, reader, _, meeting) = await TaskWorldAsync();
+            reader.Visible[31] = new LinkableTask(31, "Việc có sẵn", WorkTaskStatus.Todo, TaskPriority.Low, 4, "Người dự", null, null);
+            tasks.AddExisting(31, "Việc có sẵn", 4);
+            await service.LinkAsync(meeting.Id, 2, false, 31);
+
+            var participant = await Assert.ThrowsAsync<AppException>(() => service.LinkAsync(meeting.Id, 4, false, 31));
+            var notLinked = await Assert.ThrowsAsync<AppException>(() => service.UnlinkAsync(meeting.Id, 2, false, 77));
+            await service.UnlinkAsync(meeting.Id, 3, false, 31);
+            meeting.Status = MeetingStatus.Closed;
+            var closed = await Assert.ThrowsAsync<AppException>(() => service.LinkAsync(meeting.Id, 2, false, 31));
+
+            Assert.Equal(ErrorCodes.Forbidden, participant.Code);
+            Assert.Equal(ErrorCodes.NotFound, notLinked.Code);
+            Assert.Empty(tasks.Links);
+            Assert.Equal(ErrorCodes.MeetingNotEditable, closed.Code);
+        }
+
+        [Fact]
+        public async Task MeetingTasks_List_ShowsCreatedAndLinkedTasks_ToEveryoneWhoCanViewTheMeeting_EvenWhenClosed()
+        {
+            var (_, service, tasks, reader, _, meeting) = await TaskWorldAsync();
+            reader.Visible[31] = new LinkableTask(31, "Việc có sẵn", WorkTaskStatus.Todo, TaskPriority.Low, 4, "Người dự", null, null);
+            tasks.AddExisting(31, "Việc có sẵn", 4);
+            await service.CreateAsync(meeting.Id, 2, false, NewTaskRequest());
+            await service.LinkAsync(meeting.Id, 2, false, 31);
+            meeting.Status = MeetingStatus.Closed;
+
+            var list = await service.ListAsync(meeting.Id, 4, false);
+            var stranger = await Assert.ThrowsAsync<AppException>(() => service.ListAsync(meeting.Id, 5, false));
+
+            Assert.Equal(2, list.Count);
+            Assert.Single(list, t => t.CreatedInMeeting);
+            Assert.Single(list, t => !t.CreatedInMeeting);
+            Assert.Equal("Gửi báo giá cho khách hàng", list.Single(t => t.CreatedInMeeting).Title);
+            Assert.Equal(ErrorCodes.NotFound, stranger.Code);
+        }
+
+        private class FakeTaskReader : ILinkableTaskReader
+        {
+            public Dictionary<int, LinkableTask> Visible { get; } = new();
+
+            public Task<LinkableTask?> FindViewableAsync(int taskId, int userId, bool isAdmin) =>
+                Task.FromResult(Visible.TryGetValue(taskId, out var task) ? task : null);
+        }
+
+        private class FakeMeetingTaskRepository : IMeetingTaskRepository
+        {
+            private readonly FakeMeetingRepository _meetings;
+            private readonly List<WorkTask> _pendingTasks = new();
+            private readonly List<MeetingTask> _pendingLinks = new();
+            private int _nextTaskId = 100;
+
+            public FakeMeetingTaskRepository(FakeMeetingRepository meetings)
+            {
+                _meetings = meetings;
+            }
+
+            public List<WorkTask> Tasks { get; } = new();
+            public List<MeetingTask> Links { get; } = new();
+            public List<Project> Projects { get; } = new();
+            public List<(int ProjectId, int UserId)> ProjectMembers { get; } = new();
+
+            // Công việc có sẵn trước khi liên kết
+            public void AddExisting(int id, string title, int assigneeId) =>
+                Tasks.Add(new WorkTask { Id = id, Title = title, AssigneeId = assigneeId, Assignee = _meetings.Users.First(u => u.Id == assigneeId) });
+
+            public Task<List<MeetingTask>> ListAsync(int meetingId) =>
+                Task.FromResult(Links.Where(l => l.MeetingId == meetingId).Select(l => { l.Task ??= Tasks.First(t => t.Id == l.TaskId); return l; })
+                    .OrderBy(l => l.LinkedAt).ThenBy(l => l.TaskId).ToList());
+
+            public Task<MeetingTask?> FindLinkAsync(int meetingId, int taskId) =>
+                Task.FromResult(Links.FirstOrDefault(l => l.MeetingId == meetingId && l.TaskId == taskId));
+
+            public Task<AppUser?> GetUserAsync(int userId) => Task.FromResult(_meetings.Users.FirstOrDefault(u => u.Id == userId));
+
+            public Task<Project?> GetProjectAsync(int projectId) => Task.FromResult(Projects.FirstOrDefault(p => p.Id == projectId));
+
+            public Task<bool> IsProjectMemberAsync(int projectId, int userId) => Task.FromResult(ProjectMembers.Contains((projectId, userId)));
+
+            public void AddTask(WorkTask task) => _pendingTasks.Add(task);
+
+            public void AddLink(MeetingTask link) => _pendingLinks.Add(link);
+
+            public void RemoveLink(MeetingTask link) => Links.Remove(link);
+
+            public Task SaveChangesAsync()
+            {
+                foreach (var task in _pendingTasks)
+                {
+                    task.Id = _nextTaskId++;
+                    var assignee = _meetings.Users.First(u => u.Id == task.AssigneeId);
+                    task.Assignee = assignee;
+                    Tasks.Add(task);
+                }
+                foreach (var link in _pendingLinks)
+                {
+                    // Giống EF: khóa ngoại lấy từ đối tượng liên kết
+                    link.TaskId = link.Task?.Id ?? link.TaskId;
+                    Links.Add(link);
+                }
+                _pendingTasks.Clear();
+                _pendingLinks.Clear();
+                return Task.CompletedTask;
+            }
+        }
+
+        private static MeetingAttachmentTarget NewAttachmentTarget(FakeMeetingRepository repository) => new(repository);
+
+        private static Task<(FakeMeetingRepository Repository, MeetingService Service)> ProjectWorldAsync()
+        {
+            var repository = NewRepository();
+            repository.Projects.Add(new Project { Id = 1, Name = "Cổng thông tin nội bộ" });
+            repository.Projects.Add(new Project { Id = 2, Name = "Dự án đã đóng", IsArchived = true });
+            repository.ProjectMembers.Add((1, OrganizerId));
+            repository.ProjectMembers.Add((1, 6));
+            repository.ProjectMembers.Add((2, OrganizerId));
+            return Task.FromResult((repository, NewService(repository)));
+        }
+
+        [Fact]
+        public async Task Project_Create_AttachesTheProject_AndTheDetailShowsItsName()
+        {
+            var (repository, service) = await ProjectWorldAsync();
+
+            var created = await service.CreateAsync(OrganizerId, Request(r => r.ProjectId = 1));
+            var meeting = repository.Meetings.Single();
+            meeting.Project = repository.Projects.Single(p => p.Id == 1);
+
+            Assert.Equal(1, meeting.ProjectId);
+            Assert.Equal("Cổng thông tin nội bộ", (await service.GetAsync(created.Meeting.Id, OrganizerId, false)).Meeting.ProjectName);
+        }
+
+        [Fact]
+        public async Task Project_Create_ByANonMember_IsForbidden_ButAdminMay_AndArchivedOrUnknownProjectsAreRefused()
+        {
+            var (repository, service) = await ProjectWorldAsync();
+
+            var nonMember = await Assert.ThrowsAsync<AppException>(() => service.CreateAsync(2, Request(r => r.ProjectId = 1)));
+            var archived = await Assert.ThrowsAsync<AppException>(() => service.CreateAsync(OrganizerId, Request(r => r.ProjectId = 2)));
+            var unknown = await Assert.ThrowsAsync<AppException>(() => service.CreateAsync(OrganizerId, Request(r => r.ProjectId = 99)));
+            await service.CreateAsync(2, Request(r => r.ProjectId = 1), isAdmin: true);
+
+            Assert.Equal(ErrorCodes.Forbidden, nonMember.Code);
+            Assert.Equal(ErrorCodes.ProjectArchived, archived.Code);
+            Assert.Equal(ErrorCodes.ValidationError, unknown.Code);
+            Assert.Single(repository.Meetings);
+        }
+
+        [Fact]
+        public async Task Project_Update_OnlyChecksWhenTheProjectChanges_SoAnArchivedProjectKeepsWorking()
+        {
+            var (repository, service) = await ProjectWorldAsync();
+            await service.CreateAsync(OrganizerId, Request(r => r.ProjectId = 1));
+            var meeting = repository.Meetings.Single();
+            repository.Projects.Single(p => p.Id == 1).IsArchived = true;
+
+            await Update(service, meeting, UpdateRequest(r => { r.ProjectId = 1; r.Description = "Cập nhật nội dung"; }));
+            var change = await FailUpdate(service, meeting, UpdateRequest(r => r.ProjectId = 2));
+
+            Assert.Equal(1, meeting.ProjectId);
+            Assert.Equal(ErrorCodes.ProjectArchived, change.Code);
+        }
+
+        [Fact]
+        public async Task Project_Update_CanChangeAndRemoveTheProject_AndNotifiesTheParticipants()
+        {
+            var repository = NewRepository();
+            repository.Projects.Add(new Project { Id = 1, Name = "Cổng thông tin nội bộ" });
+            repository.ProjectMembers.Add((1, OrganizerId));
+            var notifications = new RecordingNotificationService();
+            var service = NewService(repository, notifications);
+            await service.CreateAsync(OrganizerId, Request(r => r.Participants = new() { new() { UserId = 4 } }));
+            var meeting = repository.Meetings.Single();
+            notifications.Entries.Clear();
+
+            await Update(service, meeting, UpdateRequest(r => { r.Title = "Họp giao ban"; r.ProjectId = 1; }));
+            var attached = meeting.ProjectId;
+            await Update(service, meeting, UpdateRequest(r => { r.Title = "Họp giao ban"; r.ProjectId = null; }));
+
+            Assert.Equal(1, attached);
+            Assert.Null(meeting.ProjectId);
+            Assert.Equal(2, notifications.Entries.Count(e => e.Type == NotificationTypes.MeetingUpdated));
+        }
+
+        [Fact]
+        public async Task Project_Members_CanViewTheMeeting_ExceptDraftsAndPrivateOnes_ButGetNoActions()
+        {
+            var (repository, service) = await ProjectWorldAsync();
+            await service.CreateAsync(OrganizerId, Request(r => r.ProjectId = 1));
+            var meeting = repository.Meetings.Single();
+
+            var visible = await service.GetAsync(meeting.Id, 6, false);
+            meeting.IsPrivate = true;
+            var privateMeeting = await Assert.ThrowsAsync<AppException>(() => service.GetAsync(meeting.Id, 6, false));
+            meeting.IsPrivate = false;
+            meeting.Status = MeetingStatus.Draft;
+            var draft = await Assert.ThrowsAsync<AppException>(() => service.GetAsync(meeting.Id, 6, false));
+            meeting.Status = MeetingStatus.Scheduled;
+            var outsider = await Assert.ThrowsAsync<AppException>(() => service.GetAsync(meeting.Id, 4, false));
+
+            Assert.Empty(visible.Meeting.AllowedActions);
+            Assert.Equal(ErrorCodes.NotFound, privateMeeting.Code);
+            Assert.Equal(ErrorCodes.NotFound, draft.Code);
+            Assert.Equal(ErrorCodes.NotFound, outsider.Code);
+        }
+
+        [Fact]
+        public async Task Project_Members_CanSeeButNotUploadDocuments()
+        {
+            var (repository, service) = await ProjectWorldAsync();
+            await service.CreateAsync(OrganizerId, Request(r => r.ProjectId = 1));
+            var meeting = repository.Meetings.Single();
+            var target = NewAttachmentTarget(repository);
+
+            var member = await target.GetPermissionsAsync(meeting.Id, 6, false);
+            var outsider = await target.GetPermissionsAsync(meeting.Id, 4, false);
+
+            Assert.Equal(new AttachmentPermissions(false, false), member);
+            Assert.Null(outsider);
+        }
+
+        [Fact]
+        public async Task AttachmentPermissions_OrganizerChairAndAdmin_UploadAndDeleteAnyFile()
+        {
+            var (repository, _, meeting) = await CreateMeetingAsync(r => { r.ChairId = 2; r.Participants = new() { new() { UserId = 4 } }; });
+            var target = NewAttachmentTarget(repository);
+
+            foreach (var (userId, isAdmin) in new[] { (OrganizerId, false), (2, false), (99, true) })
+            {
+                var permissions = await target.GetPermissionsAsync(meeting.Id, userId, isAdmin);
+
+                Assert.Equal(new AttachmentPermissions(true, true), permissions);
+            }
+        }
+
+        [Fact]
+        public async Task AttachmentPermissions_SecretaryAndParticipants_UploadButCannotDeleteOthersFiles()
+        {
+            var (repository, _, meeting) = await CreateMeetingAsync(r => { r.SecretaryId = 3; r.Participants = new() { new() { UserId = 4 } }; });
+            var target = NewAttachmentTarget(repository);
+
+            Assert.Equal(new AttachmentPermissions(true, false), await target.GetPermissionsAsync(meeting.Id, 3, false));
+            Assert.Equal(new AttachmentPermissions(true, false), await target.GetPermissionsAsync(meeting.Id, 4, false));
+        }
+
+        [Fact]
+        public async Task AttachmentPermissions_ADeclinedParticipantCanSeeButNotUpload()
+        {
+            var (repository, _, meeting) = await CreateMeetingAsync(r => r.Participants = new() { new() { UserId = 4 } });
+            meeting.Participants.Single(p => p.UserId == 4).Response = ParticipantResponse.Declined;
+            var target = NewAttachmentTarget(repository);
+
+            var permissions = await target.GetPermissionsAsync(meeting.Id, 4, false);
+
+            Assert.Equal(new AttachmentPermissions(false, false), permissions);
+        }
+
+        [Fact]
+        public async Task AttachmentPermissions_StrangersUnknownMeetingsAndDraftsSeenByParticipants_AreHidden()
+        {
+            var (repository, _, meeting) = await CreateMeetingAsync(r => r.Participants = new() { new() { UserId = 4 } });
+            var target = NewAttachmentTarget(repository);
+
+            Assert.Null(await target.GetPermissionsAsync(meeting.Id, 6, false));
+            Assert.Null(await target.GetPermissionsAsync(999, OrganizerId, false));
+            meeting.Status = MeetingStatus.Draft;
+            Assert.Null(await target.GetPermissionsAsync(meeting.Id, 4, false));
+            Assert.NotNull(await target.GetPermissionsAsync(meeting.Id, OrganizerId, false));
+        }
+
+        [Fact]
+        public async Task AttachmentPermissions_ACancelledMeetingIsReadOnly()
+        {
+            var (repository, _, meeting) = await CreateMeetingAsync();
+            meeting.Status = MeetingStatus.Cancelled;
+            var target = NewAttachmentTarget(repository);
+
+            var permissions = await target.GetPermissionsAsync(meeting.Id, OrganizerId, false);
+
+            Assert.False(permissions!.CanUpload);
+            Assert.True(permissions.CanDeleteAny);
+        }
+
         private static async Task<(MeetingService Service, RecordingNotificationService Notifications, Meeting Meeting)> CreateNotifyingMeetingAsync(
             Action<CreateMeetingRequestDTO>? change = null)
         {
@@ -2694,6 +3421,13 @@ namespace MeetingAndTaskManagement_API.Tests.Services
                 }
                 return Task.FromResult(meeting);
             }
+
+            public List<Project> Projects { get; } = new();
+            public List<(int ProjectId, int UserId)> ProjectMembers { get; } = new();
+
+            public Task<Project?> GetProjectAsync(int projectId) => Task.FromResult(Projects.FirstOrDefault(p => p.Id == projectId));
+
+            public Task<bool> IsProjectMemberAsync(int projectId, int userId) => Task.FromResult(ProjectMembers.Contains((projectId, userId)));
 
             public Task<Room?> GetRoomAsync(int roomId) => Task.FromResult(_rooms.FirstOrDefault(r => r.Id == roomId));
 

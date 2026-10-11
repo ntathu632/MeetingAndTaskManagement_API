@@ -19,6 +19,9 @@ namespace MeetingAndTaskManagement_Contracts.Errors
         public const string EmailExists = "EMAIL_EXISTS";
         public const string FileTypeNotAllowed = "FILE_TYPE_NOT_ALLOWED";
         public const string FileTooLarge = "FILE_TOO_LARGE";
+        public const string TooManyFiles = "TOO_MANY_FILES";
+        public const string AssigneeNotParticipant = "ASSIGNEE_NOT_PARTICIPANT";
+        public const string AssigneeNotProjectMember = "ASSIGNEE_NOT_PROJECT_MEMBER";
         public const string LastAdmin = "LAST_ADMIN";
         public const string UserNotDeactivated = "USER_NOT_DEACTIVATED";
         public const string DepartmentRequired = "DEPARTMENT_REQUIRED";

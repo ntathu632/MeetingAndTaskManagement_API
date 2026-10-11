@@ -88,6 +88,45 @@ namespace MeetingAndTaskManagement_API.Repositories.Rooms
             return _dbContext.Equipment.AsNoTracking().Where(e => ids.Contains(e.Id)).ToListAsync();
         }
 
+        private static readonly MeetingStatus[] RoomHoldingStatuses = { MeetingStatus.Scheduled, MeetingStatus.InProgress, MeetingStatus.Closed };
+
+        public Task<List<Meeting>> GetScheduleAsync(int roomId, DateTime fromUtc, DateTime toUtc)
+        {
+            return _dbContext.Meetings.AsNoTracking()
+                .Include(m => m.Organizer)
+                .Include(m => m.Participants)
+                .Where(m => m.RoomId == roomId && RoomHoldingStatuses.Contains(m.Status) && m.StartTime < toUtc && fromUtc < m.EndTime)
+                .OrderBy(m => m.StartTime).ThenBy(m => m.Id)
+                .ToListAsync();
+        }
+
+        public async Task<(List<Room> Items, int TotalItems)> SearchAvailableAsync(DateTime startUtc, DateTime endUtc, int? minCapacity, List<int> equipmentIds, int page, int pageSize)
+        {
+            var query = _dbContext.Rooms.AsNoTracking()
+                .Where(r => r.IsActive
+                    && !_dbContext.Meetings.Any(m => m.RoomId == r.Id && RoomHoldingStatuses.Contains(m.Status) && m.StartTime < endUtc && startUtc < m.EndTime));
+
+            if (minCapacity != null)
+            {
+                query = query.Where(r => r.Capacity >= minCapacity);
+            }
+            foreach (var equipmentId in equipmentIds.Distinct())
+            {
+                var id = equipmentId;
+                query = query.Where(r => r.RoomEquipments.Any(re => re.EquipmentId == id));
+            }
+
+            var totalItems = await query.CountAsync();
+            var items = await query
+                .OrderBy(r => r.Capacity).ThenBy(r => r.Name).ThenBy(r => r.Id)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .Include(r => r.RoomEquipments).ThenInclude(re => re.Equipment)
+                .ToListAsync();
+
+            return (items, totalItems);
+        }
+
         public void Add(Room room)
         {
             _dbContext.Rooms.Add(room);

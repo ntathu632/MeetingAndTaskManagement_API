@@ -22,6 +22,7 @@ namespace MeetingAndTaskManagement_API.Data.Configurations
             builder.HasIndex(m => new { m.RoomId, m.StartTime, m.EndTime }).IncludeProperties(m => m.Status);
             builder.HasIndex(m => m.StartTime);
             builder.HasIndex(m => m.SeriesId);
+            builder.HasIndex(m => m.ProjectId);
 
             builder.HasOne(m => m.Room)
                 .WithMany()
@@ -43,6 +44,9 @@ namespace MeetingAndTaskManagement_API.Data.Configurations
                 .WithMany()
                 .HasForeignKey(m => m.CancelledBy);
 
+            builder.HasOne(m => m.Project)
+                .WithMany()
+                .HasForeignKey(m => m.ProjectId);
             builder.HasOne(m => m.Series)
                 .WithMany(s => s.Meetings)
                 .HasForeignKey(m => m.SeriesId);
