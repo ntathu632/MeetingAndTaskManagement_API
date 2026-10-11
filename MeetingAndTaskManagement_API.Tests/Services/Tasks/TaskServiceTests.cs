@@ -588,6 +588,125 @@ namespace MeetingAndTaskManagement_API.Tests.Services.Tasks
             Assert.False((await context.Service.GetAsync(2, AssignerId, false)).Task.CanReview);
         }
 
+        // ----- % tiến độ (FR-TSK-06) và lịch sử thay đổi (FR-TSK-14) -----
+
+        private static UpdateTaskProgressRequestDTO Progress(int value) => new() { Progress = value };
+
+        [Fact]
+        public async Task UpdateProgress_ByAssignee_SavesValue_AndRecordsHistory()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, WorkTaskStatus.InProgress));
+
+            var result = await context.Service.UpdateProgressAsync(1, AssigneeId, false, RowVersion, Progress(60));
+
+            Assert.Equal(60, result.Task.Progress);
+            Assert.Equal(WorkTaskStatus.InProgress, result.Task.Status);
+            var history = Assert.Single(context.Repository.Histories);
+            Assert.Equal(TaskHistoryField.Progress, history.Field);
+            Assert.Equal("0", history.OldValue);
+            Assert.Equal("60", history.NewValue);
+        }
+
+        [Fact]
+        public async Task UpdateProgress_OnlyTheAssignee_NotTheAssignerOrAdmin()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, WorkTaskStatus.InProgress));
+
+            await AssertErrorAsync(ErrorCodes.Forbidden, () => context.Service.UpdateProgressAsync(1, AssignerId, false, RowVersion, Progress(10)));
+            await AssertErrorAsync(ErrorCodes.Forbidden, () => context.Service.UpdateProgressAsync(1, AdminId, true, RowVersion, Progress(10)));
+            await AssertErrorAsync(ErrorCodes.NotFound, () => context.Service.UpdateProgressAsync(1, ParticipantId, false, RowVersion, Progress(10)));
+        }
+
+        [Theory]
+        [InlineData(WorkTaskStatus.Done)]
+        [InlineData(WorkTaskStatus.Cancelled)]
+        public async Task UpdateProgress_OnClosedTask_IsRejected(WorkTaskStatus status)
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, status));
+
+            await AssertErrorAsync(ErrorCodes.TaskClosed, () => context.Service.UpdateProgressAsync(1, AssigneeId, false, RowVersion, Progress(10)));
+        }
+
+        [Fact]
+        public async Task UpdateProgress_StaleVersion_OrArchivedProject_IsRejected_AndSameValueLeavesNoHistory()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1), NewTask(2, projectId: 2));
+
+            await AssertErrorAsync(ErrorCodes.ConcurrencyConflict,
+                () => context.Service.UpdateProgressAsync(1, AssigneeId, false, new byte[] { 9, 9, 9, 9, 9, 9, 9, 9 }, Progress(10)));
+            await AssertErrorAsync(ErrorCodes.ProjectArchived, () => context.Service.UpdateProgressAsync(2, AssigneeId, false, RowVersion, Progress(10)));
+            await context.Service.UpdateProgressAsync(1, AssigneeId, false, RowVersion, Progress(0));
+
+            Assert.Empty(context.Repository.Histories);
+        }
+
+        [Fact]
+        public async Task Get_CanUpdateProgress_IsTrueOnlyForTheAssigneeOfAnOpenTask()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, WorkTaskStatus.Review, requireApproval: true), NewTask(2, WorkTaskStatus.Done));
+
+            Assert.True((await context.Service.GetAsync(1, AssigneeId, false)).Task.CanUpdateProgress);
+            Assert.False((await context.Service.GetAsync(1, AssignerId, false)).Task.CanUpdateProgress);
+            Assert.False((await context.Service.GetAsync(2, AssigneeId, false)).Task.CanUpdateProgress);
+        }
+
+        [Fact]
+        public async Task History_ListsNewestFirst_WithWhoChanged_AndNamesForAssigneeAndProject()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1));
+            await context.Service.UpdateAsync(1, AdminId, true, RowVersion, Request(AssigneeId, projectId: 1, title: "Tên mới"));
+            await context.Service.ChangeStatusAsync(1, AssigneeId, false, RowVersion, Status(WorkTaskStatus.InProgress));
+
+            var page = await context.Service.GetHistoryAsync(1, AssigneeId, false, 1, 20);
+
+            Assert.Equal(3, page.TotalItems);
+            Assert.Equal(TaskHistoryField.Status, page.Items[0].Field);
+            Assert.Equal("Người được giao", page.Items[0].User.FullName);
+            var project = page.Items.Single(h => h.Field == TaskHistoryField.ProjectId);
+            Assert.Null(project.OldName);
+            Assert.Equal("Dự án A", project.NewName);
+            var title = page.Items.Single(h => h.Field == TaskHistoryField.Title);
+            Assert.Equal("Tên mới", title.NewValue);
+            Assert.Null(title.NewName);
+        }
+
+        [Fact]
+        public async Task History_ShowsAssigneeNames_HidesProjectNameFromNonMembers_AndPages()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, projectId: 1));
+            await context.Service.UpdateAsync(1, ProjectLeadId, false, RowVersion, Request(ProjectMemberId, projectId: 1, title: "Công việc 1"));
+            await context.Service.UpdateAsync(1, AdminId, true, RowVersion, Request(ProjectMemberId, title: "Công việc 1"));
+
+            var forAssigner = await context.Service.GetHistoryAsync(1, AssignerId, false, 1, 1);
+            var second = await context.Service.GetHistoryAsync(1, AssignerId, false, 2, 1);
+
+            Assert.Equal(2, forAssigner.TotalItems);
+            Assert.Equal(2, forAssigner.TotalPages);
+            var project = Assert.Single(forAssigner.Items);
+            Assert.Equal(TaskHistoryField.ProjectId, project.Field);
+            Assert.Equal("Dự án khác", project.OldName);
+            var assignee = Assert.Single(second.Items);
+            Assert.Equal("Người được giao", assignee.OldName);
+            Assert.Equal("Thành viên dự án", assignee.NewName);
+        }
+
+        [Fact]
+        public async Task History_OfATaskYouCannotSee_IsNotFound()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1));
+
+            await AssertErrorAsync(ErrorCodes.NotFound, () => context.Service.GetHistoryAsync(1, ParticipantId, false, 1, 20));
+            await AssertErrorAsync(ErrorCodes.NotFound, () => context.Service.GetHistoryAsync(99, AssignerId, false, 1, 20));
+        }
+
         // ----- Bảng Kanban (FR-TSK-07, FR-TSK-17) -----
 
         private static WorkTask Card(int id, WorkTaskStatus status, double sortOrder, int? projectId = null, int assigneeId = AssigneeId)
@@ -930,6 +1049,33 @@ namespace MeetingAndTaskManagement_API.Tests.Services.Tasks
             public Task<WorkTask?> GetTrackedByIdAsync(int id)
             {
                 return GetByIdAsync(id);
+            }
+
+            // Mới nhất trước; dòng ghi sau đứng trước dòng ghi trước khi cùng thời điểm
+            public Task<(List<TaskHistory> Items, int TotalItems)> GetHistoriesAsync(int taskId, int page, int pageSize)
+            {
+                var all = Histories
+                    .Select((history, index) => (history, index))
+                    .Where(x => x.history.Task.Id == taskId)
+                    .OrderByDescending(x => x.history.ChangedAt)
+                    .ThenByDescending(x => x.index)
+                    .Select(x => x.history)
+                    .ToList();
+                foreach (var history in all)
+                {
+                    history.User = _users.First(u => u.Id == history.UserId);
+                }
+                return Task.FromResult((all.Skip((page - 1) * pageSize).Take(pageSize).ToList(), all.Count));
+            }
+
+            public Task<List<AppUser>> GetUsersAsync(IReadOnlyCollection<int> ids)
+            {
+                return Task.FromResult(_users.Where(u => ids.Contains(u.Id)).ToList());
+            }
+
+            public Task<List<Project>> GetProjectsAsync(IReadOnlyCollection<int> ids)
+            {
+                return Task.FromResult(_projects.Where(p => ids.Contains(p.Id)).ToList());
             }
 
             public Task<AppUser?> GetUserAsync(int id)

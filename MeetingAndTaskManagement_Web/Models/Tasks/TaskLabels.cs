@@ -53,5 +53,41 @@ namespace MeetingAndTaskManagement_Web.Models.Tasks
         };
 
         public static string Date(DateOnly? date) => date?.ToString("dd/MM/yyyy") ?? "—";
+
+        public static string HistoryField(TaskHistoryField field) => field switch
+        {
+            TaskHistoryField.Title => "Tiêu đề",
+            TaskHistoryField.Description => "Mô tả",
+            TaskHistoryField.ProjectId => "Dự án",
+            TaskHistoryField.AssigneeId => "Người được giao",
+            TaskHistoryField.StartDate => "Ngày bắt đầu",
+            TaskHistoryField.DueDate => "Hạn chót",
+            TaskHistoryField.Priority => "Độ ưu tiên",
+            TaskHistoryField.Status => "Trạng thái",
+            TaskHistoryField.Progress => "Tiến độ",
+            TaskHistoryField.RequireApproval => "Yêu cầu duyệt",
+            TaskHistoryField.Labels => "Nhãn",
+            _ => field.ToString()
+        };
+
+        // Giá trị cũ hoặc mới của một dòng lịch sử, đổi sang chữ người dùng đọc được; name là tên người hoặc dự án do API trả kèm
+        public static string HistoryValue(TaskHistoryField field, string? value, string? name)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                return "(trống)";
+            }
+
+            return field switch
+            {
+                TaskHistoryField.AssigneeId or TaskHistoryField.ProjectId => name ?? "(không rõ)",
+                TaskHistoryField.Status when Enum.TryParse<WorkTaskStatus>(value, out var status) => Status(status),
+                TaskHistoryField.Priority when Enum.TryParse<TaskPriority>(value, out var priority) => Priority(priority),
+                TaskHistoryField.StartDate or TaskHistoryField.DueDate when DateOnly.TryParseExact(value, "yyyy-MM-dd", out var date) => Date(date),
+                TaskHistoryField.Progress => $"{value}%",
+                TaskHistoryField.RequireApproval => value == bool.TrueString ? "Có" : "Không",
+                _ => value
+            };
+        }
     }
 }

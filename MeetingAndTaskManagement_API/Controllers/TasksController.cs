@@ -81,6 +81,21 @@ namespace MeetingAndTaskManagement_API.Controllers
             return RespondWith(await _taskService.ReviewAsync(id, GetUserId(), IsAdmin(), GetExpectedRowVersion(), request));
         }
 
+        // FR-TSK-06: bắt buộc If-Match
+        [HttpPatch("{id:int}/progress")]
+        public async Task<ActionResult<TaskDTO>> UpdateProgress(int id, UpdateTaskProgressRequestDTO request)
+        {
+            return RespondWith(await _taskService.UpdateProgressAsync(id, GetUserId(), IsAdmin(), GetExpectedRowVersion(), request));
+        }
+
+        // FR-TSK-14
+        [HttpGet("{id:int}/history")]
+        public async Task<ActionResult<PagedResultDTO<TaskHistoryDTO>>> GetHistory(
+            int id, [FromQuery] int page = 1, [FromQuery] int pageSize = TaskQueryDTO.DefaultPageSize)
+        {
+            return Ok(await _taskService.GetHistoryAsync(id, GetUserId(), IsAdmin(), page, pageSize));
+        }
+
         // FR-TSK-17: không cần If-Match (SRS 8.1)
         [HttpPatch("{id:int}/position")]
         public async Task<ActionResult<TaskDTO>> Move(int id, MoveTaskRequestDTO request)

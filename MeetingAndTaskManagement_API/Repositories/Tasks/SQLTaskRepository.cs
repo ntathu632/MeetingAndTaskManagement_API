@@ -153,6 +153,34 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
                 .FirstOrDefaultAsync(t => t.Id == id);
         }
 
+        public async Task<(List<TaskHistory> Items, int TotalItems)> GetHistoriesAsync(int taskId, int page, int pageSize)
+        {
+            var query = _dbContext.TaskHistories.AsNoTracking().Where(h => h.TaskId == taskId);
+            var totalItems = await query.CountAsync();
+            var items = await query
+                .OrderByDescending(h => h.ChangedAt)
+                .ThenByDescending(h => h.Id)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .Include(h => h.User)
+                .ToListAsync();
+
+            return (items, totalItems);
+        }
+
+        public Task<List<AppUser>> GetUsersAsync(IReadOnlyCollection<int> ids)
+        {
+            return _dbContext.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).ToListAsync();
+        }
+
+        public Task<List<Project>> GetProjectsAsync(IReadOnlyCollection<int> ids)
+        {
+            return _dbContext.Projects.AsNoTracking()
+                .Include(p => p.Members)
+                .Where(p => ids.Contains(p.Id))
+                .ToListAsync();
+        }
+
         public Task<AppUser?> GetUserAsync(int id)
         {
             return _dbContext.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id);

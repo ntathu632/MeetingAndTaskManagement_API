@@ -294,6 +294,97 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
             return await GetAsync(id, userId, isAdmin);
         }
 
+        // FR-TSK-06: chỉ người được giao, Admin không cập nhật thay (mục 3); công việc chưa Hoàn thành, chưa Hủy
+        public async Task<TaskGetResult> UpdateProgressAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, UpdateTaskProgressRequestDTO request)
+        {
+            var task = await LoadForWriteAsync(id, userId, isAdmin);
+            if (task.AssigneeId != userId)
+            {
+                throw new AppException(ErrorCodes.Forbidden);
+            }
+            if (task.Status is WorkTaskStatus.Done or WorkTaskStatus.Cancelled)
+            {
+                throw new AppException(ErrorCodes.TaskClosed);
+            }
+            EnsureRowVersion(task, expectedRowVersion);
+
+            var progress = (byte)request.Progress!.Value;
+            Record(task, userId, TaskHistoryField.Progress, task.Progress.ToString(), progress.ToString(), null, _timeProvider.GetUtcNow().UtcDateTime);
+            task.Progress = progress;
+            await SaveAsync();
+
+            return await GetAsync(id, userId, isAdmin);
+        }
+
+        // FR-TSK-14: người xem được công việc xem lịch sử thay đổi thuộc tính (BR-TSK-09), mới nhất trước
+        public async Task<PagedResultDTO<TaskHistoryDTO>> GetHistoryAsync(int id, int userId, bool isAdmin, int page, int pageSize)
+        {
+            var task = await _taskRepository.GetByIdAsync(id);
+            if (task == null || !await CanViewAsync(task, userId, isAdmin))
+            {
+                throw new AppException(ErrorCodes.NotFound);
+            }
+
+            page = page < 1 ? 1 : page;
+            pageSize = pageSize < 1 ? TaskQueryDTO.DefaultPageSize : Math.Min(pageSize, TaskQueryDTO.MaxPageSize);
+            var (items, totalItems) = await _taskRepository.GetHistoriesAsync(id, page, pageSize);
+
+            var userNames = (await _taskRepository.GetUsersAsync(ReferencedIds(items, TaskHistoryField.AssigneeId)))
+                .ToDictionary(u => u.Id, DisplayName);
+            // Tên dự án chỉ hiện với thành viên dự án và Admin (SRS 3B.2)
+            var projectNames = (await _taskRepository.GetProjectsAsync(ReferencedIds(items, TaskHistoryField.ProjectId)))
+                .ToDictionary(p => p.Id, p => isAdmin || p.Members.Any(m => m.UserId == userId) ? p.Name : "Dự án khác");
+
+            return new PagedResultDTO<TaskHistoryDTO>
+            {
+                Items = items.Select(h => ToHistoryDTO(h, userNames, projectNames)).ToList(),
+                Page = page,
+                PageSize = pageSize,
+                TotalItems = totalItems,
+                TotalPages = (int)Math.Ceiling(totalItems / (double)pageSize)
+            };
+        }
+
+        // Các id người dùng hoặc dự án xuất hiện ở giá trị cũ, mới của một loại thay đổi
+        private static List<int> ReferencedIds(IEnumerable<TaskHistory> histories, TaskHistoryField field)
+        {
+            return histories
+                .Where(h => h.Field == field)
+                .SelectMany(h => new[] { h.OldValue, h.NewValue })
+                .Where(value => int.TryParse(value, out _))
+                .Select(value => int.Parse(value!))
+                .Distinct()
+                .ToList();
+        }
+
+        private static TaskHistoryDTO ToHistoryDTO(TaskHistory history, Dictionary<int, string> userNames, Dictionary<int, string> projectNames)
+        {
+            var names = history.Field switch
+            {
+                TaskHistoryField.AssigneeId => userNames,
+                TaskHistoryField.ProjectId => projectNames,
+                _ => null
+            };
+
+            return new TaskHistoryDTO
+            {
+                Id = history.Id,
+                Field = history.Field,
+                OldValue = history.OldValue,
+                NewValue = history.NewValue,
+                OldName = NameOf(names, history.OldValue),
+                NewName = NameOf(names, history.NewValue),
+                Note = history.Note,
+                ChangedAt = history.ChangedAt,
+                User = ToUserDTO(history.User)
+            };
+        }
+
+        private static string? NameOf(Dictionary<int, string>? names, string? value)
+        {
+            return names != null && int.TryParse(value, out var id) && names.TryGetValue(id, out var name) ? name : null;
+        }
+
         // FR-TSK-07: bảng theo dự án (phải xem được dự án, SRS 3B.2) hoặc "việc của tôi"; công việc Đã hủy không hiện
         public async Task<TaskBoardDTO> GetBoardAsync(int userId, bool isAdmin, int? projectId)
         {
@@ -753,7 +844,10 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
                 AllowedTransitions = GetAllowedTransitions(task, userId, isAdmin),
                 CanEdit = canEdit,
                 CanDelete = canDelete,
-                CanReview = CanReview(task, userId)
+                CanReview = CanReview(task, userId),
+                CanUpdateProgress = !archived
+                    && task.AssigneeId == userId
+                    && task.Status is not (WorkTaskStatus.Done or WorkTaskStatus.Cancelled)
             };
         }
     }

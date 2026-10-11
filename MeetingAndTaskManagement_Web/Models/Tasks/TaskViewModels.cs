@@ -80,6 +80,9 @@ namespace MeetingAndTaskManagement_Web.Models.Tasks
     {
         public TaskDTO Task { get; set; } = null!;
         public string ETag { get; set; } = string.Empty;
+        // Một trang lịch sử thay đổi, mới nhất trước (FR-TSK-14)
+        public List<TaskHistoryDTO> History { get; set; } = new();
+        public PaginationViewModel HistoryPagination { get; set; } = null!;
     }
 
     // SCR-16: bảng Kanban theo dự án hoặc "việc của tôi"

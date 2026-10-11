@@ -55,6 +55,11 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
         Task<WorkTask?> GetByIdAsync(int id);
         // Như GetByIdAsync nhưng có theo dõi thay đổi
         Task<WorkTask?> GetTrackedByIdAsync(int id);
+        // Mới nhất trước; kèm người thực hiện
+        Task<(List<TaskHistory> Items, int TotalItems)> GetHistoriesAsync(int taskId, int page, int pageSize);
+        Task<List<AppUser>> GetUsersAsync(IReadOnlyCollection<int> ids);
+        // Kèm thành viên
+        Task<List<Project>> GetProjectsAsync(IReadOnlyCollection<int> ids);
         Task<AppUser?> GetUserAsync(int id);
         // Kèm thành viên
         Task<Project?> GetProjectAsync(int id);

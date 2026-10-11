@@ -17,6 +17,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
     public class TasksController : Controller
     {
         private const int PageSize = 20;
+        private const int HistoryPageSize = 10;
         // API tối đa 100 bản ghi một trang; đủ cho các ô chọn của nhóm nhỏ
         private const int OptionCount = 100;
 
@@ -71,7 +72,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             });
         }
 
-        public async Task<IActionResult> Details(int id)
+        public async Task<IActionResult> Details(int id, int historyPage = 1)
         {
             var result = await GetTaskOrNullAsync(id);
             if (result == null)
@@ -79,7 +80,16 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 return NotFound();
             }
 
-            return View(new TaskDetailsViewModel { Task = result.Value, ETag = result.ETag ?? string.Empty });
+            var history = await _apiClient.GetAsync<PagedResultDTO<TaskHistoryDTO>>(
+                $"tasks/{id}/history?page={Math.Max(historyPage, 1)}&pageSize={HistoryPageSize}");
+            return View(new TaskDetailsViewModel
+            {
+                Task = result.Value,
+                ETag = result.ETag ?? string.Empty,
+                History = history.Items,
+                HistoryPagination = new PaginationViewModel(history.Page, history.TotalPages, history.TotalItems, page =>
+                    Url.Action(nameof(Details), null, new { id, historyPage = page }, null, null, "lich-su")!)
+            });
         }
 
         [HttpGet]
@@ -269,6 +279,21 @@ namespace MeetingAndTaskManagement_Web.Controllers
             {
                 return StatusCode(exception.Status, new { message = DescribeError(exception) });
             }
+        }
+
+        // FR-TSK-06
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public Task<IActionResult> UpdateProgress(int id, int? progress, string? eTag)
+        {
+            if (progress == null || string.IsNullOrEmpty(eTag))
+            {
+                return Task.FromResult<IActionResult>(RedirectToAction(nameof(Details), new { id }));
+            }
+
+            return RunAsync(id,
+                () => _apiClient.PatchAsync<TaskDTO>($"tasks/{id}/progress", new UpdateTaskProgressRequestDTO { Progress = progress }, eTag),
+                "Đã cập nhật tiến độ");
         }
 
         // FR-TSK-05

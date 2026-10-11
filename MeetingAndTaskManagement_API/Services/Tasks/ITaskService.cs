@@ -14,6 +14,8 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
         Task<TaskGetResult> UpdateAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, SaveTaskRequestDTO request);
         Task<TaskGetResult> ChangeStatusAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, ChangeTaskStatusRequestDTO request);
         Task<TaskGetResult> ReviewAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, ReviewTaskRequestDTO request);
+        Task<TaskGetResult> UpdateProgressAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, UpdateTaskProgressRequestDTO request);
+        Task<PagedResultDTO<TaskHistoryDTO>> GetHistoryAsync(int id, int userId, bool isAdmin, int page, int pageSize);
         Task<TaskBoardDTO> GetBoardAsync(int userId, bool isAdmin, int? projectId);
         Task<TaskGetResult> MoveAsync(int id, int userId, bool isAdmin, MoveTaskRequestDTO request);
         Task DeleteAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion);

@@ -37,6 +37,8 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Tasks
         public bool CanDelete { get; set; }
         // Người giao được chấp nhận hoặc trả lại khi công việc đang Chờ duyệt (FR-TSK-05)
         public bool CanReview { get; set; }
+        // Người được giao cập nhật % tiến độ khi công việc chưa Hoàn thành, chưa Hủy (FR-TSK-06)
+        public bool CanUpdateProgress { get; set; }
     }
 
     // Một dòng của GET /tasks

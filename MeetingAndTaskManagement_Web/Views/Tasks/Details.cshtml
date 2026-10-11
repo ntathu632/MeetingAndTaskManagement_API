@@ -65,6 +65,26 @@
     </div>
 }
 
+@if (task.CanUpdateProgress)
+{
+    <div class="card mb-3">
+        <div class="card-header fw-semibold">Cập nhật tiến độ</div>
+        <div class="card-body">
+            <form asp-action="UpdateProgress" asp-route-id="@task.Id" method="post" class="row g-2">
+                <input type="hidden" name="eTag" value="@Model.ETag" />
+                <div class="col-8 col-md-4">
+                    <label for="progress" class="form-label">Tiến độ (%)</label>
+                    <input id="progress" name="progress" type="number" min="0" max="100" step="1" required
+                           inputmode="numeric" class="form-control" value="@task.Progress" />
+                </div>
+                <div class="col-4 col-md-3 d-grid align-self-end">
+                    <button type="submit" class="btn btn-outline-primary">Lưu</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
 @if (task.AllowedTransitions.Count > 0)
 {
     <div class="card mb-3">
@@ -126,5 +146,35 @@
                 <dd class="col-sm-9 text-break" style="white-space: pre-line">@task.Description</dd>
             }
         </dl>
+    </div>
+</div>
+
+<div class="card mb-3" id="lich-su">
+    <div class="card-header fw-semibold">Lịch sử thay đổi</div>
+    <div class="card-body">
+        @if (Model.History.Count == 0)
+        {
+            <p class="text-muted mb-0">Chưa có thay đổi nào.</p>
+        }
+        else
+        {
+            <ul class="list-unstyled mb-0">
+                @foreach (var entry in Model.History)
+                {
+                    <li class="border-bottom py-2">
+                        <div class="small text-muted">@VietnamTime.Date(entry.ChangedAt) @VietnamTime.Time(entry.ChangedAt) · @entry.User.FullName</div>
+                        <div class="text-break">
+                            <span class="fw-semibold">@TaskLabels.HistoryField(entry.Field):</span>
+                            @TaskLabels.HistoryValue(entry.Field, entry.OldValue, entry.OldName) → @TaskLabels.HistoryValue(entry.Field, entry.NewValue, entry.NewName)
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(entry.Note))
+                        {
+                            <div class="small text-break">Lý do: @entry.Note</div>
+                        }
+                    </li>
+                }
+            </ul>
+            <partial name="_Pagination" model="Model.HistoryPagination" />
+        }
     </div>
 </div>
