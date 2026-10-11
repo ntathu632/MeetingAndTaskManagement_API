@@ -1,5 +1,6 @@
 using MeetingAndTaskManagement_API.Data;
 using MeetingAndTaskManagement_API.Models.Domain;
+using MeetingAndTaskManagement_Contracts.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace MeetingAndTaskManagement_API.Repositories.Rooms
@@ -70,6 +71,16 @@ namespace MeetingAndTaskManagement_API.Repositories.Rooms
         public Task<bool> NameExistsAsync(string name, int? excludeId)
         {
             return _dbContext.Rooms.AnyAsync(r => r.Name == name && (excludeId == null || r.Id != excludeId));
+        }
+
+        public Task<bool> HasFutureScheduledMeetingsAsync(int roomId, DateTime nowUtc)
+        {
+            return _dbContext.Meetings.AnyAsync(m => m.RoomId == roomId && m.Status == MeetingStatus.Scheduled && m.StartTime > nowUtc);
+        }
+
+        public Task<bool> HasAnyMeetingAsync(int roomId)
+        {
+            return _dbContext.Meetings.AnyAsync(m => m.RoomId == roomId);
         }
 
         public Task<List<Equipment>> GetEquipmentByIdsAsync(List<int> ids)

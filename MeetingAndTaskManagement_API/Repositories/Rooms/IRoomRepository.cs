@@ -24,6 +24,10 @@ namespace MeetingAndTaskManagement_API.Repositories.Rooms
         Task<Room?> GetByIdAsync(int id);
         Task<Room?> GetTrackedByIdAsync(int id);
         Task<bool> NameExistsAsync(string name, int? excludeId);
+        // BR-ROOM-02: còn cuộc họp Đã lên lịch bắt đầu sau thời điểm nowUtc dùng phòng này
+        Task<bool> HasFutureScheduledMeetingsAsync(int roomId, DateTime nowUtc);
+        // BR-ROOM-02: đã từng có cuộc họp (mọi trạng thái) dùng phòng này
+        Task<bool> HasAnyMeetingAsync(int roomId);
         Task<List<Equipment>> GetEquipmentByIdsAsync(List<int> ids);
         void Add(Room room);
         void RemoveEquipment(RoomEquipment roomEquipment);

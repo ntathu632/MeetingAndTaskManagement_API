@@ -30,6 +30,8 @@ namespace MeetingAndTaskManagement_Contracts.Errors
         public const string RoomNameExists = "ROOM_NAME_EXISTS";
         public const string RoomInactive = "ROOM_INACTIVE";
         public const string RoomConflict = "ROOM_CONFLICT";
+        public const string RoomHasFutureMeetings = "ROOM_HAS_FUTURE_MEETINGS";
+        public const string RoomInUse = "ROOM_IN_USE";
         public const string TooManyParticipants = "TOO_MANY_PARTICIPANTS";
         public const string MeetingNotEditable = "MEETING_NOT_EDITABLE";
         public const string ConcurrencyConflict = "CONCURRENCY_CONFLICT";

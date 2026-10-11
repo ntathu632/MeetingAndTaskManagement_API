@@ -34,6 +34,8 @@ namespace MeetingAndTaskManagement_API.Exceptions
             [ErrorCodes.RoomNameExists] = (StatusCodes.Status409Conflict, "Tên phòng họp đã tồn tại"),
             [ErrorCodes.RoomInactive] = (StatusCodes.Status400BadRequest, "Phòng họp đang ngừng hoạt động"),
             [ErrorCodes.RoomConflict] = (StatusCodes.Status409Conflict, "Phòng đã có lịch trong khung giờ này"),
+            [ErrorCodes.RoomHasFutureMeetings] = (StatusCodes.Status409Conflict, "Phòng còn cuộc họp sắp diễn ra"),
+            [ErrorCodes.RoomInUse] = (StatusCodes.Status409Conflict, "Phòng đã từng được sử dụng, chỉ có thể ngừng hoạt động"),
             [ErrorCodes.TooManyParticipants] = (StatusCodes.Status400BadRequest, "Vượt quá 500 người tham dự"),
             [ErrorCodes.MeetingNotEditable] = (StatusCodes.Status409Conflict, "Không thể thực hiện thao tác ở trạng thái hiện tại của cuộc họp"),
             [ErrorCodes.ConcurrencyConflict] = (StatusCodes.Status412PreconditionFailed, "Dữ liệu vừa được người khác cập nhật"),

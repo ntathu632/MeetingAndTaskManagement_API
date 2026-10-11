@@ -10,10 +10,12 @@ namespace MeetingAndTaskManagement_API.Services.Rooms
     public class RoomService : IRoomService
     {
         private readonly IRoomRepository _roomRepository;
+        private readonly TimeProvider _timeProvider;
 
-        public RoomService(IRoomRepository roomRepository)
+        public RoomService(IRoomRepository roomRepository, TimeProvider timeProvider)
         {
             _roomRepository = roomRepository;
+            _timeProvider = timeProvider;
         }
 
         // FR-ROOM-03: Member/Manager chỉ thấy phòng đang hoạt động (SRS 3A)
@@ -100,7 +102,7 @@ namespace MeetingAndTaskManagement_API.Services.Rooms
             return await GetAsync(id, isAdmin: true);
         }
 
-        // FR-ROOM-02, BR-ROOM-02. TODO(module Cuộc họp): ngừng hoạt động khi còn cuộc họp Scheduled trong tương lai → 409 ROOM_HAS_FUTURE_MEETINGS
+        // FR-ROOM-02, BR-ROOM-02: chỉ ngừng hoạt động khi không còn cuộc họp Đã lên lịch trong tương lai
         public async Task<RoomDTO> SetActiveAsync(int id, bool isActive)
         {
             var room = await _roomRepository.GetTrackedByIdAsync(id)
@@ -108,6 +110,11 @@ namespace MeetingAndTaskManagement_API.Services.Rooms
 
             if (room.IsActive != isActive)
             {
+                if (!isActive && await _roomRepository.HasFutureScheduledMeetingsAsync(id, _timeProvider.GetUtcNow().UtcDateTime))
+                {
+                    throw new AppException(ErrorCodes.RoomHasFutureMeetings);
+                }
+
                 room.IsActive = isActive;
                 await _roomRepository.SaveChangesAsync();
             }
@@ -115,11 +122,16 @@ namespace MeetingAndTaskManagement_API.Services.Rooms
             return await GetAsync(id, isAdmin: true);
         }
 
-        // FR-ROOM-02, BR-ROOM-02: xóa mềm. TODO(module Cuộc họp): phòng đã từng có cuộc họp → 409 ROOM_IN_USE
+        // FR-ROOM-02, BR-ROOM-02: xóa mềm, chỉ khi chưa từng có cuộc họp nào dùng phòng
         public async Task DeleteAsync(int id)
         {
             var room = await _roomRepository.GetTrackedByIdAsync(id)
                 ?? throw new AppException(ErrorCodes.NotFound);
+
+            if (await _roomRepository.HasAnyMeetingAsync(id))
+            {
+                throw new AppException(ErrorCodes.RoomInUse);
+            }
 
             room.IsDeleted = true;
             await _roomRepository.SaveChangesAsync();

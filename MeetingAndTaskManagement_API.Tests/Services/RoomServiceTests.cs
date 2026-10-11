@@ -26,6 +26,8 @@ namespace MeetingAndTaskManagement_API.Tests.Services
             return new FakeRoomRepository(rooms, equipment);
         }
 
+        private static RoomService NewService(FakeRoomRepository repository) => new(repository, TimeProvider.System);
+
         private static Room NewRoom(int id, string name, string? location, int capacity, bool active, params Equipment[] equipment) => new()
         {
             Id = id,
@@ -47,7 +49,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         [Fact]
         public async Task GetList_ForNonAdmin_HidesInactiveRooms_EvenWhenAskedFor()
         {
-            var service = new RoomService(NewRepository());
+            var service = NewService(NewRepository());
 
             var result = await service.GetListAsync(new RoomQueryDTO { IsActive = false }, isAdmin: false);
 
@@ -58,7 +60,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         [Fact]
         public async Task GetList_ForAdmin_CanFilterInactiveAndSeesAllByDefault()
         {
-            var service = new RoomService(NewRepository());
+            var service = NewService(NewRepository());
 
             var all = await service.GetListAsync(new RoomQueryDTO(), isAdmin: true);
             var inactive = await service.GetListAsync(new RoomQueryDTO { IsActive = false }, isAdmin: true);
@@ -70,7 +72,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         [Fact]
         public async Task GetList_FiltersByMinCapacityAndRequiredEquipment_AndSortsByCapacity()
         {
-            var service = new RoomService(NewRepository());
+            var service = NewService(NewRepository());
 
             var byCapacity = await service.GetListAsync(new RoomQueryDTO { MinCapacity = 10, SortBy = "capacity" }, isAdmin: true);
             var byEquipment = await service.GetListAsync(new RoomQueryDTO { EquipmentIds = new() { 1, 2 } }, isAdmin: true);
@@ -82,7 +84,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         [Fact]
         public async Task GetList_ClampsPagingAndComputesTotalPages()
         {
-            var service = new RoomService(NewRepository());
+            var service = NewService(NewRepository());
 
             var result = await service.GetListAsync(new RoomQueryDTO { Page = 0, PageSize = 3 }, isAdmin: true);
 
@@ -95,7 +97,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         [Fact]
         public async Task Get_ReturnsRoomWithEquipment_IncludingInactiveEquipmentAlreadyAssigned()
         {
-            var service = new RoomService(NewRepository());
+            var service = NewService(NewRepository());
 
             var room = await service.GetAsync(3, isAdmin: false);
 
@@ -105,7 +107,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         [Fact]
         public async Task Get_InactiveRoomIsNotFoundForNonAdmin_ButVisibleToAdmin()
         {
-            var service = new RoomService(NewRepository());
+            var service = NewService(NewRepository());
 
             var exception = await Assert.ThrowsAsync<AppException>(() => service.GetAsync(4, isAdmin: false));
             var room = await service.GetAsync(4, isAdmin: true);
@@ -120,7 +122,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         public async Task Create_SavesRoomWithEquipment_AsActive()
         {
             var repository = NewRepository();
-            var service = new RoomService(repository);
+            var service = NewService(repository);
 
             var created = await service.CreateAsync(Request("Phòng XL", 60, 1, 2));
 
@@ -133,7 +135,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         [Fact]
         public async Task Create_IgnoresDuplicateEquipmentIds()
         {
-            var service = new RoomService(NewRepository());
+            var service = NewService(NewRepository());
 
             var created = await service.CreateAsync(Request("Phòng trùng id", 8, 1, 1, 1));
 
@@ -144,7 +146,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         public async Task Create_RejectsDuplicateNameIgnoringCase_EvenForInactiveRoom()
         {
             var repository = NewRepository();
-            var service = new RoomService(repository);
+            var service = NewService(repository);
 
             var active = await Assert.ThrowsAsync<AppException>(() => service.CreateAsync(Request("phòng m1")));
             var inactive = await Assert.ThrowsAsync<AppException>(() => service.CreateAsync(Request("Phòng đóng cửa")));
@@ -158,7 +160,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         public async Task Create_RejectsUnknownOrInactiveEquipment()
         {
             var repository = NewRepository();
-            var service = new RoomService(repository);
+            var service = NewService(repository);
 
             var unknown = await Assert.ThrowsAsync<AppException>(() => service.CreateAsync(Request("Phòng A", 8, 99)));
             var inactive = await Assert.ThrowsAsync<AppException>(() => service.CreateAsync(Request("Phòng B", 8, 3)));
@@ -171,7 +173,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         [Fact]
         public async Task Update_ChangesFieldsAndReplacesEquipment()
         {
-            var service = new RoomService(NewRepository());
+            var service = NewService(NewRepository());
 
             var updated = await service.UpdateAsync(2, Request("Phòng M1 mới", 18, 2));
 
@@ -183,7 +185,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         [Fact]
         public async Task Update_KeepsInactiveEquipmentAlreadyAssigned_ButRejectsAddingInactiveOne()
         {
-            var service = new RoomService(NewRepository());
+            var service = NewService(NewRepository());
 
             var kept = await service.UpdateAsync(3, Request("Phòng L1", 30, 1, 3));
             var rejected = await Assert.ThrowsAsync<AppException>(() => service.UpdateAsync(2, Request("Phòng M1", 15, 1, 3)));
@@ -195,7 +197,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         [Fact]
         public async Task Update_AllowsKeepingOwnName_RejectsAnotherRoomsName_AndThrowsNotFound()
         {
-            var service = new RoomService(NewRepository());
+            var service = NewService(NewRepository());
 
             var sameName = await service.UpdateAsync(2, Request("Phòng M1", 15));
             var duplicate = await Assert.ThrowsAsync<AppException>(() => service.UpdateAsync(2, Request("Phòng L1", 15)));
@@ -210,7 +212,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         public async Task SetActive_DeactivatesAndReactivates_AndSkipsSaveWhenUnchanged()
         {
             var repository = NewRepository();
-            var service = new RoomService(repository);
+            var service = NewService(repository);
 
             var deactivated = await service.SetActiveAsync(2, isActive: false);
             var reactivated = await service.SetActiveAsync(2, isActive: true);
@@ -224,7 +226,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         [Fact]
         public async Task SetActive_ThrowsNotFoundForUnknownRoom()
         {
-            var service = new RoomService(NewRepository());
+            var service = NewService(NewRepository());
 
             var exception = await Assert.ThrowsAsync<AppException>(() => service.SetActiveAsync(99, isActive: false));
 
@@ -235,7 +237,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         public async Task Delete_MarksRoomAsSoftDeleted_AndThrowsNotFoundForUnknownRoom()
         {
             var repository = NewRepository();
-            var service = new RoomService(repository);
+            var service = NewService(repository);
 
             await service.DeleteAsync(1);
             var exception = await Assert.ThrowsAsync<AppException>(() => service.DeleteAsync(99));
@@ -243,6 +245,36 @@ namespace MeetingAndTaskManagement_API.Tests.Services
             Assert.True((await repository.GetByIdAsync(1))!.IsDeleted);
             Assert.Equal(1, repository.SaveCount);
             Assert.Equal(ErrorCodes.NotFound, exception.Code);
+        }
+
+        [Fact]
+        public async Task SetActive_DeactivatingRoomWithFutureMeetings_IsRejected_ButReactivatingIsAllowed()
+        {
+            var repository = NewRepository();
+            repository.RoomsWithFutureMeetings.Add(2);
+            repository.RoomsWithFutureMeetings.Add(4);
+            var service = NewService(repository);
+
+            var exception = await Assert.ThrowsAsync<AppException>(() => service.SetActiveAsync(2, isActive: false));
+            var reactivated = await service.SetActiveAsync(4, isActive: true);
+
+            Assert.Equal(ErrorCodes.RoomHasFutureMeetings, exception.Code);
+            Assert.True((await repository.GetByIdAsync(2))!.IsActive);
+            Assert.True(reactivated.IsActive);
+        }
+
+        [Fact]
+        public async Task Delete_RoomThatWasEverUsed_IsRejected()
+        {
+            var repository = NewRepository();
+            repository.RoomsWithAnyMeeting.Add(1);
+            var service = NewService(repository);
+
+            var exception = await Assert.ThrowsAsync<AppException>(() => service.DeleteAsync(1));
+
+            Assert.Equal(ErrorCodes.RoomInUse, exception.Code);
+            Assert.False((await repository.GetByIdAsync(1))!.IsDeleted);
+            Assert.Equal(0, repository.SaveCount);
         }
 
         private class FakeRoomRepository : IRoomRepository
@@ -257,6 +289,18 @@ namespace MeetingAndTaskManagement_API.Tests.Services
             }
 
             public int SaveCount { get; private set; }
+            public HashSet<int> RoomsWithFutureMeetings { get; } = new();
+            public HashSet<int> RoomsWithAnyMeeting { get; } = new();
+
+            public Task<bool> HasFutureScheduledMeetingsAsync(int roomId, DateTime nowUtc)
+            {
+                return Task.FromResult(RoomsWithFutureMeetings.Contains(roomId));
+            }
+
+            public Task<bool> HasAnyMeetingAsync(int roomId)
+            {
+                return Task.FromResult(RoomsWithAnyMeeting.Contains(roomId));
+            }
 
             public Task<(List<Room> Items, int TotalItems)> SearchAsync(RoomSearchCriteria criteria)
             {
