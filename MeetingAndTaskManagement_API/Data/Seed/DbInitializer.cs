@@ -13,6 +13,7 @@ namespace MeetingAndTaskManagement_API.Data.Seed
         private const string AdminFullName = "Quản trị viên";
 
         private const string TechnicalDepartmentCode = "KT";
+        private const string DemoPassword = "Lichhopmoituan2026";
 
         public static async Task InitializeAsync(IServiceProvider services)
         {
@@ -29,6 +30,8 @@ namespace MeetingAndTaskManagement_API.Data.Seed
             await SeedEquipmentAsync(context, admin.Id);
             await SeedRoomsAsync(context, admin.Id);
             await SeedDemoUsersAsync(context, userManager, admin.Id);
+            await SeedDemoStaffAsync(context, userManager, admin.Id);
+            await SeedDemoProjectsAsync(context, admin.Id);
         }
 
         private static async Task SeedRolesAsync(RoleManager<AppRole> roleManager)
@@ -132,6 +135,78 @@ namespace MeetingAndTaskManagement_API.Data.Seed
                 MustChangePassword = false,
                 CreatedBy = adminId
             }, "Lichhopmoituan2026", Role.Manager);
+        }
+
+        // BR-SYS-02: nhân viên demo ở các phòng ban, dùng làm thành viên dự án và người tham dự
+        private static async Task SeedDemoStaffAsync(AppDbContext context, UserManager<AppUser> userManager, int adminId)
+        {
+            var departments = await context.Departments.ToDictionaryAsync(d => d.Code, d => d.Id);
+
+            (string Email, string FullName, string Position, string DepartmentCode, string Phone, Role Role)[] staff =
+            [
+                ("hung.dang@mtms.local", "Đặng Văn Hùng", "Giám đốc điều hành", "BGD", "0903412765", Role.Manager),
+                ("khoa.tran@mtms.local", "Trần Minh Khoa", "Trưởng nhóm phát triển phần mềm", TechnicalDepartmentCode, "0918265904", Role.Manager),
+                ("nhung.le@mtms.local", "Lê Thị Hồng Nhung", "Kỹ sư phần mềm", TechnicalDepartmentCode, "0935718046", Role.Member),
+                ("bao.pham@mtms.local", "Phạm Quốc Bảo", "Chuyên viên kinh doanh", "KD", "0977304518", Role.Member),
+                ("ha.vo@mtms.local", "Võ Thị Ngọc Hà", "Chuyên viên chăm sóc khách hàng", "KD", "0946820137", Role.Member)
+            ];
+
+            foreach (var person in staff)
+            {
+                await SeedUserAsync(userManager, new AppUser
+                {
+                    UserName = person.Email,
+                    Email = person.Email,
+                    FullName = person.FullName,
+                    Position = person.Position,
+                    PhoneNumber = person.Phone,
+                    DepartmentId = departments[person.DepartmentCode],
+                    MustChangePassword = false,
+                    CreatedBy = adminId
+                }, DemoPassword, person.Role);
+            }
+        }
+
+        // BR-SYS-02: 2 dự án demo, chỉ tạo khi chưa có dự án nào
+        private static async Task SeedDemoProjectsAsync(AppDbContext context, int adminId)
+        {
+            if (await context.Projects.AnyAsync())
+            {
+                return;
+            }
+
+            var users = await context.Users.ToDictionaryAsync(u => u.Email!, u => u.Id);
+            var now = DateTime.UtcNow;
+            Project Create(string name, string description, DateOnly start, DateOnly end, ProjectStatus status, string leadEmail, params string[] memberEmails)
+            {
+                var project = new Project
+                {
+                    Name = name,
+                    Description = description,
+                    StartDate = start,
+                    EndDate = end,
+                    Status = status,
+                    OwnerId = users[leadEmail],
+                    CreatedBy = users[leadEmail]
+                };
+                project.Members.Add(new ProjectMember { UserId = users[leadEmail], ProjectRole = ProjectRole.Lead, JoinedAt = now });
+                foreach (var email in memberEmails)
+                {
+                    project.Members.Add(new ProjectMember { UserId = users[email], ProjectRole = ProjectRole.Member, JoinedAt = now });
+                }
+                return project;
+            }
+
+            context.Projects.AddRange(
+                Create("Xây dựng cổng thông tin nội bộ",
+                    "Cổng thông tin dành cho nhân viên: thông báo, tài liệu và lịch làm việc chung của công ty.",
+                    new DateOnly(2026, 10, 1), new DateOnly(2026, 12, 31), ProjectStatus.Active,
+                    "khoa.tran@mtms.local", "nhung.le@mtms.local", "bao.pham@mtms.local", "ndtthu@gmail.com"),
+                Create("Chăm sóc khách hàng cuối năm 2026",
+                    "Kế hoạch chăm sóc và tri ân khách hàng thân thiết trong quý IV năm 2026 và đầu năm 2027.",
+                    new DateOnly(2026, 11, 1), new DateOnly(2027, 1, 15), ProjectStatus.Planning,
+                    "hung.dang@mtms.local", "bao.pham@mtms.local", "ha.vo@mtms.local"));
+            await context.SaveChangesAsync();
         }
 
         private static async Task SeedUserAsync(UserManager<AppUser> userManager, AppUser user, string password, Role role)
