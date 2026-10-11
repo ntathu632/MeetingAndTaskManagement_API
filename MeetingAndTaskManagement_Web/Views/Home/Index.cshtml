@@ -1,8 +1,93 @@
-﻿@{
-    ViewData["Title"] = "Home Page";
+@using MeetingAndTaskManagement_Contracts.DTO.Auth
+@using MeetingAndTaskManagement_Contracts.DTO.Dashboard
+@using MeetingAndTaskManagement_Contracts.Enums
+@using MeetingAndTaskManagement_Web.ApiClients
+@using MeetingAndTaskManagement_Web.Models.Meetings
+@using MeetingAndTaskManagement_Web.Models.Tasks
+@model DashboardDTO
+@{
+    ViewData["Title"] = "Dashboard";
+    var currentUser = Context.Items[CurrentUserFilter.ItemKey] as CurrentUserDTO;
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<div class="mb-3">
+    <h1 class="h4 mb-1">Xin chào@(currentUser == null ? "" : ", " + currentUser.FullName)</h1>
+    <div class="text-muted">Hôm nay, @Model.Today.ToString("dd/MM/yyyy")</div>
+</div>
+
+<div class="row g-2 mb-3">
+    @foreach (var item in Model.TasksByStatus)
+    {
+        <div class="col-6 col-lg-3">
+            <a class="card text-decoration-none h-100" asp-controller="Tasks" asp-action="Index" asp-route-scope="Mine" asp-route-status="@item.Status">
+                <div class="card-body py-3">
+                    <div class="small text-muted">@TaskLabels.Status(item.Status)</div>
+                    <div class="fs-3 fw-semibold text-body">@item.Count</div>
+                </div>
+            </a>
+        </div>
+    }
+</div>
+
+<div class="row g-3">
+    <div class="col-12 col-xl-6">
+        <div class="card h-100">
+            <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+                <span>Cuộc họp hôm nay (@Model.TodayMeetings.Count)</span>
+                <a class="small" asp-controller="Meetings" asp-action="Index">Tất cả cuộc họp</a>
+            </div>
+            <div class="card-body">
+                @if (Model.TodayMeetings.Count == 0)
+                {
+                    <p class="text-muted mb-0">Hôm nay bạn không có cuộc họp nào.</p>
+                }
+                else
+                {
+                    <ul class="list-unstyled mb-0">
+                        @foreach (var meeting in Model.TodayMeetings)
+                        {
+                            <li class="border-bottom py-2">
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <span class="fw-semibold">@VietnamTime.Time(meeting.StartTime) – @VietnamTime.Time(meeting.EndTime)</span>
+                                    <a class="text-decoration-none text-break" asp-controller="Meetings" asp-action="Details" asp-route-id="@meeting.Id">@meeting.Title</a>
+                                </div>
+                                <div class="small text-muted">
+                                    @MeetingLabels.Type(meeting.Type)@(meeting.RoomName != null ? " · " + meeting.RoomName : "")
+                                    <span class="badge @MeetingLabels.StatusBadge(meeting.Status)">@MeetingLabels.Status(meeting.Status)</span>
+                                    <span class="badge @MeetingLabels.ResponseBadge(meeting.MyResponse)">@MeetingLabels.Response(meeting.MyResponse)</span>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-xl-6">
+        <div class="card h-100">
+            <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+                <span>Việc sắp đến hạn (@Model.DueSoon.TotalItems)</span>
+                <span class="small text-muted">Hôm nay và ngày mai</span>
+            </div>
+            <div class="card-body">
+                <partial name="_DashboardTaskList" model="Model.DueSoon" view-data='new ViewDataDictionary(ViewData) { { "Empty", "Bạn không có việc nào đến hạn hôm nay hoặc ngày mai." } }' />
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+                <span>Việc quá hạn (@Model.Overdue.TotalItems)</span>
+                @if (Model.Overdue.TotalItems > Model.Overdue.Items.Count)
+                {
+                    <a class="small" asp-controller="Tasks" asp-action="Index" asp-route-scope="Mine" asp-route-overdue="true">Xem tất cả</a>
+                }
+            </div>
+            <div class="card-body">
+                <partial name="_DashboardTaskList" model="Model.Overdue" view-data='new ViewDataDictionary(ViewData) { { "Empty", "Bạn không có việc nào quá hạn." } }' />
+            </div>
+        </div>
+    </div>
 </div>
