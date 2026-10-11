@@ -1,0 +1,157 @@
+using MeetingAndTaskManagement_API.Data;
+using MeetingAndTaskManagement_API.Models.Domain;
+using MeetingAndTaskManagement_API.Repositories.Meetings;
+using MeetingAndTaskManagement_Contracts.Enums;
+using Microsoft.EntityFrameworkCore;
+
+namespace MeetingAndTaskManagement_API.Repositories.Tasks
+{
+    public class SQLTaskRepository : ITaskRepository
+    {
+        private readonly AppDbContext _dbContext;
+
+        public SQLTaskRepository(AppDbContext dbContext)
+        {
+            _dbContext = dbContext;
+        }
+
+        public async Task<(List<WorkTask> Items, int TotalItems)> SearchAsync(TaskSearchCriteria criteria)
+        {
+            var query = _dbContext.Tasks.AsNoTracking().AsQueryable();
+
+            // BR-TSK-06: người giao, người được giao, thành viên dự án, người tham dự cuộc họp nguồn, người quản lý phòng ban của người được giao
+            if (!criteria.IsAdmin)
+            {
+                var userId = criteria.UserId;
+                var managedIds = criteria.ManagedDepartmentIds;
+                query = query.Where(t => t.AssigneeId == userId
+                    || t.AssignerId == userId
+                    || (t.ProjectId != null && t.Project!.Members.Any(m => m.UserId == userId))
+                    || (t.MeetingId != null && _dbContext.MeetingParticipants.Any(p => p.MeetingId == t.MeetingId && p.UserId == userId))
+                    || (t.Assignee.DepartmentId != null && managedIds.Contains(t.Assignee.DepartmentId.Value)));
+            }
+
+            query = criteria.Scope switch
+            {
+                TaskListScope.Mine => query.Where(t => t.AssigneeId == criteria.UserId),
+                TaskListScope.Assigned => query.Where(t => t.AssignerId == criteria.UserId),
+                TaskListScope.Project => query.Where(t => t.ProjectId == criteria.ProjectId),
+                TaskListScope.Meeting => query.Where(t => t.MeetingId == criteria.MeetingId),
+                _ => query
+            };
+
+            if (criteria.Status != null)
+            {
+                query = query.Where(t => t.Status == criteria.Status);
+            }
+            if (criteria.Priority != null)
+            {
+                query = query.Where(t => t.Priority == criteria.Priority);
+            }
+            if (criteria.DueFrom != null)
+            {
+                query = query.Where(t => t.DueDate >= criteria.DueFrom);
+            }
+            if (criteria.DueTo != null)
+            {
+                query = query.Where(t => t.DueDate <= criteria.DueTo);
+            }
+            if (criteria.Overdue == true)
+            {
+                var today = criteria.Today;
+                query = query.Where(t => t.DueDate != null && t.Status != WorkTaskStatus.Done && t.Status != WorkTaskStatus.Cancelled && t.DueDate < today);
+            }
+            if (criteria.NoDueDate == true)
+            {
+                query = query.Where(t => t.DueDate == null);
+            }
+            if (!string.IsNullOrWhiteSpace(criteria.Keyword))
+            {
+                var keyword = criteria.Keyword.Trim();
+                query = query.Where(t => t.Title.Contains(keyword));
+            }
+
+            var totalItems = await query.CountAsync();
+
+            var ordered = criteria.SortBy switch
+            {
+                TaskSortField.Priority => criteria.Descending
+                    ? query.OrderByDescending(t => t.Priority == TaskPriority.Urgent ? 3 : t.Priority == TaskPriority.High ? 2 : t.Priority == TaskPriority.Medium ? 1 : 0)
+                    : query.OrderBy(t => t.Priority == TaskPriority.Urgent ? 3 : t.Priority == TaskPriority.High ? 2 : t.Priority == TaskPriority.Medium ? 1 : 0),
+                TaskSortField.CreatedAt => criteria.Descending ? query.OrderByDescending(t => t.CreatedAt) : query.OrderBy(t => t.CreatedAt),
+                TaskSortField.Title => criteria.Descending ? query.OrderByDescending(t => t.Title) : query.OrderBy(t => t.Title),
+                // Công việc không có hạn chót xếp cuối
+                _ => criteria.Descending
+                    ? query.OrderBy(t => t.DueDate == null).ThenByDescending(t => t.DueDate)
+                    : query.OrderBy(t => t.DueDate == null).ThenBy(t => t.DueDate)
+            };
+
+            var items = await ordered
+                .ThenBy(t => t.Id)
+                .Skip((criteria.Page - 1) * criteria.PageSize)
+                .Take(criteria.PageSize)
+                .Include(t => t.Assignee)
+                .Include(t => t.Project)
+                .ToListAsync();
+
+            return (items, totalItems);
+        }
+
+        public Task<WorkTask?> GetByIdAsync(int id)
+        {
+            return _dbContext.Tasks.AsNoTracking()
+                .Include(t => t.Project).ThenInclude(p => p!.Members)
+                .Include(t => t.Assigner)
+                .Include(t => t.Assignee)
+                .FirstOrDefaultAsync(t => t.Id == id);
+        }
+
+        public Task<WorkTask?> GetTrackedByIdAsync(int id)
+        {
+            return _dbContext.Tasks
+                .Include(t => t.Project).ThenInclude(p => p!.Members)
+                .Include(t => t.Assigner)
+                .Include(t => t.Assignee)
+                .FirstOrDefaultAsync(t => t.Id == id);
+        }
+
+        public Task<AppUser?> GetUserAsync(int id)
+        {
+            return _dbContext.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id);
+        }
+
+        public Task<Project?> GetProjectAsync(int id)
+        {
+            return _dbContext.Projects.AsNoTracking()
+                .Include(p => p.Members)
+                .FirstOrDefaultAsync(p => p.Id == id);
+        }
+
+        public Task<bool> IsMeetingParticipantAsync(int meetingId, int userId)
+        {
+            return _dbContext.MeetingParticipants.AnyAsync(p => p.MeetingId == meetingId && p.UserId == userId);
+        }
+
+        public void Add(WorkTask task)
+        {
+            _dbContext.Tasks.Add(task);
+        }
+
+        public void AddHistory(TaskHistory history)
+        {
+            _dbContext.TaskHistories.Add(history);
+        }
+
+        public async Task SaveChangesAsync()
+        {
+            try
+            {
+                await _dbContext.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                throw new ConcurrencyConflictException();
+            }
+        }
+    }
+}

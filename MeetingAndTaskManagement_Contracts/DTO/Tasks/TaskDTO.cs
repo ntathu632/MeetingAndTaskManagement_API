@@ -1,0 +1,54 @@
+using MeetingAndTaskManagement_Contracts.Enums;
+
+namespace MeetingAndTaskManagement_Contracts.DTO.Tasks
+{
+    public class TaskUserDTO
+    {
+        public int Id { get; set; }
+        // Người đã vô hiệu kèm "(đã vô hiệu)", người đã ẩn danh hóa hiển thị "Người dùng đã xóa" (BR-GEN-03)
+        public string FullName { get; set; } = string.Empty;
+    }
+
+    // GET /tasks/{id} (FR-TSK-08, 09)
+    public class TaskDTO
+    {
+        public int Id { get; set; }
+        public string Title { get; set; } = string.Empty;
+        public string? Description { get; set; }
+        public int? ProjectId { get; set; }
+        public string? ProjectName { get; set; }
+        public int? MeetingId { get; set; }
+        public TaskUserDTO Assigner { get; set; } = new();
+        public TaskUserDTO Assignee { get; set; } = new();
+        public DateOnly? StartDate { get; set; }
+        public DateOnly? DueDate { get; set; }
+        public TaskPriority Priority { get; set; }
+        public WorkTaskStatus Status { get; set; }
+        public int Progress { get; set; }
+        public bool RequireApproval { get; set; }
+        public DateTime? CompletedAt { get; set; }
+        public string? CancelReason { get; set; }
+        // Tính lúc truy vấn (BR-TSK-05); công việc không có hạn chót luôn false
+        public bool IsOverdue { get; set; }
+        public DateTime CreatedAt { get; set; }
+        // Các trạng thái người xem được chuyển sang từ trạng thái hiện tại, để giao diện ẩn/hiện nút (SRS 9.1)
+        public List<WorkTaskStatus> AllowedTransitions { get; set; } = new();
+        public bool CanEdit { get; set; }
+        public bool CanDelete { get; set; }
+    }
+
+    // Một dòng của GET /tasks
+    public class TaskListItemDTO
+    {
+        public int Id { get; set; }
+        public string Title { get; set; } = string.Empty;
+        public int? ProjectId { get; set; }
+        public string? ProjectName { get; set; }
+        public TaskUserDTO Assignee { get; set; } = new();
+        public DateOnly? DueDate { get; set; }
+        public TaskPriority Priority { get; set; }
+        public WorkTaskStatus Status { get; set; }
+        public int Progress { get; set; }
+        public bool IsOverdue { get; set; }
+    }
+}

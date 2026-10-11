@@ -32,6 +32,7 @@ namespace MeetingAndTaskManagement_API.Data.Seed
             await SeedDemoUsersAsync(context, userManager, admin.Id);
             await SeedDemoStaffAsync(context, userManager, admin.Id);
             await SeedDemoProjectsAsync(context, admin.Id);
+            await SeedDemoTasksAsync(context);
         }
 
         private static async Task SeedRolesAsync(RoleManager<AppRole> roleManager)
@@ -206,6 +207,63 @@ namespace MeetingAndTaskManagement_API.Data.Seed
                     "Kế hoạch chăm sóc và tri ân khách hàng thân thiết trong quý IV năm 2026 và đầu năm 2027.",
                     new DateOnly(2026, 11, 1), new DateOnly(2027, 1, 15), ProjectStatus.Planning,
                     "hung.dang@mtms.local", "bao.pham@mtms.local", "ha.vo@mtms.local"));
+            await context.SaveChangesAsync();
+        }
+
+        // BR-SYS-02: công việc demo của hai dự án và vài việc không thuộc dự án; chỉ tạo khi chưa có công việc nào
+        private static async Task SeedDemoTasksAsync(AppDbContext context)
+        {
+            if (await context.Tasks.AnyAsync())
+            {
+                return;
+            }
+
+            var users = await context.Users.ToDictionaryAsync(u => u.Email!, u => u.Id);
+            var projects = await context.Projects.ToDictionaryAsync(p => p.Name, p => p.Id);
+            var portalProject = projects["Xây dựng cổng thông tin nội bộ"];
+            var careProject = projects["Chăm sóc khách hàng cuối năm 2026"];
+            var now = DateTime.UtcNow;
+
+            WorkTask Create(string title, string assignerEmail, string assigneeEmail, int? projectId, WorkTaskStatus status, TaskPriority priority,
+                DateOnly? dueDate, byte progress = 0, bool requireApproval = false, string? cancelReason = null) => new()
+            {
+                Title = title,
+                AssignerId = users[assignerEmail],
+                AssigneeId = users[assigneeEmail],
+                CreatedBy = users[assignerEmail],
+                ProjectId = projectId,
+                Status = status,
+                Priority = priority,
+                DueDate = dueDate,
+                Progress = status == WorkTaskStatus.Done ? (byte)100 : progress,
+                RequireApproval = requireApproval,
+                CompletedAt = status == WorkTaskStatus.Done ? now.AddDays(-2) : null,
+                CancelReason = cancelReason
+            };
+
+            var tasks = new[]
+            {
+                Create("Khảo sát nhu cầu của các phòng ban", "khoa.tran@mtms.local", "bao.pham@mtms.local", portalProject, WorkTaskStatus.Done, TaskPriority.High, new DateOnly(2026, 10, 9)),
+                Create("Thiết kế giao diện trang chủ cổng thông tin", "khoa.tran@mtms.local", "nhung.le@mtms.local", portalProject, WorkTaskStatus.InProgress, TaskPriority.High, new DateOnly(2026, 10, 16), progress: 60),
+                Create("Xây dựng chức năng đăng nhập một lần", "khoa.tran@mtms.local", "nhung.le@mtms.local", portalProject, WorkTaskStatus.Review, TaskPriority.Urgent, new DateOnly(2026, 10, 20), progress: 80, requireApproval: true),
+                Create("Viết tài liệu hướng dẫn sử dụng", "khoa.tran@mtms.local", "ndtthu@gmail.com", portalProject, WorkTaskStatus.Todo, TaskPriority.Low, new DateOnly(2026, 10, 30)),
+                Create("Kiểm thử hiệu năng trang chủ", "khoa.tran@mtms.local", "nhung.le@mtms.local", portalProject, WorkTaskStatus.Todo, TaskPriority.Medium, null),
+                Create("Chuẩn bị dữ liệu nhập ban đầu", "khoa.tran@mtms.local", "bao.pham@mtms.local", portalProject, WorkTaskStatus.InProgress, TaskPriority.Medium, new DateOnly(2026, 10, 8), progress: 30),
+                Create("Lập danh sách khách hàng thân thiết", "hung.dang@mtms.local", "ha.vo@mtms.local", careProject, WorkTaskStatus.InProgress, TaskPriority.Medium, new DateOnly(2026, 11, 5), progress: 40),
+                Create("Thiết kế quà tặng tri ân", "hung.dang@mtms.local", "bao.pham@mtms.local", careProject, WorkTaskStatus.Todo, TaskPriority.High, new DateOnly(2026, 11, 20)),
+                Create("Soạn thư cảm ơn gửi khách hàng", "hung.dang@mtms.local", "ha.vo@mtms.local", careProject, WorkTaskStatus.Todo, TaskPriority.Low, new DateOnly(2026, 11, 25)),
+                Create("Cập nhật bảng giá dịch vụ quý IV", "ha.vo@mtms.local", "bao.pham@mtms.local", null, WorkTaskStatus.Todo, TaskPriority.Medium, new DateOnly(2026, 10, 14)),
+                Create("Sao lưu dữ liệu máy chủ hằng tuần", "khoa.tran@mtms.local", "nhung.le@mtms.local", null, WorkTaskStatus.InProgress, TaskPriority.Urgent, new DateOnly(2026, 10, 13), progress: 20),
+                Create("Rà soát tiến độ cùng phòng Kinh doanh", "khoa.tran@mtms.local", "ndtthu@gmail.com", null, WorkTaskStatus.Cancelled, TaskPriority.Medium, null, cancelReason: "Hoãn sang tuần sau")
+            };
+            context.Tasks.AddRange(tasks);
+            await context.SaveChangesAsync();
+
+            // SortOrder mặc định bằng Id (SRS 7.3 bảng 17)
+            foreach (var task in tasks)
+            {
+                task.SortOrder = task.Id;
+            }
             await context.SaveChangesAsync();
         }
 

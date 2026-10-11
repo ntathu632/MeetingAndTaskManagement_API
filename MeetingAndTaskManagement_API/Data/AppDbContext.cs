@@ -33,6 +33,8 @@ namespace MeetingAndTaskManagement_API.Data
         public DbSet<Project> Projects { get; set; }
         public DbSet<ProjectMember> ProjectMembers { get; set; }
         public DbSet<ActivityLog> ActivityLogs { get; set; }
+        public DbSet<WorkTask> Tasks { get; set; }
+        public DbSet<TaskHistory> TaskHistories { get; set; }
 
         protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
         {

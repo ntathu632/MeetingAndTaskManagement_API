@@ -130,6 +130,14 @@ namespace MeetingAndTaskManagement_Web.ApiClients
             return _httpClient.SendAsync(request);
         }
 
+        public async Task DeleteAsync(string url, string eTag)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Delete, url);
+            request.Headers.TryAddWithoutValidation("If-Match", eTag);
+            using var response = await _httpClient.SendAsync(request);
+            await EnsureSuccessAsync(response);
+        }
+
         private static async Task<T> ReadAsync<T>(HttpResponseMessage response)
         {
             await EnsureSuccessAsync(response);

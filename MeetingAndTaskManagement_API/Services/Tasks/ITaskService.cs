@@ -1,0 +1,18 @@
+using MeetingAndTaskManagement_Contracts.DTO;
+using MeetingAndTaskManagement_Contracts.DTO.Tasks;
+
+namespace MeetingAndTaskManagement_API.Services.Tasks
+{
+    // ETag là giá trị RowVersion của công việc, đã bọc dấu nháy kép (SRS 8.1)
+    public record TaskGetResult(TaskDTO Task, string ETag);
+
+    public interface ITaskService
+    {
+        Task<PagedResultDTO<TaskListItemDTO>> GetListAsync(int userId, bool isAdmin, TaskQueryDTO query);
+        Task<TaskGetResult> GetAsync(int id, int userId, bool isAdmin);
+        Task<TaskGetResult> CreateAsync(int userId, bool isAdmin, SaveTaskRequestDTO request);
+        Task<TaskGetResult> UpdateAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, SaveTaskRequestDTO request);
+        Task<TaskGetResult> ChangeStatusAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, ChangeTaskStatusRequestDTO request);
+        Task DeleteAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion);
+    }
+}

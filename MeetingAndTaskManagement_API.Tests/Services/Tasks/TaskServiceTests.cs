@@ -1,0 +1,730 @@
+using MeetingAndTaskManagement_API.Exceptions;
+using MeetingAndTaskManagement_API.Models.Domain;
+using MeetingAndTaskManagement_API.Repositories.Tasks;
+using MeetingAndTaskManagement_API.Services.Tasks;
+using MeetingAndTaskManagement_API.Services.Users;
+using MeetingAndTaskManagement_API.Tests.Services.System;
+using MeetingAndTaskManagement_Contracts.DTO.Tasks;
+using MeetingAndTaskManagement_Contracts.DTO.Users;
+using MeetingAndTaskManagement_Contracts.Enums;
+using MeetingAndTaskManagement_Contracts.Errors;
+
+namespace MeetingAndTaskManagement_API.Tests.Services.Tasks
+{
+    public class TaskServiceTests
+    {
+        private const int AssignerId = 1;
+        private const int AssigneeId = 2;
+        private const int OtherDepartmentId = 3;
+        private const int InactiveId = 4;
+        private const int DepartmentHeadId = 6;
+        private const int ProjectLeadId = 7;
+        private const int ProjectMemberId = 8;
+        private const int AdminId = 9;
+        private const int ParticipantId = 10;
+
+        private const int KitchenDepartment = 10;
+        private const int SalesDepartment = 20;
+
+        private static readonly byte[] RowVersion = { 1, 0, 0, 0, 0, 0, 0, 1 };
+        // 12/10/2026 03:00 UTC = 10:00 giờ Việt Nam
+        private static readonly DateTimeOffset Now = new(2026, 10, 12, 3, 0, 0, TimeSpan.Zero);
+
+        private static List<AppUser> NewUsers() => new()
+        {
+            new AppUser { Id = AssignerId, FullName = "Người giao", IsActive = true, DepartmentId = KitchenDepartment },
+            new AppUser { Id = AssigneeId, FullName = "Người được giao", IsActive = true, DepartmentId = KitchenDepartment },
+            new AppUser { Id = OtherDepartmentId, FullName = "Phòng khác", IsActive = true, DepartmentId = SalesDepartment },
+            new AppUser { Id = InactiveId, FullName = "Đã nghỉ", IsActive = false, DepartmentId = KitchenDepartment },
+            new AppUser { Id = DepartmentHeadId, FullName = "Trưởng phòng khác", IsActive = true, DepartmentId = 30 },
+            new AppUser { Id = ProjectLeadId, FullName = "Trưởng dự án", IsActive = true, DepartmentId = 40 },
+            new AppUser { Id = ProjectMemberId, FullName = "Thành viên dự án", IsActive = true, DepartmentId = 40 },
+            new AppUser { Id = AdminId, FullName = "Quản trị", IsActive = true },
+            new AppUser { Id = ParticipantId, FullName = "Người dự họp", IsActive = true, DepartmentId = 50 }
+        };
+
+        // Dự án 1: trưởng dự án, thành viên, và người được giao; dự án 2 đã lưu trữ
+        private static List<Project> NewProjects() => new()
+        {
+            new Project
+            {
+                Id = 1, Name = "Dự án A", OwnerId = ProjectLeadId, RowVersion = RowVersion,
+                Members = new List<ProjectMember>
+                {
+                    new() { ProjectId = 1, UserId = ProjectLeadId, ProjectRole = ProjectRole.Lead },
+                    new() { ProjectId = 1, UserId = ProjectMemberId, ProjectRole = ProjectRole.Member },
+                    new() { ProjectId = 1, UserId = AssigneeId, ProjectRole = ProjectRole.Member }
+                }
+            },
+            new Project
+            {
+                Id = 2, Name = "Dự án cũ", OwnerId = ProjectLeadId, IsArchived = true, RowVersion = RowVersion,
+                Members = new List<ProjectMember>
+                {
+                    new() { ProjectId = 2, UserId = ProjectLeadId, ProjectRole = ProjectRole.Lead },
+                    new() { ProjectId = 2, UserId = AssigneeId, ProjectRole = ProjectRole.Member }
+                }
+            }
+        };
+
+        private static WorkTask NewTask(int id, WorkTaskStatus status = WorkTaskStatus.Todo, int? projectId = null, bool requireApproval = false, int assigneeId = AssigneeId) => new()
+        {
+            Id = id,
+            Title = $"Công việc {id}",
+            AssignerId = AssignerId,
+            AssigneeId = assigneeId,
+            ProjectId = projectId,
+            Status = status,
+            RequireApproval = requireApproval,
+            Priority = TaskPriority.Medium,
+            RowVersion = RowVersion
+        };
+
+        private class Context
+        {
+            public FakeTaskRepository Repository { get; } = new(NewUsers(), NewProjects());
+            public RecordingActivityLogService ActivityLog { get; } = new();
+            public FakeDepartmentService Departments { get; } = new();
+
+            public Context()
+            {
+                // Trưởng phòng ban Kinh doanh (id 20) là người dùng DepartmentHeadId
+                Departments.Managed[DepartmentHeadId] = new List<int> { SalesDepartment };
+            }
+
+            public TaskService Service => new(Repository, Departments, ActivityLog, new FixedTimeProvider(Now));
+        }
+
+        private static SaveTaskRequestDTO Request(int assigneeId = AssigneeId, int? projectId = null, string title = "Soạn kế hoạch", bool requireApproval = false) => new()
+        {
+            Title = title,
+            AssigneeId = assigneeId,
+            ProjectId = projectId,
+            RequireApproval = requireApproval
+        };
+
+        private static async Task AssertErrorAsync(string code, Func<Task> action)
+        {
+            var exception = await Assert.ThrowsAsync<AppException>(action);
+            Assert.Equal(code, exception.Code);
+        }
+
+        // ----- Tạo công việc (FR-TSK-01, 02, BR-TSK-01) -----
+
+        [Fact]
+        public async Task Create_InSameDepartment_StartsAsTodo_AndSortOrderEqualsId()
+        {
+            var context = new Context();
+
+            var result = await context.Service.CreateAsync(AssignerId, false, Request());
+
+            Assert.Equal(WorkTaskStatus.Todo, result.Task.Status);
+            Assert.Equal(AssignerId, result.Task.Assigner.Id);
+            Assert.Equal(AssigneeId, result.Task.Assignee.Id);
+            Assert.Equal(result.Task.Id, (int)context.Repository.Tasks.Single(t => t.Id == result.Task.Id).SortOrder);
+        }
+
+        [Fact]
+        public async Task Create_ForYourself_IsAllowed_ButRequireApprovalIsRejected()
+        {
+            var context = new Context();
+
+            var own = await context.Service.CreateAsync(AssignerId, false, Request(AssignerId));
+            await AssertErrorAsync(ErrorCodes.ValidationError,
+                () => context.Service.CreateAsync(AssignerId, false, Request(AssignerId, requireApproval: true)));
+
+            Assert.Equal(AssignerId, own.Task.Assignee.Id);
+        }
+
+        [Fact]
+        public async Task Create_ForSomeoneInAnotherDepartment_IsOutOfScope_UnlessDepartmentHeadOrAdmin()
+        {
+            var context = new Context();
+
+            await AssertErrorAsync(ErrorCodes.AssigneeOutOfScope, () => context.Service.CreateAsync(AssignerId, false, Request(OtherDepartmentId)));
+            var byHead = await context.Service.CreateAsync(DepartmentHeadId, false, Request(OtherDepartmentId));
+            var byAdmin = await context.Service.CreateAsync(AdminId, true, Request(OtherDepartmentId));
+
+            Assert.Equal(OtherDepartmentId, byHead.Task.Assignee.Id);
+            Assert.Equal(OtherDepartmentId, byAdmin.Task.Assignee.Id);
+        }
+
+        [Fact]
+        public async Task Create_ForInactiveOrUnknownUser_IsRejected()
+        {
+            var context = new Context();
+
+            await AssertErrorAsync(ErrorCodes.UserInactive, () => context.Service.CreateAsync(AssignerId, false, Request(InactiveId)));
+            await AssertErrorAsync(ErrorCodes.ValidationError, () => context.Service.CreateAsync(AssignerId, false, Request(999)));
+        }
+
+        [Fact]
+        public async Task Create_DueDateBeforeStartDate_IsRejected_ButMissingDatesAreAllowed()
+        {
+            var context = new Context();
+            var invalid = Request();
+            invalid.StartDate = new DateOnly(2026, 10, 20);
+            invalid.DueDate = new DateOnly(2026, 10, 10);
+
+            await AssertErrorAsync(ErrorCodes.ValidationError, () => context.Service.CreateAsync(AssignerId, false, invalid));
+            var withoutDates = await context.Service.CreateAsync(AssignerId, false, Request());
+
+            Assert.Null(withoutDates.Task.DueDate);
+            Assert.False(withoutDates.Task.IsOverdue);
+        }
+
+        [Fact]
+        public async Task Create_InProject_RequiresMemberCreatorAndMemberAssignee()
+        {
+            var context = new Context();
+
+            var ok = await context.Service.CreateAsync(ProjectLeadId, false, Request(AssigneeId, projectId: 1));
+            await AssertErrorAsync(ErrorCodes.AssigneeOutOfScope, () => context.Service.CreateAsync(ProjectLeadId, false, Request(ParticipantId, projectId: 1)));
+            await AssertErrorAsync(ErrorCodes.NotFound, () => context.Service.CreateAsync(AssignerId, false, Request(AssigneeId, projectId: 1)));
+            await AssertErrorAsync(ErrorCodes.ProjectArchived, () => context.Service.CreateAsync(ProjectLeadId, false, Request(AssigneeId, projectId: 2)));
+
+            Assert.Equal("Dự án A", ok.Task.ProjectName);
+        }
+
+        // ----- Xem công việc (BR-TSK-06) -----
+
+        [Theory]
+        [InlineData(AssignerId, true)]
+        [InlineData(AssigneeId, true)]
+        [InlineData(ProjectMemberId, true)]
+        [InlineData(AdminId, true)]
+        [InlineData(ParticipantId, true)]
+        [InlineData(DepartmentHeadId, true)]
+        [InlineData(OtherDepartmentId, false)]
+        public async Task Get_IsLimitedToPeopleWhoMayView(int viewerId, bool canView)
+        {
+            var context = new Context();
+            // Công việc của dự án 1 và của cuộc họp 5; người được giao thuộc phòng ban Kinh doanh (do DepartmentHeadId quản lý)
+            var task = NewTask(1, projectId: 1, assigneeId: OtherDepartmentId);
+            task.MeetingId = 5;
+            context.Repository.Seed(task);
+            context.Repository.MeetingParticipants.Add((5, ParticipantId));
+
+            // OtherDepartmentId vừa là người được giao nên xem được; kiểm người không liên quan bằng công việc khác
+            var unrelated = NewTask(2);
+            context.Repository.Seed(unrelated);
+
+            if (viewerId == OtherDepartmentId)
+            {
+                await AssertErrorAsync(ErrorCodes.NotFound, () => context.Service.GetAsync(2, viewerId, false));
+                return;
+            }
+
+            if (canView)
+            {
+                var result = await context.Service.GetAsync(1, viewerId, viewerId == AdminId);
+                Assert.Equal(1, result.Task.Id);
+            }
+        }
+
+        [Fact]
+        public async Task Get_ByPersonWithNoRelation_IsNotFound()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1));
+
+            await AssertErrorAsync(ErrorCodes.NotFound, () => context.Service.GetAsync(1, OtherDepartmentId, false));
+            await AssertErrorAsync(ErrorCodes.NotFound, () => context.Service.GetAsync(99, AdminId, true));
+        }
+
+        [Fact]
+        public async Task Get_MarksOverdueOnlyWhenDueDateHasPassedAndTaskIsOpen()
+        {
+            var context = new Context();
+            var late = NewTask(1);
+            late.DueDate = new DateOnly(2026, 10, 11);
+            var today = NewTask(2);
+            today.DueDate = new DateOnly(2026, 10, 12);
+            var lateButDone = NewTask(3, WorkTaskStatus.Done);
+            lateButDone.DueDate = new DateOnly(2026, 10, 1);
+            var noDueDate = NewTask(4);
+            context.Repository.Seed(late, today, lateButDone, noDueDate);
+
+            Assert.True((await context.Service.GetAsync(1, AssigneeId, false)).Task.IsOverdue);
+            Assert.False((await context.Service.GetAsync(2, AssigneeId, false)).Task.IsOverdue);
+            Assert.False((await context.Service.GetAsync(3, AssigneeId, false)).Task.IsOverdue);
+            Assert.False((await context.Service.GetAsync(4, AssigneeId, false)).Task.IsOverdue);
+        }
+
+        [Fact]
+        public async Task Get_ReportsAllowedTransitionsAndPermissionsForTheViewer()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, WorkTaskStatus.InProgress), NewTask(2, WorkTaskStatus.InProgress, requireApproval: true));
+
+            var assigneeWithoutApproval = (await context.Service.GetAsync(1, AssigneeId, false)).Task;
+            var assigneeWithApproval = (await context.Service.GetAsync(2, AssigneeId, false)).Task;
+            var assigner = (await context.Service.GetAsync(1, AssignerId, false)).Task;
+
+            Assert.Equal(new[] { WorkTaskStatus.Todo, WorkTaskStatus.Done }, assigneeWithoutApproval.AllowedTransitions);
+            Assert.Equal(new[] { WorkTaskStatus.Todo, WorkTaskStatus.Review }, assigneeWithApproval.AllowedTransitions);
+            Assert.Equal(new[] { WorkTaskStatus.Todo, WorkTaskStatus.Done, WorkTaskStatus.Cancelled }, assigner.AllowedTransitions);
+            Assert.False(assigneeWithoutApproval.CanEdit);
+            Assert.True(assigner.CanEdit);
+            Assert.False(assigner.CanDelete);
+        }
+
+        // ----- Sửa công việc (FR-TSK-03, BR-TSK-07, BR-TSK-08, BR-TSK-09) -----
+
+        [Fact]
+        public async Task Update_ByAssignee_IsForbidden_ButByAssignerOrProjectLeadOrAdminIsAllowed()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, projectId: 1));
+
+            await AssertErrorAsync(ErrorCodes.Forbidden, () => context.Service.UpdateAsync(1, AssigneeId, false, RowVersion, Request(projectId: 1, title: "A")));
+            await context.Service.UpdateAsync(1, AssignerId, false, RowVersion, Request(projectId: 1, title: "B"));
+            await context.Service.UpdateAsync(1, ProjectLeadId, false, RowVersion, Request(projectId: 1, title: "C"));
+            var byAdmin = await context.Service.UpdateAsync(1, AdminId, true, RowVersion, Request(projectId: 1, title: "D"));
+
+            Assert.Equal("D", byAdmin.Task.Title);
+        }
+
+        [Fact]
+        public async Task Update_RecordsHistoryOnlyForChangedFields()
+        {
+            var context = new Context();
+            var task = NewTask(1);
+            task.Description = "Mô tả cũ";
+            context.Repository.Seed(task);
+            var request = Request(AssigneeId, title: "Tiêu đề mới");
+            request.Description = "Mô tả cũ";
+            request.Priority = TaskPriority.Urgent;
+            request.DueDate = new DateOnly(2026, 10, 30);
+
+            await context.Service.UpdateAsync(1, AssignerId, false, RowVersion, request);
+
+            Assert.Equal(
+                new[] { TaskHistoryField.Title, TaskHistoryField.DueDate, TaskHistoryField.Priority },
+                context.Repository.Histories.Select(h => h.Field).OrderBy(f => (int)f));
+            var title = context.Repository.Histories.Single(h => h.Field == TaskHistoryField.Title);
+            Assert.Equal("Công việc 1", title.OldValue);
+            Assert.Equal("Tiêu đề mới", title.NewValue);
+            Assert.Equal(AssignerId, title.UserId);
+        }
+
+        [Fact]
+        public async Task Update_ClosedTask_ArchivedProject_StaleVersion_AreRejected()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, WorkTaskStatus.Done), NewTask(2, WorkTaskStatus.Cancelled), NewTask(3, projectId: 2), NewTask(4));
+
+            await AssertErrorAsync(ErrorCodes.TaskClosed, () => context.Service.UpdateAsync(1, AssignerId, false, RowVersion, Request()));
+            await AssertErrorAsync(ErrorCodes.TaskClosed, () => context.Service.UpdateAsync(2, AssignerId, false, RowVersion, Request()));
+            await AssertErrorAsync(ErrorCodes.ProjectArchived, () => context.Service.UpdateAsync(3, ProjectLeadId, false, RowVersion, Request(projectId: 2)));
+            await AssertErrorAsync(ErrorCodes.ConcurrencyConflict,
+                () => context.Service.UpdateAsync(4, AssignerId, false, new byte[] { 9, 9, 9, 9, 9, 9, 9, 9 }, Request()));
+        }
+
+        [Fact]
+        public async Task Update_ChangingAssigneeToTheAssigner_TurnsApprovalOff()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, requireApproval: true));
+
+            var result = await context.Service.UpdateAsync(1, AssignerId, false, RowVersion, Request(AssignerId, requireApproval: true));
+
+            Assert.Equal(AssignerId, result.Task.Assignee.Id);
+            Assert.False(result.Task.RequireApproval);
+            Assert.Contains(context.Repository.Histories, h => h.Field == TaskHistoryField.RequireApproval);
+        }
+
+        [Fact]
+        public async Task Update_ApprovalCannotChangeWhileInReview()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, WorkTaskStatus.Review, requireApproval: true));
+
+            await AssertErrorAsync(ErrorCodes.ValidationError,
+                () => context.Service.UpdateAsync(1, AssignerId, false, RowVersion, Request(requireApproval: false)));
+        }
+
+        [Fact]
+        public async Task Update_NewAssigneeMustBeInScopeOfTheEditor()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1));
+
+            await AssertErrorAsync(ErrorCodes.AssigneeOutOfScope, () => context.Service.UpdateAsync(1, AssignerId, false, RowVersion, Request(OtherDepartmentId)));
+            var byAdmin = await context.Service.UpdateAsync(1, AdminId, true, RowVersion, Request(OtherDepartmentId));
+
+            Assert.Equal(OtherDepartmentId, byAdmin.Task.Assignee.Id);
+        }
+
+        [Fact]
+        public async Task Update_MovingTaskToProject_RequiresAssigneeToBeMember()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, assigneeId: AssignerId), NewTask(2));
+
+            await AssertErrorAsync(ErrorCodes.NotFound, () => context.Service.UpdateAsync(1, AssignerId, false, RowVersion, Request(AssignerId, projectId: 1)));
+            var moved = await context.Service.UpdateAsync(2, AdminId, true, RowVersion, Request(AssigneeId, projectId: 1));
+
+            Assert.Equal(1, moved.Task.ProjectId);
+        }
+
+        [Fact]
+        public async Task Update_ByAdminWithoutContextRole_WritesAdminOverride()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1));
+
+            await context.Service.UpdateAsync(1, AssignerId, false, RowVersion, Request(title: "Do người giao sửa"));
+            Assert.Empty(context.ActivityLog.Entries);
+            await context.Service.UpdateAsync(1, AdminId, true, RowVersion, Request(title: "Do Admin sửa"));
+
+            var entry = Assert.Single(context.ActivityLog.Entries);
+            Assert.Equal(ActivityActions.AdminOverride, entry.Action);
+            Assert.True(entry.IsAdminOverride);
+        }
+
+        // ----- Đổi trạng thái (FR-TSK-04, bảng 6.14, BR-TSK-03) -----
+
+        private static ChangeTaskStatusRequestDTO Status(WorkTaskStatus status, string? reason = null) => new() { Status = status, Reason = reason };
+
+        [Fact]
+        public async Task ChangeStatus_TodoToInProgress_ByAssigneeOrAssigner_ButNotByAnotherMember()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, projectId: 1), NewTask(2, projectId: 1));
+
+            var byAssignee = await context.Service.ChangeStatusAsync(1, AssigneeId, false, RowVersion, Status(WorkTaskStatus.InProgress));
+            var byAssigner = await context.Service.ChangeStatusAsync(2, AssignerId, false, RowVersion, Status(WorkTaskStatus.InProgress));
+            context.Repository.Seed(NewTask(3, projectId: 1));
+            await AssertErrorAsync(ErrorCodes.Forbidden, () => context.Service.ChangeStatusAsync(3, ProjectMemberId, false, RowVersion, Status(WorkTaskStatus.InProgress)));
+
+            Assert.Equal(WorkTaskStatus.InProgress, byAssignee.Task.Status);
+            Assert.Equal(WorkTaskStatus.InProgress, byAssigner.Task.Status);
+        }
+
+        [Fact]
+        public async Task ChangeStatus_RecordsHistoryWithReason()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1));
+
+            await context.Service.ChangeStatusAsync(1, AssignerId, false, RowVersion, Status(WorkTaskStatus.Cancelled, "Không còn cần thiết"));
+
+            var history = Assert.Single(context.Repository.Histories);
+            Assert.Equal(TaskHistoryField.Status, history.Field);
+            Assert.Equal("Todo", history.OldValue);
+            Assert.Equal("Cancelled", history.NewValue);
+            Assert.Equal("Không còn cần thiết", history.Note);
+        }
+
+        [Theory]
+        [InlineData(WorkTaskStatus.Todo, WorkTaskStatus.Done)]
+        [InlineData(WorkTaskStatus.Todo, WorkTaskStatus.Review)]
+        [InlineData(WorkTaskStatus.Todo, WorkTaskStatus.Todo)]
+        [InlineData(WorkTaskStatus.Done, WorkTaskStatus.Todo)]
+        [InlineData(WorkTaskStatus.Cancelled, WorkTaskStatus.Done)]
+        public async Task ChangeStatus_PairsOutsideTheTable_AreInvalid(WorkTaskStatus from, WorkTaskStatus to)
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, from));
+
+            await AssertErrorAsync(ErrorCodes.InvalidStatusTransition, () => context.Service.ChangeStatusAsync(1, AssignerId, false, RowVersion, Status(to, "Lý do")));
+        }
+
+        [Fact]
+        public async Task ChangeStatus_InProgressToReview_NeedsApproval_AndOnlyTheAssigneeMaySend()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, WorkTaskStatus.InProgress), NewTask(2, WorkTaskStatus.InProgress, requireApproval: true));
+
+            await AssertErrorAsync(ErrorCodes.InvalidStatusTransition, () => context.Service.ChangeStatusAsync(1, AssigneeId, false, RowVersion, Status(WorkTaskStatus.Review)));
+            await AssertErrorAsync(ErrorCodes.Forbidden, () => context.Service.ChangeStatusAsync(2, AssignerId, false, RowVersion, Status(WorkTaskStatus.Review)));
+            var sent = await context.Service.ChangeStatusAsync(2, AssigneeId, false, RowVersion, Status(WorkTaskStatus.Review));
+
+            Assert.Equal(WorkTaskStatus.Review, sent.Task.Status);
+        }
+
+        [Fact]
+        public async Task ChangeStatus_InProgressToDone_IsRejectedWhenApprovalIsRequired()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, WorkTaskStatus.InProgress, requireApproval: true));
+
+            await AssertErrorAsync(ErrorCodes.InvalidStatusTransition, () => context.Service.ChangeStatusAsync(1, AssigneeId, false, RowVersion, Status(WorkTaskStatus.Done)));
+        }
+
+        [Fact]
+        public async Task ChangeStatus_ToDone_SetsProgressAndCompletedAt_AndReopenClearsCompletedAt()
+        {
+            var context = new Context();
+            var task = NewTask(1, WorkTaskStatus.InProgress);
+            task.Progress = 40;
+            context.Repository.Seed(task);
+
+            var done = await context.Service.ChangeStatusAsync(1, AssigneeId, false, RowVersion, Status(WorkTaskStatus.Done));
+            await AssertErrorAsync(ErrorCodes.ValidationError, () => context.Service.ChangeStatusAsync(1, AssignerId, false, RowVersion, Status(WorkTaskStatus.InProgress)));
+            var reopened = await context.Service.ChangeStatusAsync(1, AssignerId, false, RowVersion, Status(WorkTaskStatus.InProgress, "Còn thiếu số liệu"));
+
+            Assert.Equal(100, done.Task.Progress);
+            Assert.Equal(Now.UtcDateTime, done.Task.CompletedAt);
+            Assert.Null(reopened.Task.CompletedAt);
+            Assert.Equal(100, reopened.Task.Progress);
+            Assert.Contains(context.Repository.Histories, h => h.Field == TaskHistoryField.Progress && h.OldValue == "40" && h.NewValue == "100");
+        }
+
+        [Fact]
+        public async Task ChangeStatus_Cancel_NeedsReasonAndAssigner_AndRestoreClearsReason()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, WorkTaskStatus.InProgress));
+
+            await AssertErrorAsync(ErrorCodes.ValidationError, () => context.Service.ChangeStatusAsync(1, AssignerId, false, RowVersion, Status(WorkTaskStatus.Cancelled)));
+            await AssertErrorAsync(ErrorCodes.Forbidden, () => context.Service.ChangeStatusAsync(1, AssigneeId, false, RowVersion, Status(WorkTaskStatus.Cancelled, "Muốn hủy")));
+            var cancelled = await context.Service.ChangeStatusAsync(1, AssignerId, false, RowVersion, Status(WorkTaskStatus.Cancelled, "Dự án dừng"));
+            var restored = await context.Service.ChangeStatusAsync(1, AssignerId, false, RowVersion, Status(WorkTaskStatus.Todo));
+
+            Assert.Equal("Dự án dừng", cancelled.Task.CancelReason);
+            Assert.Null(restored.Task.CancelReason);
+            Assert.Equal(WorkTaskStatus.Todo, restored.Task.Status);
+        }
+
+        [Fact]
+        public async Task ChangeStatus_ProjectLeadHasTheAssignersRights_ButCannotApproveReview()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, WorkTaskStatus.InProgress, projectId: 1), NewTask(2, WorkTaskStatus.Review, projectId: 1, requireApproval: true));
+
+            var cancelled = await context.Service.ChangeStatusAsync(1, ProjectLeadId, false, RowVersion, Status(WorkTaskStatus.Cancelled, "Dừng dự án"));
+            await AssertErrorAsync(ErrorCodes.Forbidden, () => context.Service.ChangeStatusAsync(2, ProjectLeadId, false, RowVersion, Status(WorkTaskStatus.Done)));
+
+            Assert.Equal(WorkTaskStatus.Cancelled, cancelled.Task.Status);
+        }
+
+        [Fact]
+        public async Task ChangeStatus_FromReview_AssigneeCanWithdraw_ButApprovalIsNotSupportedYet()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, WorkTaskStatus.Review, requireApproval: true), NewTask(2, WorkTaskStatus.Review, requireApproval: true));
+
+            var withdrawn = await context.Service.ChangeStatusAsync(1, AssigneeId, false, RowVersion, Status(WorkTaskStatus.InProgress));
+            await AssertErrorAsync(ErrorCodes.Forbidden, () => context.Service.ChangeStatusAsync(2, AssignerId, false, RowVersion, Status(WorkTaskStatus.Done)));
+            await AssertErrorAsync(ErrorCodes.Forbidden, () => context.Service.ChangeStatusAsync(2, AssignerId, false, RowVersion, Status(WorkTaskStatus.InProgress)));
+
+            Assert.Equal(WorkTaskStatus.InProgress, withdrawn.Task.Status);
+        }
+
+        [Fact]
+        public async Task ChangeStatus_InArchivedProject_StaleVersion_AndByAdminOutsideTheTask()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, projectId: 2), NewTask(2), NewTask(3));
+
+            await AssertErrorAsync(ErrorCodes.ProjectArchived, () => context.Service.ChangeStatusAsync(1, ProjectLeadId, false, RowVersion, Status(WorkTaskStatus.InProgress)));
+            await AssertErrorAsync(ErrorCodes.ConcurrencyConflict,
+                () => context.Service.ChangeStatusAsync(2, AssignerId, false, new byte[] { 9, 9, 9, 9, 9, 9, 9, 9 }, Status(WorkTaskStatus.InProgress)));
+            await context.Service.ChangeStatusAsync(3, AdminId, true, RowVersion, Status(WorkTaskStatus.InProgress));
+
+            var entry = Assert.Single(context.ActivityLog.Entries);
+            Assert.Equal(ActivityActions.AdminOverride, entry.Action);
+        }
+
+        // ----- Xóa công việc (FR-TSK-16) -----
+
+        [Fact]
+        public async Task Delete_TodoTask_IsSoftDeleted_AndWritesLog()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1));
+
+            await context.Service.DeleteAsync(1, AssignerId, false, RowVersion);
+
+            Assert.True(context.Repository.Tasks.Single().IsDeleted);
+            var entry = Assert.Single(context.ActivityLog.Entries);
+            Assert.Equal(ActivityActions.TaskDeleted, entry.Action);
+            Assert.False(entry.IsAdminOverride);
+        }
+
+        [Fact]
+        public async Task Delete_OnlyForTodoOrCancelled_ByAssignerOrAdmin()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, WorkTaskStatus.InProgress), NewTask(2, WorkTaskStatus.Cancelled), NewTask(3), NewTask(4, WorkTaskStatus.Done));
+
+            await AssertErrorAsync(ErrorCodes.TaskNotDeletable, () => context.Service.DeleteAsync(1, AssignerId, false, RowVersion));
+            await AssertErrorAsync(ErrorCodes.TaskNotDeletable, () => context.Service.DeleteAsync(4, AssignerId, false, RowVersion));
+            await AssertErrorAsync(ErrorCodes.Forbidden, () => context.Service.DeleteAsync(3, AssigneeId, false, RowVersion));
+            await context.Service.DeleteAsync(2, AssignerId, false, RowVersion);
+            await context.Service.DeleteAsync(3, AdminId, true, RowVersion);
+
+            Assert.True(context.ActivityLog.Entries.Last().IsAdminOverride);
+        }
+
+        [Fact]
+        public async Task Delete_InArchivedProject_OrWithStaleVersion_IsRejected()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, projectId: 2), NewTask(2));
+
+            await AssertErrorAsync(ErrorCodes.ProjectArchived, () => context.Service.DeleteAsync(1, AssignerId, false, RowVersion));
+            await AssertErrorAsync(ErrorCodes.ConcurrencyConflict, () => context.Service.DeleteAsync(2, AssignerId, false, new byte[] { 9, 9, 9, 9, 9, 9, 9, 9 }));
+        }
+
+        // ----- Danh sách (FR-TSK-08) -----
+
+        [Fact]
+        public async Task GetList_ValidatesScopeAndSortParameters()
+        {
+            var context = new Context();
+
+            await AssertErrorAsync(ErrorCodes.ValidationError, () => context.Service.GetListAsync(AssignerId, false, new TaskQueryDTO { Scope = TaskListScope.Project }));
+            await AssertErrorAsync(ErrorCodes.ValidationError, () => context.Service.GetListAsync(AssignerId, false, new TaskQueryDTO { Scope = TaskListScope.Meeting }));
+            await AssertErrorAsync(ErrorCodes.ValidationError, () => context.Service.GetListAsync(AssignerId, false, new TaskQueryDTO { SortBy = "assignee" }));
+            await AssertErrorAsync(ErrorCodes.ValidationError, () => context.Service.GetListAsync(AssignerId, false, new TaskQueryDTO { SortDir = "up" }));
+            await AssertErrorAsync(ErrorCodes.ValidationError,
+                () => context.Service.GetListAsync(AssignerId, false, new TaskQueryDTO { DueFrom = new DateOnly(2026, 10, 20), DueTo = new DateOnly(2026, 10, 10) }));
+        }
+
+        [Fact]
+        public async Task GetList_PassesVietnamTodayAndManagedDepartments_AndCapsPageSize()
+        {
+            var context = new Context();
+
+            var result = await context.Service.GetListAsync(DepartmentHeadId, false, new TaskQueryDTO { PageSize = 1000, Overdue = true, SortBy = "priority", SortDir = "desc" });
+
+            var criteria = context.Repository.LastCriteria!;
+            Assert.Equal(new DateOnly(2026, 10, 12), criteria.Today);
+            Assert.Equal(new[] { SalesDepartment }, criteria.ManagedDepartmentIds);
+            Assert.Equal(TaskSortField.Priority, criteria.SortBy);
+            Assert.True(criteria.Descending);
+            Assert.Equal(TaskQueryDTO.MaxPageSize, result.PageSize);
+        }
+
+        [Fact]
+        public async Task GetList_ForAdmin_DoesNotLookUpManagedDepartments()
+        {
+            var context = new Context();
+
+            await context.Service.GetListAsync(AdminId, true, new TaskQueryDTO());
+
+            Assert.True(context.Repository.LastCriteria!.IsAdmin);
+            Assert.Empty(context.Repository.LastCriteria.ManagedDepartmentIds);
+        }
+
+        // ----- Dữ liệu giả -----
+
+        private class FixedTimeProvider : TimeProvider
+        {
+            private readonly DateTimeOffset _now;
+
+            public FixedTimeProvider(DateTimeOffset now)
+            {
+                _now = now;
+            }
+
+            public override DateTimeOffset GetUtcNow() => _now;
+        }
+
+        private class FakeDepartmentService : IDepartmentService
+        {
+            public Dictionary<int, List<int>> Managed { get; } = new();
+
+            public Task<List<int>> GetManagedDepartmentIdsAsync(int userId)
+            {
+                return Task.FromResult(Managed.TryGetValue(userId, out var ids) ? ids : new List<int>());
+            }
+
+            public Task<List<DepartmentTreeNodeDTO>> GetTreeAsync() => throw new NotSupportedException();
+            public Task<DepartmentDTO> GetAsync(int id) => throw new NotSupportedException();
+            public Task<List<DepartmentMemberDTO>> GetMembersAsync(int id, bool isAdmin) => throw new NotSupportedException();
+            public Task<DepartmentDTO> CreateAsync(SaveDepartmentRequestDTO request) => throw new NotSupportedException();
+            public Task<DepartmentDTO> UpdateAsync(int id, SaveDepartmentRequestDTO request) => throw new NotSupportedException();
+            public Task DeleteAsync(int id) => throw new NotSupportedException();
+        }
+
+        private class FakeTaskRepository : ITaskRepository
+        {
+            private readonly List<AppUser> _users;
+            private readonly List<Project> _projects;
+
+            public FakeTaskRepository(List<AppUser> users, List<Project> projects)
+            {
+                _users = users;
+                _projects = projects;
+            }
+
+            public List<WorkTask> Tasks { get; } = new();
+            public List<TaskHistory> Histories { get; } = new();
+            public List<(int MeetingId, int UserId)> MeetingParticipants { get; } = new();
+            public TaskSearchCriteria? LastCriteria { get; private set; }
+
+            public void Seed(params WorkTask[] tasks)
+            {
+                foreach (var task in tasks)
+                {
+                    Link(task);
+                    Tasks.Add(task);
+                }
+            }
+
+            public Task<(List<WorkTask> Items, int TotalItems)> SearchAsync(TaskSearchCriteria criteria)
+            {
+                LastCriteria = criteria;
+                return Task.FromResult((new List<WorkTask>(), 0));
+            }
+
+            public Task<WorkTask?> GetByIdAsync(int id)
+            {
+                return Task.FromResult(Tasks.FirstOrDefault(t => t.Id == id && !t.IsDeleted));
+            }
+
+            public Task<WorkTask?> GetTrackedByIdAsync(int id)
+            {
+                return GetByIdAsync(id);
+            }
+
+            public Task<AppUser?> GetUserAsync(int id)
+            {
+                return Task.FromResult(_users.FirstOrDefault(u => u.Id == id));
+            }
+
+            public Task<Project?> GetProjectAsync(int id)
+            {
+                return Task.FromResult(_projects.FirstOrDefault(p => p.Id == id));
+            }
+
+            public Task<bool> IsMeetingParticipantAsync(int meetingId, int userId)
+            {
+                return Task.FromResult(MeetingParticipants.Contains((meetingId, userId)));
+            }
+
+            public void Add(WorkTask task)
+            {
+                task.Id = Tasks.Count == 0 ? 1 : Tasks.Max(t => t.Id) + 1;
+                task.RowVersion = RowVersion;
+                Tasks.Add(task);
+            }
+
+            public void AddHistory(TaskHistory history)
+            {
+                Histories.Add(history);
+            }
+
+            // Giống EF: lưu xong thì các thuộc tính điều hướng được nối lại theo khóa ngoại
+            public Task SaveChangesAsync()
+            {
+                foreach (var task in Tasks)
+                {
+                    Link(task);
+                }
+                return Task.CompletedTask;
+            }
+
+            private void Link(WorkTask task)
+            {
+                task.Assignee = _users.First(u => u.Id == task.AssigneeId);
+                task.Assigner = _users.First(u => u.Id == task.AssignerId);
+                task.Project = task.ProjectId == null ? null : _projects.First(p => p.Id == task.ProjectId);
+            }
+        }
+    }
+}

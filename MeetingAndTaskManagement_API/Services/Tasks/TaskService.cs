@@ -1,0 +1,629 @@
+using MeetingAndTaskManagement_API.Exceptions;
+using MeetingAndTaskManagement_API.Models.Domain;
+using MeetingAndTaskManagement_API.Repositories.Meetings;
+using MeetingAndTaskManagement_API.Repositories.Tasks;
+using MeetingAndTaskManagement_API.Services.System;
+using MeetingAndTaskManagement_API.Services.Users;
+using MeetingAndTaskManagement_Contracts.DTO;
+using MeetingAndTaskManagement_Contracts.DTO.Tasks;
+using MeetingAndTaskManagement_Contracts.Enums;
+using MeetingAndTaskManagement_Contracts.Errors;
+
+namespace MeetingAndTaskManagement_API.Services.Tasks
+{
+    public class TaskService : ITaskService
+    {
+        private const string EntityType = "Task";
+
+        // BR-GEN-01: "hôm nay" theo giờ Việt Nam (UTC+7)
+        private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
+
+        private readonly ITaskRepository _taskRepository;
+        private readonly IDepartmentService _departmentService;
+        private readonly IActivityLogService _activityLogService;
+        private readonly TimeProvider _timeProvider;
+
+        public TaskService(
+            ITaskRepository taskRepository,
+            IDepartmentService departmentService,
+            IActivityLogService activityLogService,
+            TimeProvider timeProvider)
+        {
+            _taskRepository = taskRepository;
+            _departmentService = departmentService;
+            _activityLogService = activityLogService;
+            _timeProvider = timeProvider;
+        }
+
+        // FR-TSK-08, 09: chỉ trả công việc người dùng xem được (BR-TSK-06)
+        public async Task<PagedResultDTO<TaskListItemDTO>> GetListAsync(int userId, bool isAdmin, TaskQueryDTO query)
+        {
+            var page = query.Page < 1 ? 1 : query.Page;
+            var pageSize = query.PageSize < 1 ? TaskQueryDTO.DefaultPageSize : Math.Min(query.PageSize, TaskQueryDTO.MaxPageSize);
+
+            if (query.Scope == TaskListScope.Project && query.ProjectId == null)
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Vui lòng chọn dự án");
+            }
+            if (query.Scope == TaskListScope.Meeting && query.MeetingId == null)
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Vui lòng chọn cuộc họp");
+            }
+            if (query.DueFrom != null && query.DueTo != null && query.DueTo < query.DueFrom)
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Hạn chót đến ngày không được trước từ ngày");
+            }
+
+            var managedIds = isAdmin ? new List<int>() : await _departmentService.GetManagedDepartmentIdsAsync(userId);
+            var today = Today();
+            var criteria = new TaskSearchCriteria(
+                userId,
+                isAdmin,
+                managedIds,
+                query.Scope,
+                query.ProjectId,
+                query.MeetingId,
+                query.Status,
+                query.Priority,
+                query.DueFrom,
+                query.DueTo,
+                query.Overdue,
+                query.NoDueDate,
+                query.Keyword,
+                today,
+                ParseSortField(query.SortBy),
+                ParseDescending(query.SortDir),
+                page,
+                pageSize);
+
+            var (items, totalItems) = await _taskRepository.SearchAsync(criteria);
+            return new PagedResultDTO<TaskListItemDTO>
+            {
+                Items = items.Select(t => ToListItemDTO(t, today)).ToList(),
+                Page = page,
+                PageSize = pageSize,
+                TotalItems = totalItems,
+                TotalPages = (int)Math.Ceiling(totalItems / (double)pageSize)
+            };
+        }
+
+        // Không xem được thì 404 (BR-TSK-06)
+        public async Task<TaskGetResult> GetAsync(int id, int userId, bool isAdmin)
+        {
+            var task = await _taskRepository.GetByIdAsync(id);
+            if (task == null || !await CanViewAsync(task, userId, isAdmin))
+            {
+                throw new AppException(ErrorCodes.NotFound);
+            }
+
+            return new TaskGetResult(ToDTO(task, userId, isAdmin, Today()), ToETag(task.RowVersion));
+        }
+
+        // FR-TSK-01, 02: người theo dõi và nhãn làm cùng FR-TSK-12, FR-TSK-15; thông báo TASK_ASSIGNED chờ phần thông báo
+        public async Task<TaskGetResult> CreateAsync(int userId, bool isAdmin, SaveTaskRequestDTO request)
+        {
+            ValidateDates(request);
+            var assignee = await LoadAssigneeAsync(request.AssigneeId!.Value);
+            ValidateApproval(request.RequireApproval, assignee.Id == userId);
+
+            var project = await LoadProjectForWriteAsync(request.ProjectId, userId, isAdmin);
+            await EnsureAssigneeInScopeAsync(userId, isAdmin, assignee, project);
+
+            var task = new WorkTask
+            {
+                Title = request.Title,
+                Description = request.Description,
+                ProjectId = request.ProjectId,
+                AssigneeId = assignee.Id,
+                AssignerId = userId,
+                StartDate = request.StartDate,
+                DueDate = request.DueDate,
+                Priority = request.Priority,
+                Status = WorkTaskStatus.Todo,
+                RequireApproval = request.RequireApproval
+            };
+            _taskRepository.Add(task);
+            await SaveAsync();
+
+            // SRS 7.3 bảng 17: SortOrder mặc định bằng Id, chỉ biết sau khi lưu
+            task.SortOrder = task.Id;
+            await SaveAsync();
+
+            return await GetAsync(task.Id, userId, isAdmin);
+        }
+
+        // FR-TSK-03, BR-TSK-07: người giao, trưởng dự án hoặc Admin; không sửa công việc đã Done, Cancelled hoặc thuộc dự án đã lưu trữ.
+        // Chưa làm: thông báo TASK_ASSIGNED, TASK_UPDATED; người theo dõi và nhãn
+        public async Task<TaskGetResult> UpdateAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, SaveTaskRequestDTO request)
+        {
+            var task = await LoadForWriteAsync(id, userId, isAdmin);
+            var canEdit = IsAssigner(task, userId) || IsProjectLead(task, userId) || isAdmin;
+            if (!canEdit)
+            {
+                throw new AppException(ErrorCodes.Forbidden);
+            }
+            if (task.Status is WorkTaskStatus.Done or WorkTaskStatus.Cancelled)
+            {
+                throw new AppException(ErrorCodes.TaskClosed);
+            }
+            EnsureRowVersion(task, expectedRowVersion);
+            ValidateDates(request);
+
+            var adminOverride = IsAdminOverride(task, userId, isAdmin);
+            var newAssigneeId = request.AssigneeId!.Value;
+            var assigneeChanged = newAssigneeId != task.AssigneeId;
+            var assignee = assigneeChanged ? await LoadAssigneeAsync(newAssigneeId) : task.Assignee;
+
+            // BR-TSK-08: đổi người được giao thành chính người giao thì yêu cầu duyệt tự tắt
+            var requireApproval = request.RequireApproval;
+            if (assigneeChanged && newAssigneeId == task.AssignerId)
+            {
+                requireApproval = false;
+            }
+            else
+            {
+                ValidateApproval(requireApproval, newAssigneeId == task.AssignerId);
+            }
+            if (requireApproval != task.RequireApproval && task.Status is not (WorkTaskStatus.Todo or WorkTaskStatus.InProgress))
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Chỉ đổi yêu cầu duyệt khi công việc ở trạng thái Cần làm hoặc Đang làm");
+            }
+
+            // BR-TSK-01, BR-TSK-07: phạm vi giao việc tính theo vai trò của người sửa, trên dự án sau khi sửa
+            var projectChanged = request.ProjectId != task.ProjectId;
+            var project = projectChanged
+                ? await LoadProjectForWriteAsync(request.ProjectId, userId, isAdmin)
+                : task.Project;
+            if (assigneeChanged || projectChanged)
+            {
+                await EnsureAssigneeInScopeAsync(userId, isAdmin, assignee, project);
+            }
+
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            Record(task, userId, TaskHistoryField.Title, task.Title, request.Title, null, now);
+            Record(task, userId, TaskHistoryField.Description, task.Description, request.Description, null, now);
+            Record(task, userId, TaskHistoryField.ProjectId, task.ProjectId?.ToString(), request.ProjectId?.ToString(), null, now);
+            Record(task, userId, TaskHistoryField.AssigneeId, task.AssigneeId.ToString(), newAssigneeId.ToString(), null, now);
+            Record(task, userId, TaskHistoryField.StartDate, task.StartDate?.ToString("yyyy-MM-dd"), request.StartDate?.ToString("yyyy-MM-dd"), null, now);
+            Record(task, userId, TaskHistoryField.DueDate, task.DueDate?.ToString("yyyy-MM-dd"), request.DueDate?.ToString("yyyy-MM-dd"), null, now);
+            Record(task, userId, TaskHistoryField.Priority, task.Priority.ToString(), request.Priority.ToString(), null, now);
+            Record(task, userId, TaskHistoryField.RequireApproval, task.RequireApproval.ToString(), requireApproval.ToString(), null, now);
+
+            task.Title = request.Title;
+            task.Description = request.Description;
+            task.ProjectId = request.ProjectId;
+            task.AssigneeId = newAssigneeId;
+            task.StartDate = request.StartDate;
+            task.DueDate = request.DueDate;
+            task.Priority = request.Priority;
+            task.RequireApproval = requireApproval;
+            await SaveAsync();
+            await LogOverrideAsync(adminOverride, userId, task.Id, "Sửa công việc");
+
+            return await GetAsync(id, userId, isAdmin);
+        }
+
+        // FR-TSK-04, BR-TSK-02, BR-TSK-03, bảng 6.14. Chưa làm: T5, T6 (duyệt, FR-TSK-05) và thông báo
+        public async Task<TaskGetResult> ChangeStatusAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, ChangeTaskStatusRequestDTO request)
+        {
+            var task = await LoadForWriteAsync(id, userId, isAdmin);
+            EnsureRowVersion(task, expectedRowVersion);
+
+            var target = request.Status!.Value;
+            var isAssignee = task.AssigneeId == userId;
+            var isAssignerLike = IsAssigner(task, userId) || IsProjectLead(task, userId) || isAdmin;
+            switch (EvaluateTransition(task, target, isAssignee, isAssignerLike))
+            {
+                case TransitionResult.Invalid:
+                    throw new AppException(ErrorCodes.InvalidStatusTransition);
+                case TransitionResult.Forbidden:
+                    throw new AppException(ErrorCodes.Forbidden);
+            }
+
+            // Hủy và mở lại công việc đã xong phải có lý do
+            var reasonRequired = target == WorkTaskStatus.Cancelled || (task.Status == WorkTaskStatus.Done && target == WorkTaskStatus.InProgress);
+            if (reasonRequired && request.Reason == null)
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Vui lòng nhập lý do");
+            }
+
+            var adminOverride = IsAdminOverride(task, userId, isAdmin);
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            var oldStatus = task.Status;
+            Record(task, userId, TaskHistoryField.Status, oldStatus.ToString(), target.ToString(), request.Reason, now);
+
+            // BR-TSK-03
+            if (target == WorkTaskStatus.Done)
+            {
+                Record(task, userId, TaskHistoryField.Progress, task.Progress.ToString(), "100", null, now);
+                task.Progress = 100;
+                task.CompletedAt = now;
+            }
+            else if (oldStatus == WorkTaskStatus.Done)
+            {
+                task.CompletedAt = null;
+            }
+            task.CancelReason = target == WorkTaskStatus.Cancelled ? request.Reason : null;
+            task.Status = target;
+            await SaveAsync();
+            await LogOverrideAsync(adminOverride, userId, task.Id, $"Đổi trạng thái công việc từ {oldStatus} sang {target}");
+
+            return await GetAsync(id, userId, isAdmin);
+        }
+
+        // FR-TSK-16: xóa mềm, chỉ người giao hoặc Admin, chỉ khi Cần làm hoặc Đã hủy
+        public async Task DeleteAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion)
+        {
+            var task = await LoadForWriteAsync(id, userId, isAdmin);
+            if (!IsAssigner(task, userId) && !isAdmin)
+            {
+                throw new AppException(ErrorCodes.Forbidden);
+            }
+            if (task.Status is not (WorkTaskStatus.Todo or WorkTaskStatus.Cancelled))
+            {
+                throw new AppException(ErrorCodes.TaskNotDeletable);
+            }
+            EnsureRowVersion(task, expectedRowVersion);
+
+            var adminOverride = IsAdminOverride(task, userId, isAdmin);
+            task.IsDeleted = true;
+            await SaveAsync();
+            await _activityLogService.LogAsync(ActivityActions.TaskDeleted, userId, EntityType, task.Id, $"Xóa công việc \"{task.Title}\"", adminOverride);
+        }
+
+        // Người không xem được → 404 (BR-TSK-06). Dự án đã lưu trữ chặn mọi thao tác ghi (BR-PRJ-05)
+        private async Task<WorkTask> LoadForWriteAsync(int id, int userId, bool isAdmin)
+        {
+            var task = await _taskRepository.GetTrackedByIdAsync(id);
+            if (task == null || !await CanViewAsync(task, userId, isAdmin))
+            {
+                throw new AppException(ErrorCodes.NotFound);
+            }
+            if (task.Project is { IsArchived: true })
+            {
+                throw new AppException(ErrorCodes.ProjectArchived);
+            }
+
+            return task;
+        }
+
+        // Dự án của công việc khi tạo hoặc đổi dự án: người dùng phải là thành viên (hoặc Admin), dự án chưa lưu trữ (SRS 3B.2)
+        private async Task<Project?> LoadProjectForWriteAsync(int? projectId, int userId, bool isAdmin)
+        {
+            if (projectId == null)
+            {
+                return null;
+            }
+
+            var project = await _taskRepository.GetProjectAsync(projectId.Value);
+            if (project == null || !(isAdmin || project.Members.Any(m => m.UserId == userId)))
+            {
+                throw new AppException(ErrorCodes.NotFound);
+            }
+            if (project.IsArchived)
+            {
+                throw new AppException(ErrorCodes.ProjectArchived);
+            }
+
+            return project;
+        }
+
+        // BR-GEN-03: người được giao phải tồn tại và đang hoạt động
+        private async Task<AppUser> LoadAssigneeAsync(int assigneeId)
+        {
+            var assignee = await _taskRepository.GetUserAsync(assigneeId);
+            if (assignee == null || assignee.IsAnonymized)
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Người được giao không tồn tại");
+            }
+            if (!assignee.IsActive)
+            {
+                throw new AppException(ErrorCodes.UserInactive, extensions: new Dictionary<string, object?> { ["userIds"] = new[] { assignee.Id } });
+            }
+
+            return assignee;
+        }
+
+        // BR-TSK-01. Công việc có dự án: thành viên dự án. Không có dự án: chính mình, người cùng phòng ban,
+        // người thuộc phòng ban mình quản lý (trưởng phòng), Admin giao cho bất kỳ ai
+        private async Task EnsureAssigneeInScopeAsync(int actorId, bool isActorAdmin, AppUser assignee, Project? project)
+        {
+            if (project != null)
+            {
+                if (!project.Members.Any(m => m.UserId == assignee.Id))
+                {
+                    throw new AppException(ErrorCodes.AssigneeOutOfScope);
+                }
+                return;
+            }
+
+            if (isActorAdmin || assignee.Id == actorId)
+            {
+                return;
+            }
+
+            var actor = await _taskRepository.GetUserAsync(actorId);
+            if (actor?.DepartmentId != null && actor.DepartmentId == assignee.DepartmentId)
+            {
+                return;
+            }
+
+            var managedIds = await _departmentService.GetManagedDepartmentIdsAsync(actorId);
+            if (assignee.DepartmentId != null && managedIds.Contains(assignee.DepartmentId.Value))
+            {
+                return;
+            }
+
+            throw new AppException(ErrorCodes.AssigneeOutOfScope);
+        }
+
+        // BR-TSK-06
+        private async Task<bool> CanViewAsync(WorkTask task, int userId, bool isAdmin)
+        {
+            if (isAdmin || task.AssignerId == userId || task.AssigneeId == userId
+                || task.Project?.Members.Any(m => m.UserId == userId) == true)
+            {
+                return true;
+            }
+            if (task.MeetingId != null && await _taskRepository.IsMeetingParticipantAsync(task.MeetingId.Value, userId))
+            {
+                return true;
+            }
+            if (task.Assignee.DepartmentId != null)
+            {
+                var managedIds = await _departmentService.GetManagedDepartmentIdsAsync(userId);
+                return managedIds.Contains(task.Assignee.DepartmentId.Value);
+            }
+
+            return false;
+        }
+
+        private enum TransitionResult
+        {
+            Allowed,
+            Invalid,
+            Forbidden
+        }
+
+        // Bảng 6.14. Trưởng dự án và Admin có quyền như người giao ở T1, T2, T4, T8, T9, T10. T5, T6 (duyệt) chưa làm nên
+        // Review → Done và người giao đưa Review → InProgress đều bị từ chối
+        private static TransitionResult EvaluateTransition(WorkTask task, WorkTaskStatus target, bool isAssignee, bool isAssignerLike)
+        {
+            var assigneeOrAssigner = isAssignee || isAssignerLike;
+            switch (task.Status, target)
+            {
+                case (WorkTaskStatus.Todo, WorkTaskStatus.InProgress):
+                case (WorkTaskStatus.InProgress, WorkTaskStatus.Todo):
+                    return assigneeOrAssigner ? TransitionResult.Allowed : TransitionResult.Forbidden;
+                case (WorkTaskStatus.InProgress, WorkTaskStatus.Review):
+                    if (!task.RequireApproval)
+                    {
+                        return TransitionResult.Invalid;
+                    }
+                    return isAssignee ? TransitionResult.Allowed : TransitionResult.Forbidden;
+                case (WorkTaskStatus.InProgress, WorkTaskStatus.Done):
+                    if (task.RequireApproval)
+                    {
+                        return TransitionResult.Invalid;
+                    }
+                    return assigneeOrAssigner ? TransitionResult.Allowed : TransitionResult.Forbidden;
+                case (WorkTaskStatus.Review, WorkTaskStatus.InProgress):
+                    return isAssignee ? TransitionResult.Allowed : TransitionResult.Forbidden;
+                case (WorkTaskStatus.Review, WorkTaskStatus.Done):
+                    return TransitionResult.Forbidden;
+                case (WorkTaskStatus.Todo or WorkTaskStatus.InProgress or WorkTaskStatus.Review, WorkTaskStatus.Cancelled):
+                case (WorkTaskStatus.Done, WorkTaskStatus.InProgress):
+                case (WorkTaskStatus.Cancelled, WorkTaskStatus.Todo):
+                    return isAssignerLike ? TransitionResult.Allowed : TransitionResult.Forbidden;
+                default:
+                    return TransitionResult.Invalid;
+            }
+        }
+
+        // Các trạng thái người dùng chuyển sang được từ trạng thái hiện tại (để giao diện ẩn/hiện nút)
+        private static List<WorkTaskStatus> GetAllowedTransitions(WorkTask task, int userId, bool isAdmin)
+        {
+            if (task.Project is { IsArchived: true })
+            {
+                return new List<WorkTaskStatus>();
+            }
+
+            var isAssignee = task.AssigneeId == userId;
+            var isAssignerLike = IsAssigner(task, userId) || IsProjectLead(task, userId) || isAdmin;
+            return Enum.GetValues<WorkTaskStatus>()
+                .Where(target => EvaluateTransition(task, target, isAssignee, isAssignerLike) == TransitionResult.Allowed)
+                .ToList();
+        }
+
+        private static bool IsAssigner(WorkTask task, int userId) => task.AssignerId == userId;
+
+        private static bool IsProjectLead(WorkTask task, int userId)
+        {
+            return task.Project?.Members.Any(m => m.UserId == userId && m.ProjectRole == ProjectRole.Lead) == true;
+        }
+
+        // BR-SYS-01: Admin không phải người giao, người được giao hay thành viên dự án thì thao tác ghi là "ngoài vai trò"
+        private static bool IsAdminOverride(WorkTask task, int userId, bool isAdmin)
+        {
+            return isAdmin
+                && task.AssignerId != userId
+                && task.AssigneeId != userId
+                && task.Project?.Members.Any(m => m.UserId == userId) != true;
+        }
+
+        // BR-SYS-01: thao tác không có mã riêng chỉ ghi nhật ký khi là Admin ngoài vai trò, mã ADMIN_OVERRIDE kèm tên thao tác
+        private Task LogOverrideAsync(bool adminOverride, int userId, int taskId, string operation)
+        {
+            return adminOverride
+                ? _activityLogService.LogAsync(ActivityActions.AdminOverride, userId, EntityType, taskId, operation, isAdminOverride: true)
+                : Task.CompletedTask;
+        }
+
+        // BR-TSK-09: ghi một dòng lịch sử khi giá trị thật sự đổi
+        private void Record(WorkTask task, int userId, TaskHistoryField field, string? oldValue, string? newValue, string? note, DateTime now)
+        {
+            if (oldValue == newValue)
+            {
+                return;
+            }
+
+            _taskRepository.AddHistory(new TaskHistory
+            {
+                Task = task,
+                UserId = userId,
+                Field = field,
+                OldValue = oldValue,
+                NewValue = newValue,
+                Note = note,
+                ChangedAt = now
+            });
+        }
+
+        // BR-TSK-04
+        private static void ValidateDates(SaveTaskRequestDTO request)
+        {
+            if (request.StartDate != null && request.DueDate != null && request.DueDate < request.StartDate)
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Hạn chót không được trước ngày bắt đầu");
+            }
+        }
+
+        // BR-TSK-08
+        private static void ValidateApproval(bool requireApproval, bool assigneeIsAssigner)
+        {
+            if (requireApproval && assigneeIsAssigner)
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Chỉ yêu cầu duyệt khi người được giao khác người giao");
+            }
+        }
+
+        private static void EnsureRowVersion(WorkTask task, byte[] expectedRowVersion)
+        {
+            if (!task.RowVersion.SequenceEqual(expectedRowVersion))
+            {
+                throw new AppException(ErrorCodes.ConcurrencyConflict);
+            }
+        }
+
+        private async Task SaveAsync()
+        {
+            try
+            {
+                await _taskRepository.SaveChangesAsync();
+            }
+            catch (ConcurrencyConflictException)
+            {
+                throw new AppException(ErrorCodes.ConcurrencyConflict);
+            }
+        }
+
+        private DateOnly Today()
+        {
+            return DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime + VietnamOffset);
+        }
+
+        // SRS 8.1: trường sắp xếp ngoài danh sách cho phép → 400
+        private static TaskSortField ParseSortField(string sortBy)
+        {
+            return sortBy.ToLowerInvariant() switch
+            {
+                "duedate" => TaskSortField.DueDate,
+                "priority" => TaskSortField.Priority,
+                "createdat" => TaskSortField.CreatedAt,
+                "title" => TaskSortField.Title,
+                _ => throw new AppException(ErrorCodes.ValidationError, "Trường sắp xếp không hợp lệ")
+            };
+        }
+
+        private static bool ParseDescending(string sortDir)
+        {
+            return sortDir.ToLowerInvariant() switch
+            {
+                "asc" => false,
+                "desc" => true,
+                _ => throw new AppException(ErrorCodes.ValidationError, "Chiều sắp xếp phải là asc hoặc desc")
+            };
+        }
+
+        private static string ToETag(byte[] rowVersion)
+        {
+            return $"\"{Convert.ToBase64String(rowVersion)}\"";
+        }
+
+        // BR-TSK-05
+        private static bool IsOverdue(WorkTask task, DateOnly today)
+        {
+            return task.DueDate != null
+                && task.Status is not (WorkTaskStatus.Done or WorkTaskStatus.Cancelled)
+                && today > task.DueDate;
+        }
+
+        // BR-GEN-03
+        private static string DisplayName(AppUser user)
+        {
+            if (user.IsAnonymized)
+            {
+                return "Người dùng đã xóa";
+            }
+            return user.IsActive ? user.FullName : $"{user.FullName} (đã vô hiệu)";
+        }
+
+        private static TaskUserDTO ToUserDTO(AppUser user)
+        {
+            return new TaskUserDTO { Id = user.Id, FullName = DisplayName(user) };
+        }
+
+        private static TaskListItemDTO ToListItemDTO(WorkTask task, DateOnly today)
+        {
+            return new TaskListItemDTO
+            {
+                Id = task.Id,
+                Title = task.Title,
+                ProjectId = task.ProjectId,
+                ProjectName = task.Project?.Name,
+                Assignee = ToUserDTO(task.Assignee),
+                DueDate = task.DueDate,
+                Priority = task.Priority,
+                Status = task.Status,
+                Progress = task.Progress,
+                IsOverdue = IsOverdue(task, today)
+            };
+        }
+
+        private static TaskDTO ToDTO(WorkTask task, int userId, bool isAdmin, DateOnly today)
+        {
+            var archived = task.Project is { IsArchived: true };
+            var canEdit = !archived
+                && task.Status is not (WorkTaskStatus.Done or WorkTaskStatus.Cancelled)
+                && (IsAssigner(task, userId) || IsProjectLead(task, userId) || isAdmin);
+            var canDelete = !archived
+                && (task.Status is WorkTaskStatus.Todo or WorkTaskStatus.Cancelled)
+                && (IsAssigner(task, userId) || isAdmin);
+
+            return new TaskDTO
+            {
+                Id = task.Id,
+                Title = task.Title,
+                Description = task.Description,
+                ProjectId = task.ProjectId,
+                ProjectName = task.Project?.Name,
+                MeetingId = task.MeetingId,
+                Assigner = ToUserDTO(task.Assigner),
+                Assignee = ToUserDTO(task.Assignee),
+                StartDate = task.StartDate,
+                DueDate = task.DueDate,
+                Priority = task.Priority,
+                Status = task.Status,
+                Progress = task.Progress,
+                RequireApproval = task.RequireApproval,
+                CompletedAt = task.CompletedAt,
+                CancelReason = task.CancelReason,
+                IsOverdue = IsOverdue(task, today),
+                CreatedAt = task.CreatedAt,
+                AllowedTransitions = GetAllowedTransitions(task, userId, isAdmin),
+                CanEdit = canEdit,
+                CanDelete = canDelete
+            };
+        }
+    }
+}

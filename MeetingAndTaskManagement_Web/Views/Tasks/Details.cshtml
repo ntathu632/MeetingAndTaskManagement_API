@@ -1,0 +1,109 @@
+@using MeetingAndTaskManagement_Contracts.Enums
+@using MeetingAndTaskManagement_Web.Models.Meetings
+@using MeetingAndTaskManagement_Web.Models.Tasks
+@model TaskDetailsViewModel
+@{
+    var task = Model.Task;
+    ViewData["Title"] = task.Title;
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small mb-2">
+        <li class="breadcrumb-item"><a asp-action="Index">Công việc</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Chi tiết</li>
+    </ol>
+</nav>
+
+<div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+    <h1 class="h4 mb-0 text-break">@task.Title</h1>
+    <span class="badge @TaskLabels.StatusBadge(task.Status)">@TaskLabels.Status(task.Status)</span>
+    <span class="badge @TaskLabels.PriorityBadge(task.Priority)">@TaskLabels.Priority(task.Priority)</span>
+    @if (task.IsOverdue)
+    {
+        <span class="badge bg-danger">Quá hạn</span>
+    }
+</div>
+<div class="text-muted mb-3">Hạn chót: @TaskLabels.Date(task.DueDate) · Tiến độ: @task.Progress%</div>
+
+@if (task.Status == WorkTaskStatus.Cancelled && !string.IsNullOrWhiteSpace(task.CancelReason))
+{
+    <div class="alert alert-dark">Công việc đã hủy. Lý do: @task.CancelReason</div>
+}
+
+@if (task.CanEdit || task.CanDelete)
+{
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        @if (task.CanEdit)
+        {
+            <a class="btn btn-outline-secondary" asp-action="Edit" asp-route-id="@task.Id">Sửa thông tin</a>
+        }
+        @if (task.CanDelete)
+        {
+            <a class="btn btn-outline-danger" asp-action="Delete" asp-route-id="@task.Id">Xóa</a>
+        }
+    </div>
+}
+
+@if (task.AllowedTransitions.Count > 0)
+{
+    <div class="card mb-3">
+        <div class="card-header fw-semibold">Đổi trạng thái</div>
+        <div class="card-body">
+            <form asp-action="ChangeStatus" asp-route-id="@task.Id" method="post" class="row g-2">
+                <input type="hidden" name="eTag" value="@Model.ETag" />
+                <div class="col-12 col-md-4">
+                    <label for="status" class="form-label">Chuyển sang</label>
+                    <select id="status" name="status" class="form-select">
+                        @foreach (var status in task.AllowedTransitions)
+                        {
+                            <option value="@status">@TaskLabels.Status(status)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12 col-md-5">
+                    <label for="reason" class="form-label">Lý do</label>
+                    <input id="reason" name="reason" class="form-control" maxlength="500" autocomplete="off" />
+                    <div class="form-text">Bắt buộc khi hủy công việc hoặc mở lại công việc đã hoàn thành.</div>
+                </div>
+                <div class="col-12 col-md-3 d-grid align-self-start" style="margin-top: 2rem">
+                    <button type="submit" class="btn btn-outline-primary">Đổi trạng thái</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+<div class="card mb-3">
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-3">Người giao</dt>
+            <dd class="col-sm-9">@task.Assigner.FullName</dd>
+            <dt class="col-sm-3">Người được giao</dt>
+            <dd class="col-sm-9">@task.Assignee.FullName</dd>
+            @if (task.ProjectName != null)
+            {
+                <dt class="col-sm-3">Dự án</dt>
+                <dd class="col-sm-9"><a asp-controller="Projects" asp-action="Details" asp-route-id="@task.ProjectId">@task.ProjectName</a></dd>
+            }
+            <dt class="col-sm-3">Ngày bắt đầu</dt>
+            <dd class="col-sm-9">@TaskLabels.Date(task.StartDate)</dd>
+            <dt class="col-sm-3">Hạn chót</dt>
+            <dd class="col-sm-9">@TaskLabels.Date(task.DueDate)</dd>
+            @if (task.RequireApproval)
+            {
+                <dt class="col-sm-3">Duyệt</dt>
+                <dd class="col-sm-9">Người giao duyệt khi hoàn thành</dd>
+            }
+            @if (task.CompletedAt is { } completedAt)
+            {
+                <dt class="col-sm-3">Hoàn thành lúc</dt>
+                <dd class="col-sm-9">@VietnamTime.Date(completedAt) @VietnamTime.Time(completedAt)</dd>
+            }
+            @if (!string.IsNullOrWhiteSpace(task.Description))
+            {
+                <dt class="col-sm-3">Mô tả</dt>
+                <dd class="col-sm-9 text-break" style="white-space: pre-line">@task.Description</dd>
+            }
+        </dl>
+    </div>
+</div>

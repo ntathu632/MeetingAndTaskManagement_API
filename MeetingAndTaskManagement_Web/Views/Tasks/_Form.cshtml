@@ -1,0 +1,70 @@
+@using MeetingAndTaskManagement_Contracts.Enums
+@using MeetingAndTaskManagement_Web.Models.Tasks
+@model TaskFormViewModel
+
+<div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+<input type="hidden" asp-for="ETag" />
+<div class="mb-3">
+    <label asp-for="Title" class="form-label"></label>
+    <input asp-for="Title" class="form-control" maxlength="200" autocomplete="off" />
+    <span asp-validation-for="Title" class="text-danger"></span>
+</div>
+<div class="mb-3">
+    <label asp-for="Description" class="form-label"></label>
+    <textarea asp-for="Description" class="form-control" rows="4" maxlength="4000"></textarea>
+    <span asp-validation-for="Description" class="text-danger"></span>
+</div>
+<div class="mb-3">
+    <label asp-for="ProjectId" class="form-label"></label>
+    <select asp-for="ProjectId" asp-items="Model.ProjectOptions" class="form-select">
+        <option value="">Không thuộc dự án nào</option>
+    </select>
+    <span asp-validation-for="ProjectId" class="text-danger"></span>
+    <div class="form-text">Công việc thuộc dự án thì người được giao phải là thành viên dự án.</div>
+</div>
+<div class="mb-3">
+    <label asp-for="AssigneeId" class="form-label"></label>
+    <select asp-for="AssigneeId" asp-items="Model.AssigneeOptions" class="form-select">
+        <option value="">Chọn người được giao</option>
+    </select>
+    <span asp-validation-for="AssigneeId" class="text-danger"></span>
+    <div class="form-text">Công việc không thuộc dự án: giao được cho chính mình hoặc người cùng phòng ban; trưởng phòng giao được cho người trong phòng ban mình quản lý.</div>
+</div>
+<div class="row">
+    <div class="col-12 col-sm-6 mb-3">
+        <label asp-for="StartDate" class="form-label"></label>
+        <input asp-for="StartDate" type="date" class="form-control" />
+        <span asp-validation-for="StartDate" class="text-danger"></span>
+    </div>
+    <div class="col-12 col-sm-6 mb-3">
+        <label asp-for="DueDate" class="form-label"></label>
+        <input asp-for="DueDate" type="date" class="form-control" />
+        <span asp-validation-for="DueDate" class="text-danger"></span>
+    </div>
+</div>
+<div class="mb-3">
+    <label asp-for="Priority" class="form-label"></label>
+    <select asp-for="Priority" class="form-select">
+        @foreach (var priority in Enum.GetValues<TaskPriority>())
+        {
+            <option value="@priority" selected="@(Model.Priority == priority)">@TaskLabels.Priority(priority)</option>
+        }
+    </select>
+</div>
+<div class="form-check mb-3">
+    <input asp-for="RequireApproval" class="form-check-input" />
+    <label asp-for="RequireApproval" class="form-check-label"></label>
+    <div class="form-text">Chỉ bật được khi người được giao khác người giao.</div>
+</div>
+<div class="d-flex flex-column flex-sm-row gap-2">
+    <button type="submit" class="btn btn-primary">Lưu</button>
+    @if (Model.Id is { } taskId)
+    {
+        <a class="btn btn-outline-secondary" asp-action="Details" asp-route-id="@taskId">Hủy</a>
+    }
+    else
+    {
+        <a class="btn btn-outline-secondary" asp-action="Index">Hủy</a>
+    }
+</div>
