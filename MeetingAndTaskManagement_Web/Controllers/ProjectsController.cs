@@ -56,7 +56,8 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 return NotFound();
             }
 
-            return View(new ProjectDetailsViewModel { Project = result.Value, ETag = result.ETag ?? string.Empty });
+            var progress = await _apiClient.GetAsync<ProjectProgressDTO>($"projects/{id}/progress");
+            return View(new ProjectDetailsViewModel { Project = result.Value, Progress = progress, ETag = result.ETag ?? string.Empty });
         }
 
         // FR-PRJ-01: chỉ Manager và Admin; API vẫn kiểm tra lại

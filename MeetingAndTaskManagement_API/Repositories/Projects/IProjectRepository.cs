@@ -32,6 +32,10 @@ namespace MeetingAndTaskManagement_API.Repositories.Projects
         // Có theo dõi thay đổi, kèm thành viên (và người dùng)
         Task<Project?> GetTrackedByIdAsync(int id);
         Task<List<AppUser>> GetUsersByIdsAsync(IReadOnlyCollection<int> ids);
+        // BR-PRJ-03: người này còn công việc chưa Done, Cancelled trong dự án với vai trò người được giao
+        Task<bool> HasOpenTasksAssignedToAsync(int projectId, int userId);
+        // BR-PRJ-04: số công việc của dự án theo trạng thái; trạng thái không có công việc thì không có trong kết quả
+        Task<Dictionary<WorkTaskStatus, int>> CountTasksByStatusAsync(int projectId);
         void Add(Project project);
         void RemoveMember(ProjectMember member);
         Task SaveChangesAsync();

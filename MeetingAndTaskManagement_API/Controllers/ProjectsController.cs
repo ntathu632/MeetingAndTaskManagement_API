@@ -74,6 +74,13 @@ namespace MeetingAndTaskManagement_API.Controllers
             return RespondWith(await _projectService.SetArchivedAsync(id, GetUserId(), IsAdmin(), GetExpectedRowVersion(), archived: false));
         }
 
+        // FR-PRJ-06
+        [HttpGet("{id:int}/progress")]
+        public async Task<ActionResult<ProjectProgressDTO>> GetProgress(int id)
+        {
+            return Ok(await _projectService.GetProgressAsync(id, GetUserId(), IsAdmin()));
+        }
+
         // FR-PRJ-04
         [HttpGet("{id:int}/members")]
         public async Task<ActionResult<List<ProjectMemberDTO>>> GetMembers(int id)

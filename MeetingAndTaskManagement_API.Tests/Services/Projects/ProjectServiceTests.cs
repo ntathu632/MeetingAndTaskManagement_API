@@ -441,6 +441,64 @@ namespace MeetingAndTaskManagement_API.Tests.Services.Projects
             Assert.Equal(ActivityActions.AdminOverride, Assert.Single(activityLog.Entries).Action);
         }
 
+        [Fact]
+        public async Task RemoveMember_WithOpenTasks_IsRejected_ButAllowedOnceTheyAreClosed()
+        {
+            var repository = NewRepository();
+            repository.OpenTaskAssignments.Add((1, MemberId));
+            var service = NewService(repository);
+
+            await AssertErrorAsync(ErrorCodes.MemberHasOpenTasks, () => service.RemoveMemberAsync(1, LeadId, false, MemberId));
+            repository.OpenTaskAssignments.Clear();
+            await service.RemoveMemberAsync(1, LeadId, false, MemberId);
+
+            var members = await service.GetMembersAsync(1, LeadId, false);
+            Assert.DoesNotContain(members, m => m.UserId == MemberId);
+        }
+
+        [Fact]
+        public async Task GetProgress_CountsEveryStatus_AndIgnoresCancelledInThePercentage()
+        {
+            var repository = NewRepository();
+            repository.TaskCounts[1] = new Dictionary<WorkTaskStatus, int>
+            {
+                [WorkTaskStatus.Done] = 2,
+                [WorkTaskStatus.InProgress] = 1,
+                [WorkTaskStatus.Todo] = 2,
+                [WorkTaskStatus.Cancelled] = 3
+            };
+            var service = NewService(repository);
+
+            var progress = await service.GetProgressAsync(1, MemberId, false);
+
+            Assert.Equal(8, progress.TotalTasks);
+            Assert.Equal(0, progress.CountsByStatus[WorkTaskStatus.Review]);
+            Assert.Equal(40, progress.PercentComplete);
+        }
+
+        [Fact]
+        public async Task GetProgress_RoundsToWholeNumber_AndIsZeroWithoutTasks()
+        {
+            var repository = NewRepository();
+            repository.TaskCounts[1] = new Dictionary<WorkTaskStatus, int> { [WorkTaskStatus.Done] = 1, [WorkTaskStatus.Todo] = 2 };
+            repository.TaskCounts[2] = new Dictionary<WorkTaskStatus, int> { [WorkTaskStatus.Cancelled] = 4 };
+            var service = NewService(repository);
+
+            Assert.Equal(33, (await service.GetProgressAsync(1, LeadId, false)).PercentComplete);
+            Assert.Equal(0, (await service.GetProgressAsync(2, LeadId, false)).PercentComplete);
+        }
+
+        [Fact]
+        public async Task GetProgress_ByNonMember_IsNotFound_ButAdminCanView()
+        {
+            var service = NewService(NewRepository());
+
+            await AssertErrorAsync(ErrorCodes.NotFound, () => service.GetProgressAsync(1, OutsiderId, false));
+            var progress = await service.GetProgressAsync(1, AdminId, true);
+
+            Assert.Equal(0, progress.TotalTasks);
+        }
+
         private class FakeProjectRepository : IProjectRepository
         {
             private readonly List<AppUser> _users;
@@ -497,6 +555,19 @@ namespace MeetingAndTaskManagement_API.Tests.Services.Projects
             public Task<List<AppUser>> GetUsersByIdsAsync(IReadOnlyCollection<int> ids)
             {
                 return Task.FromResult(_users.Where(u => ids.Contains(u.Id)).ToList());
+            }
+
+            public HashSet<(int ProjectId, int UserId)> OpenTaskAssignments { get; } = new();
+            public Dictionary<int, Dictionary<WorkTaskStatus, int>> TaskCounts { get; } = new();
+
+            public Task<bool> HasOpenTasksAssignedToAsync(int projectId, int userId)
+            {
+                return Task.FromResult(OpenTaskAssignments.Contains((projectId, userId)));
+            }
+
+            public Task<Dictionary<WorkTaskStatus, int>> CountTasksByStatusAsync(int projectId)
+            {
+                return Task.FromResult(TaskCounts.GetValueOrDefault(projectId) ?? new Dictionary<WorkTaskStatus, int>());
             }
 
             public void Add(Project project)

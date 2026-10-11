@@ -42,6 +42,7 @@ namespace MeetingAndTaskManagement_Contracts.Errors
         public const string MeetingWarnings = "MEETING_WARNINGS";
         public const string ProjectArchived = "PROJECT_ARCHIVED";
         public const string LastProjectLead = "LAST_PROJECT_LEAD";
+        public const string MemberHasOpenTasks = "MEMBER_HAS_OPEN_TASKS";
         public const string AssigneeOutOfScope = "ASSIGNEE_OUT_OF_SCOPE";
         public const string TaskClosed = "TASK_CLOSED";
         public const string TaskNotDeletable = "TASK_NOT_DELETABLE";

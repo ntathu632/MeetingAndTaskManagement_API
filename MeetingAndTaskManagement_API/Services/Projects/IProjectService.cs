@@ -15,6 +15,7 @@ namespace MeetingAndTaskManagement_API.Services.Projects
         Task<ProjectGetResult> UpdateAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, SaveProjectRequestDTO request);
         Task<ProjectGetResult> ChangeStatusAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, ProjectStatus status);
         Task<ProjectGetResult> SetArchivedAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, bool archived);
+        Task<ProjectProgressDTO> GetProgressAsync(int id, int userId, bool isAdmin);
         Task<List<ProjectMemberDTO>> GetMembersAsync(int id, int userId, bool isAdmin);
         Task<List<ProjectMemberDTO>> AddMembersAsync(int id, int userId, bool isAdmin, AddProjectMembersRequestDTO request);
         Task<List<ProjectMemberDTO>> ChangeMemberRoleAsync(int id, int userId, bool isAdmin, int memberUserId, ProjectRole role);

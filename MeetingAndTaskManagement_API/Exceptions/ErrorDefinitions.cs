@@ -46,6 +46,7 @@ namespace MeetingAndTaskManagement_API.Exceptions
             [ErrorCodes.MeetingWarnings] = (StatusCodes.Status409Conflict, "Cuộc họp có cảnh báo cần xác nhận"),
             [ErrorCodes.ProjectArchived] = (StatusCodes.Status409Conflict, "Dự án đã lưu trữ"),
             [ErrorCodes.LastProjectLead] = (StatusCodes.Status409Conflict, "Dự án phải có ít nhất một trưởng dự án"),
+            [ErrorCodes.MemberHasOpenTasks] = (StatusCodes.Status409Conflict, "Thành viên còn công việc chưa hoàn thành trong dự án"),
             [ErrorCodes.AssigneeOutOfScope] = (StatusCodes.Status403Forbidden, "Bạn không thể giao việc cho người này"),
             [ErrorCodes.TaskClosed] = (StatusCodes.Status409Conflict, "Công việc đã hoàn thành hoặc đã hủy"),
             [ErrorCodes.TaskNotDeletable] = (StatusCodes.Status409Conflict, "Chỉ xóa được công việc Cần làm hoặc Đã hủy"),

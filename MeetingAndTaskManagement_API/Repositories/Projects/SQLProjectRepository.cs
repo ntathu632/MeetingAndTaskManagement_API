@@ -1,6 +1,7 @@
 using MeetingAndTaskManagement_API.Data;
 using MeetingAndTaskManagement_API.Models.Domain;
 using MeetingAndTaskManagement_API.Repositories.Meetings;
+using MeetingAndTaskManagement_Contracts.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace MeetingAndTaskManagement_API.Repositories.Projects
@@ -70,6 +71,24 @@ namespace MeetingAndTaskManagement_API.Repositories.Projects
         public Task<List<AppUser>> GetUsersByIdsAsync(IReadOnlyCollection<int> ids)
         {
             return _dbContext.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).ToListAsync();
+        }
+
+        public Task<bool> HasOpenTasksAssignedToAsync(int projectId, int userId)
+        {
+            return _dbContext.Tasks.AnyAsync(t => t.ProjectId == projectId
+                && t.AssigneeId == userId
+                && t.Status != WorkTaskStatus.Done
+                && t.Status != WorkTaskStatus.Cancelled);
+        }
+
+        public async Task<Dictionary<WorkTaskStatus, int>> CountTasksByStatusAsync(int projectId)
+        {
+            var counts = await _dbContext.Tasks.AsNoTracking()
+                .Where(t => t.ProjectId == projectId)
+                .GroupBy(t => t.Status)
+                .Select(g => new { Status = g.Key, Count = g.Count() })
+                .ToListAsync();
+            return counts.ToDictionary(c => c.Status, c => c.Count);
         }
 
         public void Add(Project project)

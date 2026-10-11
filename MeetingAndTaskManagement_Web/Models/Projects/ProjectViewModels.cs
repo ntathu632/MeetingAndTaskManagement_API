@@ -59,6 +59,7 @@ namespace MeetingAndTaskManagement_Web.Models.Projects
     public class ProjectDetailsViewModel
     {
         public ProjectDTO Project { get; set; } = null!;
+        public ProjectProgressDTO Progress { get; set; } = new();
         public string ETag { get; set; } = string.Empty;
     }
 

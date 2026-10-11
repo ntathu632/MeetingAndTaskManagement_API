@@ -150,6 +150,27 @@ namespace MeetingAndTaskManagement_API.Services.Projects
             return await GetAsync(id, userId, isAdmin);
         }
 
+        // FR-PRJ-06, BR-PRJ-04: thành viên và Admin xem được
+        public async Task<ProjectProgressDTO> GetProgressAsync(int id, int userId, bool isAdmin)
+        {
+            var project = await _projectRepository.GetByIdAsync(id);
+            if (project == null || !CanView(project, userId, isAdmin))
+            {
+                throw new AppException(ErrorCodes.NotFound);
+            }
+
+            var counts = await _projectRepository.CountTasksByStatusAsync(id);
+            var countsByStatus = Enum.GetValues<WorkTaskStatus>().ToDictionary(status => status, status => counts.GetValueOrDefault(status));
+            var total = countsByStatus.Values.Sum();
+            var denominator = total - countsByStatus[WorkTaskStatus.Cancelled];
+            return new ProjectProgressDTO
+            {
+                TotalTasks = total,
+                CountsByStatus = countsByStatus,
+                PercentComplete = denominator == 0 ? 0 : (int)Math.Round(countsByStatus[WorkTaskStatus.Done] * 100.0 / denominator, MidpointRounding.AwayFromZero)
+            };
+        }
+
         // FR-PRJ-04: thành viên và Admin xem được danh sách
         public async Task<List<ProjectMemberDTO>> GetMembersAsync(int id, int userId, bool isAdmin)
         {
@@ -229,7 +250,7 @@ namespace MeetingAndTaskManagement_API.Services.Projects
             return await GetMembersAsync(id, userId, isAdmin);
         }
 
-        // FR-PRJ-04, BR-PRJ-03. Chưa làm: không bớt được thành viên còn công việc mở (MEMBER_HAS_OPEN_TASKS), cần bảng Tasks
+        // FR-PRJ-04, BR-PRJ-03: không bớt trưởng dự án cuối cùng, không bớt thành viên còn công việc mở
         public async Task RemoveMemberAsync(int id, int userId, bool isAdmin, int memberUserId)
         {
             var project = await LoadForManageAsync(id, userId, isAdmin);
@@ -238,6 +259,10 @@ namespace MeetingAndTaskManagement_API.Services.Projects
                 ?? throw new AppException(ErrorCodes.NotFound);
 
             EnsureAnotherActiveLead(project, member);
+            if (await _projectRepository.HasOpenTasksAssignedToAsync(id, memberUserId))
+            {
+                throw new AppException(ErrorCodes.MemberHasOpenTasks);
+            }
 
             _projectRepository.RemoveMember(member);
             await SaveAsync();

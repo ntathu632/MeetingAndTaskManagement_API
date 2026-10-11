@@ -1,6 +1,7 @@
 @using MeetingAndTaskManagement_Contracts.Enums
 @using MeetingAndTaskManagement_Web.Models.Meetings
 @using MeetingAndTaskManagement_Web.Models.Projects
+@using MeetingAndTaskManagement_Web.Models.Tasks
 @model ProjectDetailsViewModel
 @{
     var project = Model.Project;
@@ -86,6 +87,32 @@
                 <dd class="col-sm-9 text-break" style="white-space: pre-line">@project.Description</dd>
             }
         </dl>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header fw-semibold">Tiến độ</div>
+    <div class="card-body">
+        <div class="d-flex justify-content-between small mb-1">
+            <span>@Model.Progress.TotalTasks công việc</span>
+            <span>@Model.Progress.PercentComplete% hoàn thành</span>
+        </div>
+        <div class="progress mb-3" role="progressbar" aria-label="Tiến độ dự án" aria-valuenow="@Model.Progress.PercentComplete" aria-valuemin="0" aria-valuemax="100">
+            <div class="progress-bar bg-success" style="width: @Model.Progress.PercentComplete%"></div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            @foreach (var (status, count) in Model.Progress.CountsByStatus)
+            {
+                <span class="badge @TaskLabels.StatusBadge(status)">@TaskLabels.Status(status): @count</span>
+            }
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-outline-secondary btn-sm" asp-controller="Tasks" asp-action="Index" asp-route-projectId="@project.Id">Xem công việc</a>
+            @if (!project.IsArchived)
+            {
+                <a class="btn btn-outline-primary btn-sm" asp-controller="Tasks" asp-action="Create" asp-route-projectId="@project.Id">Tạo công việc</a>
+            }
+        </div>
     </div>
 </div>
 
