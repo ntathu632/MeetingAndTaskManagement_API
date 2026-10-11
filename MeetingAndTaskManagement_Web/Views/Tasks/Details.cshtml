@@ -44,6 +44,27 @@
     </div>
 }
 
+@if (task.CanReview)
+{
+    <div class="card mb-3 border-warning">
+        <div class="card-header fw-semibold">Công việc đang chờ bạn duyệt</div>
+        <div class="card-body">
+            <form asp-action="Review" asp-route-id="@task.Id" method="post" class="row g-2">
+                <input type="hidden" name="eTag" value="@Model.ETag" />
+                <div class="col-12 col-md-8">
+                    <label for="note" class="form-label">Ghi chú</label>
+                    <input id="note" name="note" class="form-control" maxlength="500" autocomplete="off" />
+                    <div class="form-text">Bắt buộc khi trả lại công việc.</div>
+                </div>
+                <div class="col-12 col-md-4 d-flex flex-wrap gap-2 align-self-start" style="margin-top: 2rem">
+                    <button type="submit" name="approved" value="true" class="btn btn-success">Chấp nhận</button>
+                    <button type="submit" name="approved" value="false" class="btn btn-outline-danger">Trả lại</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
 @if (task.AllowedTransitions.Count > 0)
 {
     <div class="card mb-3">

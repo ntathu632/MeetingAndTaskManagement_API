@@ -13,6 +13,7 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
         Task<TaskGetResult> CreateAsync(int userId, bool isAdmin, SaveTaskRequestDTO request);
         Task<TaskGetResult> UpdateAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, SaveTaskRequestDTO request);
         Task<TaskGetResult> ChangeStatusAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, ChangeTaskStatusRequestDTO request);
+        Task<TaskGetResult> ReviewAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, ReviewTaskRequestDTO request);
         Task DeleteAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion);
     }
 }

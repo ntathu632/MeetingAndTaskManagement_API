@@ -203,7 +203,7 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
             return await GetAsync(id, userId, isAdmin);
         }
 
-        // FR-TSK-04, BR-TSK-02, BR-TSK-03, bảng 6.14. Chưa làm: T5, T6 (duyệt, FR-TSK-05) và thông báo
+        // FR-TSK-04, BR-TSK-02, BR-TSK-03, bảng 6.14. T5, T6 (duyệt) làm ở ReviewAsync. Chưa làm: thông báo
         public async Task<TaskGetResult> ChangeStatusAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, ChangeTaskStatusRequestDTO request)
         {
             var task = await LoadForWriteAsync(id, userId, isAdmin);
@@ -247,6 +247,43 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
             task.Status = target;
             await SaveAsync();
             await LogOverrideAsync(adminOverride, userId, task.Id, $"Đổi trạng thái công việc từ {oldStatus} sang {target}");
+
+            return await GetAsync(id, userId, isAdmin);
+        }
+
+        // FR-TSK-05, bảng 6.14 T5, T6: chỉ người giao duyệt, Admin không duyệt thay (mục 3). Chưa làm: thông báo TASK_REVIEWED
+        public async Task<TaskGetResult> ReviewAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, ReviewTaskRequestDTO request)
+        {
+            var task = await LoadForWriteAsync(id, userId, isAdmin);
+            if (!IsAssigner(task, userId))
+            {
+                throw new AppException(ErrorCodes.Forbidden);
+            }
+            EnsureRowVersion(task, expectedRowVersion);
+            if (task.Status != WorkTaskStatus.Review)
+            {
+                throw new AppException(ErrorCodes.InvalidStatusTransition);
+            }
+
+            var approved = request.Approved!.Value;
+            if (!approved && request.Note == null)
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Vui lòng nhập lý do trả lại");
+            }
+
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            var target = approved ? WorkTaskStatus.Done : WorkTaskStatus.InProgress;
+            Record(task, userId, TaskHistoryField.Status, task.Status.ToString(), target.ToString(), request.Note, now);
+
+            // BR-TSK-03
+            if (approved)
+            {
+                Record(task, userId, TaskHistoryField.Progress, task.Progress.ToString(), "100", null, now);
+                task.Progress = 100;
+                task.CompletedAt = now;
+            }
+            task.Status = target;
+            await SaveAsync();
 
             return await GetAsync(id, userId, isAdmin);
         }
@@ -385,8 +422,8 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
             Forbidden
         }
 
-        // Bảng 6.14. Trưởng dự án và Admin có quyền như người giao ở T1, T2, T4, T8, T9, T10. T5, T6 (duyệt) chưa làm nên
-        // Review → Done và người giao đưa Review → InProgress đều bị từ chối
+        // Bảng 6.14. Trưởng dự án và Admin có quyền như người giao ở T1, T2, T4, T8, T9, T10. T5, T6 (duyệt) đi qua ReviewAsync nên
+        // ở đây Review → Done và người giao đưa Review → InProgress đều bị từ chối
         private static TransitionResult EvaluateTransition(WorkTask task, WorkTaskStatus target, bool isAssignee, bool isAssignerLike)
         {
             var assigneeOrAssigner = isAssignee || isAssignerLike;
@@ -599,6 +636,7 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
             var canDelete = !archived
                 && (task.Status is WorkTaskStatus.Todo or WorkTaskStatus.Cancelled)
                 && (IsAssigner(task, userId) || isAdmin);
+            var canReview = !archived && task.Status == WorkTaskStatus.Review && IsAssigner(task, userId);
 
             return new TaskDTO
             {
@@ -622,7 +660,8 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
                 CreatedAt = task.CreatedAt,
                 AllowedTransitions = GetAllowedTransitions(task, userId, isAdmin),
                 CanEdit = canEdit,
-                CanDelete = canDelete
+                CanDelete = canDelete,
+                CanReview = canReview
             };
         }
     }

@@ -501,7 +501,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services.Tasks
         }
 
         [Fact]
-        public async Task ChangeStatus_FromReview_AssigneeCanWithdraw_ButApprovalIsNotSupportedYet()
+        public async Task ChangeStatus_FromReview_AssigneeCanWithdraw_ButApprovalGoesThroughReview()
         {
             var context = new Context();
             context.Repository.Seed(NewTask(1, WorkTaskStatus.Review, requireApproval: true), NewTask(2, WorkTaskStatus.Review, requireApproval: true));
@@ -511,6 +511,81 @@ namespace MeetingAndTaskManagement_API.Tests.Services.Tasks
             await AssertErrorAsync(ErrorCodes.Forbidden, () => context.Service.ChangeStatusAsync(2, AssignerId, false, RowVersion, Status(WorkTaskStatus.InProgress)));
 
             Assert.Equal(WorkTaskStatus.InProgress, withdrawn.Task.Status);
+        }
+
+        // ----- Duyệt công việc (FR-TSK-05, bảng 6.14 T5, T6) -----
+
+        private static ReviewTaskRequestDTO Approve(bool approved, string? note = null) => new() { Approved = approved, Note = note };
+
+        [Fact]
+        public async Task Review_Approve_MakesTaskDone_WithProgress100_AndCompletedAt()
+        {
+            var context = new Context();
+            var task = NewTask(1, WorkTaskStatus.Review, requireApproval: true);
+            task.Progress = 60;
+            context.Repository.Seed(task);
+
+            var result = await context.Service.ReviewAsync(1, AssignerId, false, RowVersion, Approve(true));
+
+            Assert.Equal(WorkTaskStatus.Done, result.Task.Status);
+            Assert.Equal(100, result.Task.Progress);
+            Assert.Equal(Now.UtcDateTime, result.Task.CompletedAt);
+            Assert.Contains(context.Repository.Histories, h => h.Field == TaskHistoryField.Status && h.OldValue == "Review" && h.NewValue == "Done");
+            Assert.Contains(context.Repository.Histories, h => h.Field == TaskHistoryField.Progress && h.OldValue == "60" && h.NewValue == "100");
+        }
+
+        [Fact]
+        public async Task Review_Return_NeedsNote_AndSendsTaskBackToInProgress()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, WorkTaskStatus.Review, requireApproval: true));
+
+            await AssertErrorAsync(ErrorCodes.ValidationError, () => context.Service.ReviewAsync(1, AssignerId, false, RowVersion, Approve(false)));
+            var result = await context.Service.ReviewAsync(1, AssignerId, false, RowVersion, Approve(false, "Thiếu số liệu quý 3"));
+
+            Assert.Equal(WorkTaskStatus.InProgress, result.Task.Status);
+            Assert.Null(result.Task.CompletedAt);
+            var history = context.Repository.Histories.Single(h => h.Field == TaskHistoryField.Status);
+            Assert.Equal("Thiếu số liệu quý 3", history.Note);
+        }
+
+        [Fact]
+        public async Task Review_OnlyTheAssignerMayReview_NotTheAssigneeProjectLeadOrAdmin()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, WorkTaskStatus.Review, projectId: 1, requireApproval: true));
+
+            await AssertErrorAsync(ErrorCodes.Forbidden, () => context.Service.ReviewAsync(1, AssigneeId, false, RowVersion, Approve(true)));
+            await AssertErrorAsync(ErrorCodes.Forbidden, () => context.Service.ReviewAsync(1, ProjectLeadId, false, RowVersion, Approve(true)));
+            await AssertErrorAsync(ErrorCodes.Forbidden, () => context.Service.ReviewAsync(1, AdminId, true, RowVersion, Approve(true)));
+            await AssertErrorAsync(ErrorCodes.NotFound, () => context.Service.ReviewAsync(1, ParticipantId, false, RowVersion, Approve(true)));
+        }
+
+        [Fact]
+        public async Task Review_WhenNotInReview_StaleVersion_OrArchivedProject_IsRejected()
+        {
+            var context = new Context();
+            context.Repository.Seed(
+                NewTask(1, WorkTaskStatus.InProgress, requireApproval: true),
+                NewTask(2, WorkTaskStatus.Review, requireApproval: true),
+                NewTask(3, WorkTaskStatus.Review, projectId: 2, requireApproval: true));
+
+            await AssertErrorAsync(ErrorCodes.InvalidStatusTransition, () => context.Service.ReviewAsync(1, AssignerId, false, RowVersion, Approve(true)));
+            await AssertErrorAsync(ErrorCodes.ConcurrencyConflict,
+                () => context.Service.ReviewAsync(2, AssignerId, false, new byte[] { 9, 9, 9, 9, 9, 9, 9, 9 }, Approve(true)));
+            await AssertErrorAsync(ErrorCodes.ProjectArchived, () => context.Service.ReviewAsync(3, AssignerId, false, RowVersion, Approve(true)));
+        }
+
+        [Fact]
+        public async Task Get_CanReview_IsTrueOnlyForTheAssignerWhileInReview()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, WorkTaskStatus.Review, requireApproval: true), NewTask(2, WorkTaskStatus.InProgress, requireApproval: true));
+
+            Assert.True((await context.Service.GetAsync(1, AssignerId, false)).Task.CanReview);
+            Assert.False((await context.Service.GetAsync(1, AssigneeId, false)).Task.CanReview);
+            Assert.False((await context.Service.GetAsync(1, AdminId, true)).Task.CanReview);
+            Assert.False((await context.Service.GetAsync(2, AssignerId, false)).Task.CanReview);
         }
 
         [Fact]

@@ -67,6 +67,13 @@ namespace MeetingAndTaskManagement_API.Controllers
             return RespondWith(await _taskService.ChangeStatusAsync(id, GetUserId(), IsAdmin(), GetExpectedRowVersion(), request));
         }
 
+        // FR-TSK-05: bắt buộc If-Match
+        [HttpPost("{id:int}/review")]
+        public async Task<ActionResult<TaskDTO>> Review(int id, ReviewTaskRequestDTO request)
+        {
+            return RespondWith(await _taskService.ReviewAsync(id, GetUserId(), IsAdmin(), GetExpectedRowVersion(), request));
+        }
+
         private bool IsAdmin() => User.IsInRole(nameof(Role.Admin));
 
         // Trả 200 kèm chi tiết công việc và ETag mới

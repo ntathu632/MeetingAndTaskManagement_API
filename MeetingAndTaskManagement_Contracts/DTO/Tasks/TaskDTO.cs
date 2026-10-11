@@ -35,6 +35,8 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Tasks
         public List<WorkTaskStatus> AllowedTransitions { get; set; } = new();
         public bool CanEdit { get; set; }
         public bool CanDelete { get; set; }
+        // Người giao được chấp nhận hoặc trả lại khi công việc đang Chờ duyệt (FR-TSK-05)
+        public bool CanReview { get; set; }
     }
 
     // Một dòng của GET /tasks

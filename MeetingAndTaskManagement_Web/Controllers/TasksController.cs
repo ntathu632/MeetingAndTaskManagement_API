@@ -203,6 +203,21 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 "Đã đổi trạng thái công việc");
         }
 
+        // FR-TSK-05
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public Task<IActionResult> Review(int id, bool? approved, string? note, string? eTag)
+        {
+            if (approved == null || string.IsNullOrEmpty(eTag))
+            {
+                return Task.FromResult<IActionResult>(RedirectToAction(nameof(Details), new { id }));
+            }
+
+            return RunAsync(id,
+                () => _apiClient.PostAsync<TaskDTO>($"tasks/{id}/review", new ReviewTaskRequestDTO { Approved = approved, Note = note }, eTag),
+                approved.Value ? "Đã chấp nhận công việc" : "Đã trả lại công việc");
+        }
+
         // Trang xác nhận: không dùng hộp thoại của trình duyệt để dùng được tốt trên điện thoại
         [HttpGet]
         public async Task<IActionResult> Delete(int id)
