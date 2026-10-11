@@ -11,7 +11,7 @@ namespace MeetingAndTaskManagement_API.Services.Auth
         public const int MinLength = 8;
         public const int MaxLength = 64;
 
-        private const string SystemName = "mtms";
+        private const string SystemName = "cadence";
         // Thông tin ngắn hơn mức này (sau khi chuẩn hóa) không kiểm tra để tránh chặn nhầm
         private const int MinPersonalInfoLength = 4;
 
@@ -43,7 +43,7 @@ namespace MeetingAndTaskManagement_API.Services.Auth
             }
             if (ContainsPersonalInfo(user, password))
             {
-                return Fail("PasswordContainsPersonalInfo", "Mật khẩu không được chứa email, họ tên của bạn hoặc chữ \"mtms\"");
+                return Fail("PasswordContainsPersonalInfo", "Mật khẩu không được chứa email, họ tên của bạn hoặc chữ \"cadence\"");
             }
 
             return Task.FromResult(IdentityResult.Success);
