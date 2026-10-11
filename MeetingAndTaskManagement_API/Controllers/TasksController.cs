@@ -38,6 +38,13 @@ namespace MeetingAndTaskManagement_API.Controllers
             return CreatedAtAction(nameof(Get), new { id = result.Task.Id }, result.Task);
         }
 
+        // FR-TSK-07: không có projectId là bảng "việc của tôi"
+        [HttpGet("board")]
+        public async Task<ActionResult<TaskBoardDTO>> GetBoard([FromQuery] int? projectId)
+        {
+            return Ok(await _taskService.GetBoardAsync(GetUserId(), IsAdmin(), projectId));
+        }
+
         // FR-TSK-08, 09
         [HttpGet("{id:int}")]
         public async Task<ActionResult<TaskDTO>> Get(int id)
@@ -72,6 +79,13 @@ namespace MeetingAndTaskManagement_API.Controllers
         public async Task<ActionResult<TaskDTO>> Review(int id, ReviewTaskRequestDTO request)
         {
             return RespondWith(await _taskService.ReviewAsync(id, GetUserId(), IsAdmin(), GetExpectedRowVersion(), request));
+        }
+
+        // FR-TSK-17: không cần If-Match (SRS 8.1)
+        [HttpPatch("{id:int}/position")]
+        public async Task<ActionResult<TaskDTO>> Move(int id, MoveTaskRequestDTO request)
+        {
+            return RespondWith(await _taskService.MoveAsync(id, GetUserId(), IsAdmin(), request));
         }
 
         private bool IsAdmin() => User.IsInRole(nameof(Role.Admin));

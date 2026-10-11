@@ -588,6 +588,154 @@ namespace MeetingAndTaskManagement_API.Tests.Services.Tasks
             Assert.False((await context.Service.GetAsync(2, AssignerId, false)).Task.CanReview);
         }
 
+        // ----- Bảng Kanban (FR-TSK-07, FR-TSK-17) -----
+
+        private static WorkTask Card(int id, WorkTaskStatus status, double sortOrder, int? projectId = null, int assigneeId = AssigneeId)
+        {
+            var task = NewTask(id, status, projectId, assigneeId: assigneeId);
+            task.SortOrder = sortOrder;
+            return task;
+        }
+
+        private static int[] CardIds(TaskBoardDTO board, WorkTaskStatus status)
+        {
+            return board.Columns.Single(c => c.Status == status).Tasks.Select(t => t.Id).ToArray();
+        }
+
+        [Fact]
+        public async Task Board_Mine_HasFourColumns_OrderedBySortOrder_WithoutCancelledOrOthersTasks()
+        {
+            var context = new Context();
+            context.Repository.Seed(
+                Card(1, WorkTaskStatus.Todo, 3),
+                Card(2, WorkTaskStatus.Todo, 1),
+                Card(3, WorkTaskStatus.InProgress, 2),
+                Card(4, WorkTaskStatus.Cancelled, 4),
+                Card(5, WorkTaskStatus.Todo, 2, assigneeId: OtherDepartmentId));
+
+            var board = await context.Service.GetBoardAsync(AssigneeId, false, null);
+
+            Assert.Equal(
+                new[] { WorkTaskStatus.Todo, WorkTaskStatus.InProgress, WorkTaskStatus.Review, WorkTaskStatus.Done },
+                board.Columns.Select(c => c.Status));
+            Assert.Equal(new[] { 2, 1 }, CardIds(board, WorkTaskStatus.Todo));
+            Assert.Equal(new[] { 3 }, CardIds(board, WorkTaskStatus.InProgress));
+            Assert.Empty(CardIds(board, WorkTaskStatus.Done));
+            Assert.Null(board.ProjectId);
+        }
+
+        [Fact]
+        public async Task Board_Card_CarriesETag_AllowedTransitions_AndOverdueFlag()
+        {
+            var context = new Context();
+            var late = Card(1, WorkTaskStatus.InProgress, 1);
+            late.DueDate = new DateOnly(2026, 10, 11);
+            context.Repository.Seed(late);
+
+            var board = await context.Service.GetBoardAsync(AssigneeId, false, null);
+
+            var card = board.Columns.Single(c => c.Status == WorkTaskStatus.InProgress).Tasks.Single();
+            Assert.True(card.IsOverdue);
+            Assert.Equal(new[] { WorkTaskStatus.Todo, WorkTaskStatus.Done }, card.AllowedTransitions);
+            Assert.Equal($"\"{Convert.ToBase64String(RowVersion)}\"", card.ETag);
+        }
+
+        [Fact]
+        public async Task Board_ByProject_ShowsProjectTasks_ToMembersAndAdmin_ButNotToOutsiders()
+        {
+            var context = new Context();
+            context.Repository.Seed(Card(1, WorkTaskStatus.Todo, 1, projectId: 1), Card(2, WorkTaskStatus.Todo, 2));
+
+            var forMember = await context.Service.GetBoardAsync(ProjectMemberId, false, 1);
+            var forAdmin = await context.Service.GetBoardAsync(AdminId, true, 1);
+            await AssertErrorAsync(ErrorCodes.NotFound, () => context.Service.GetBoardAsync(OtherDepartmentId, false, 1));
+            await AssertErrorAsync(ErrorCodes.NotFound, () => context.Service.GetBoardAsync(AssigneeId, false, 99));
+
+            Assert.Equal("Dự án A", forMember.ProjectName);
+            Assert.Equal(new[] { 1 }, CardIds(forMember, WorkTaskStatus.Todo));
+            Assert.Equal(new[] { 1 }, CardIds(forAdmin, WorkTaskStatus.Todo));
+        }
+
+        [Fact]
+        public async Task Board_Column_IsCappedAt100Cards_ButReportsTheTotal()
+        {
+            var context = new Context();
+            context.Repository.Seed(Enumerable.Range(1, 105).Select(i => Card(i, WorkTaskStatus.Todo, i)).ToArray());
+
+            var board = await context.Service.GetBoardAsync(AssigneeId, false, null);
+
+            var column = board.Columns.Single(c => c.Status == WorkTaskStatus.Todo);
+            Assert.Equal(TaskBoardDTO.MaxCardsPerColumn, column.Tasks.Count);
+            Assert.Equal(105, column.TotalItems);
+        }
+
+        [Fact]
+        public async Task Move_AfterAnotherCard_PlacesTheTaskBetweenThatCardAndTheNext()
+        {
+            var context = new Context();
+            context.Repository.Seed(Card(1, WorkTaskStatus.Todo, 1), Card(2, WorkTaskStatus.Todo, 2), Card(3, WorkTaskStatus.Todo, 3));
+
+            await context.Service.MoveAsync(3, AssigneeId, false, new MoveTaskRequestDTO { AfterTaskId = 1 });
+            var board = await context.Service.GetBoardAsync(AssigneeId, false, null);
+
+            Assert.Equal(new[] { 1, 3, 2 }, CardIds(board, WorkTaskStatus.Todo));
+        }
+
+        [Fact]
+        public async Task Move_ToTheTop_OrToTheEnd_OfTheColumn()
+        {
+            var context = new Context();
+            context.Repository.Seed(Card(1, WorkTaskStatus.Todo, 1), Card(2, WorkTaskStatus.Todo, 2), Card(3, WorkTaskStatus.Todo, 3));
+
+            await context.Service.MoveAsync(3, AssigneeId, false, new MoveTaskRequestDTO());
+            await context.Service.MoveAsync(1, AssigneeId, false, new MoveTaskRequestDTO { AfterTaskId = 2 });
+            var board = await context.Service.GetBoardAsync(AssigneeId, false, null);
+
+            Assert.Equal(new[] { 3, 2, 1 }, CardIds(board, WorkTaskStatus.Todo));
+        }
+
+        [Fact]
+        public async Task Move_OnlyCardOfTheColumn_ToTheTop_KeepsItsSortOrder()
+        {
+            var context = new Context();
+            context.Repository.Seed(Card(1, WorkTaskStatus.Todo, 7));
+
+            await context.Service.MoveAsync(1, AssigneeId, false, new MoveTaskRequestDTO());
+
+            Assert.Equal(7, context.Repository.Tasks.Single().SortOrder);
+        }
+
+        [Fact]
+        public async Task Move_RejectsItself_AnotherColumn_UnknownOrInvisibleCard()
+        {
+            var context = new Context();
+            context.Repository.Seed(
+                Card(1, WorkTaskStatus.Todo, 1),
+                Card(2, WorkTaskStatus.InProgress, 2),
+                Card(3, WorkTaskStatus.Todo, 3, assigneeId: OtherDepartmentId));
+            context.Repository.Tasks.Single(t => t.Id == 3).AssignerId = OtherDepartmentId;
+            await context.Repository.SaveChangesAsync();
+
+            await AssertErrorAsync(ErrorCodes.ValidationError, () => context.Service.MoveAsync(1, AssigneeId, false, new MoveTaskRequestDTO { AfterTaskId = 1 }));
+            await AssertErrorAsync(ErrorCodes.ValidationError, () => context.Service.MoveAsync(1, AssigneeId, false, new MoveTaskRequestDTO { AfterTaskId = 2 }));
+            await AssertErrorAsync(ErrorCodes.ValidationError, () => context.Service.MoveAsync(1, AssigneeId, false, new MoveTaskRequestDTO { AfterTaskId = 99 }));
+            await AssertErrorAsync(ErrorCodes.ValidationError, () => context.Service.MoveAsync(1, AssigneeId, false, new MoveTaskRequestDTO { AfterTaskId = 3 }));
+        }
+
+        [Fact]
+        public async Task Move_ByOutsider_IsNotFound_InArchivedProject_IsRejected_AndAdminOutsideTheTaskIsLogged()
+        {
+            var context = new Context();
+            context.Repository.Seed(Card(1, WorkTaskStatus.Todo, 1), Card(2, WorkTaskStatus.Todo, 2, projectId: 2));
+
+            await AssertErrorAsync(ErrorCodes.NotFound, () => context.Service.MoveAsync(1, ParticipantId, false, new MoveTaskRequestDTO()));
+            await AssertErrorAsync(ErrorCodes.ProjectArchived, () => context.Service.MoveAsync(2, AssigneeId, false, new MoveTaskRequestDTO()));
+            await context.Service.MoveAsync(1, AdminId, true, new MoveTaskRequestDTO());
+
+            var entry = Assert.Single(context.ActivityLog.Entries);
+            Assert.Equal(ActivityActions.AdminOverride, entry.Action);
+        }
+
         [Fact]
         public async Task ChangeStatus_InArchivedProject_StaleVersion_AndByAdminOutsideTheTask()
         {
@@ -745,6 +893,33 @@ namespace MeetingAndTaskManagement_API.Tests.Services.Tasks
             {
                 LastCriteria = criteria;
                 return Task.FromResult((new List<WorkTask>(), 0));
+            }
+
+            // Giống truy vấn thật ở phần phạm vi (dự án hoặc việc được giao), trạng thái, thứ tự và giới hạn số thẻ;
+            // quyền xem theo BR-TSK-06 thuộc về câu SQL nên không mô phỏng ở đây
+            public Task<(List<WorkTask> Items, int TotalItems)> GetBoardColumnAsync(TaskBoardCriteria criteria)
+            {
+                var column = Tasks
+                    .Where(t => !t.IsDeleted && t.Status == criteria.Status)
+                    .Where(t => criteria.ProjectId != null ? t.ProjectId == criteria.ProjectId : t.AssigneeId == criteria.UserId)
+                    .OrderBy(t => t.SortOrder)
+                    .ThenBy(t => t.Id)
+                    .ToList();
+                return Task.FromResult((column.Take(criteria.MaxCards).ToList(), column.Count));
+            }
+
+            public Task<double?> GetFirstSortOrderAsync(WorkTaskStatus status, int excludedTaskId)
+            {
+                return Task.FromResult(Tasks
+                    .Where(t => !t.IsDeleted && t.Status == status && t.Id != excludedTaskId)
+                    .Min(t => (double?)t.SortOrder));
+            }
+
+            public Task<double?> GetNextSortOrderAsync(WorkTaskStatus status, double sortOrder, int excludedTaskId)
+            {
+                return Task.FromResult(Tasks
+                    .Where(t => !t.IsDeleted && t.Status == status && t.Id != excludedTaskId && t.SortOrder > sortOrder)
+                    .Min(t => (double?)t.SortOrder));
             }
 
             public Task<WorkTask?> GetByIdAsync(int id)

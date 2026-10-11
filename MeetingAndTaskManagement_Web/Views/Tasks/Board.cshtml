@@ -1,0 +1,104 @@
+@using MeetingAndTaskManagement_Contracts.DTO.Tasks
+@using MeetingAndTaskManagement_Contracts.Enums
+@using MeetingAndTaskManagement_Web.Models.Tasks
+@model TaskBoardViewModel
+@{
+    var board = Model.Board;
+    ViewData["Title"] = "Bảng Kanban";
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h4 mb-0">Bảng Kanban</h1>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-secondary" asp-action="Index" asp-route-projectId="@board.ProjectId">Dạng danh sách</a>
+        <a class="btn btn-primary" asp-action="Create" asp-route-projectId="@board.ProjectId">Tạo công việc</a>
+    </div>
+</div>
+
+<form method="get" asp-action="Board" class="row g-2 mb-3">
+    <div class="col-8 col-sm-6 col-lg-4">
+        <label for="projectId" class="visually-hidden">Dự án</label>
+        <select id="projectId" name="projectId" class="form-select">
+            <option value="">Việc của tôi</option>
+            @foreach (var option in Model.ProjectOptions)
+            {
+                <option value="@option.Value" selected="@(board.ProjectId?.ToString() == option.Value)">@option.Text</option>
+            }
+            @* Dự án đã lưu trữ không có trong danh sách chọn nhưng vẫn xem được bảng *@
+            @if (board.ProjectId != null && Model.ProjectOptions.All(o => o.Value != board.ProjectId.ToString()))
+            {
+                <option value="@board.ProjectId" selected>@board.ProjectName</option>
+            }
+        </select>
+    </div>
+    <div class="col-4 col-sm-3 col-lg-2 d-grid">
+        <button type="submit" class="btn btn-outline-primary">Xem</button>
+    </div>
+</form>
+
+<p class="text-muted small">Kéo thẻ sang cột khác để đổi trạng thái, kéo lên xuống trong cột để sắp thứ tự. Trên điện thoại: nhấn giữ thẻ rồi kéo.</p>
+
+<div id="boardMessage" class="alert alert-danger d-none" role="alert"></div>
+
+@Html.AntiForgeryToken()
+
+<div class="row g-3 task-board" id="taskBoard">
+    @foreach (var column in board.Columns)
+    {
+        <div class="col-12 col-md-6 col-xl-3">
+            <section class="task-board-column" aria-label="@TaskLabels.Status(column.Status)">
+                <header class="d-flex align-items-center justify-content-between mb-2">
+                    <h2 class="h6 mb-0">@TaskLabels.Status(column.Status)</h2>
+                    <span class="badge @TaskLabels.StatusBadge(column.Status)" data-column-count>@column.TotalItems</span>
+                </header>
+                @if (column.TotalItems > column.Tasks.Count)
+                {
+                    <p class="small text-muted mb-2">Đang hiện @column.Tasks.Count thẻ đầu trong @column.TotalItems công việc.</p>
+                }
+                <div class="task-board-cards" data-status="@column.Status" data-status-label="@TaskLabels.Status(column.Status)">
+                    @foreach (var card in column.Tasks)
+                    {
+                        <article class="task-card" data-task-id="@card.Id" data-etag="@card.ETag"
+                                 data-allowed="@string.Join(',', card.AllowedTransitions)">
+                            <a class="fw-semibold text-decoration-none text-break" asp-action="Details" asp-route-id="@card.Id">@card.Title</a>
+                            <div class="d-flex flex-wrap gap-1 mt-1">
+                                <span class="badge @TaskLabels.PriorityBadge(card.Priority)">@TaskLabels.Priority(card.Priority)</span>
+                                <span class="badge bg-danger @(card.IsOverdue ? "" : "d-none")" data-overdue>Quá hạn</span>
+                                <span class="badge bg-warning text-dark @(card.CanReview ? "" : "d-none")" data-review>Chờ bạn duyệt</span>
+                            </div>
+                            <div class="small text-muted mt-1">
+                                @card.Assignee.FullName · Hạn: @TaskLabels.Date(card.DueDate) · <span data-progress>@card.Progress</span>%
+                            </div>
+                        </article>
+                    }
+                </div>
+            </section>
+        </div>
+    }
+</div>
+
+@* Mở lại công việc đã hoàn thành phải có lý do (bảng 6.14 T9) *@
+<div class="modal fade" id="reasonModal" tabindex="-1" aria-labelledby="reasonModalTitle" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="reasonModalTitle">Mở lại công việc</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <label for="reasonInput" class="form-label">Lý do mở lại</label>
+                <input id="reasonInput" class="form-control" maxlength="500" autocomplete="off" />
+                <div class="invalid-feedback">Vui lòng nhập lý do.</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+                <button type="button" class="btn btn-primary" id="reasonConfirm">Mở lại</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/sortablejs/Sortable.min.js"></script>
+    <script src="~/js/task-board.js" asp-append-version="true"></script>
+}

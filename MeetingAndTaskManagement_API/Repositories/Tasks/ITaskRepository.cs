@@ -32,8 +32,23 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
         int Page,
         int PageSize);
 
+    // Một cột của bảng Kanban. Không có ProjectId: công việc người dùng được giao
+    public record TaskBoardCriteria(
+        int UserId,
+        bool IsAdmin,
+        IReadOnlyCollection<int> ManagedDepartmentIds,
+        int? ProjectId,
+        WorkTaskStatus Status,
+        int MaxCards);
+
     public interface ITaskRepository
     {
+        // Xếp theo SortOrder; kèm người được giao và dự án (và thành viên)
+        Task<(List<WorkTask> Items, int TotalItems)> GetBoardColumnAsync(TaskBoardCriteria criteria);
+        // SortOrder nhỏ nhất của cột, không tính công việc excludedTaskId; null khi cột không còn công việc nào khác
+        Task<double?> GetFirstSortOrderAsync(WorkTaskStatus status, int excludedTaskId);
+        // SortOrder nhỏ nhất lớn hơn sortOrder trong cột, không tính công việc excludedTaskId
+        Task<double?> GetNextSortOrderAsync(WorkTaskStatus status, double sortOrder, int excludedTaskId);
         // Kèm người được giao và dự án
         Task<(List<WorkTask> Items, int TotalItems)> SearchAsync(TaskSearchCriteria criteria);
         // Kèm dự án (và thành viên), người giao, người được giao

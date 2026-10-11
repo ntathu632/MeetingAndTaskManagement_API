@@ -17,19 +17,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
 
         public async Task<(List<WorkTask> Items, int TotalItems)> SearchAsync(TaskSearchCriteria criteria)
         {
-            var query = _dbContext.Tasks.AsNoTracking().AsQueryable();
-
-            // BR-TSK-06: người giao, người được giao, thành viên dự án, người tham dự cuộc họp nguồn, người quản lý phòng ban của người được giao
-            if (!criteria.IsAdmin)
-            {
-                var userId = criteria.UserId;
-                var managedIds = criteria.ManagedDepartmentIds;
-                query = query.Where(t => t.AssigneeId == userId
-                    || t.AssignerId == userId
-                    || (t.ProjectId != null && t.Project!.Members.Any(m => m.UserId == userId))
-                    || (t.MeetingId != null && _dbContext.MeetingParticipants.Any(p => p.MeetingId == t.MeetingId && p.UserId == userId))
-                    || (t.Assignee.DepartmentId != null && managedIds.Contains(t.Assignee.DepartmentId.Value)));
-            }
+            var query = VisibleTasks(criteria.UserId, criteria.IsAdmin, criteria.ManagedDepartmentIds);
 
             query = criteria.Scope switch
             {
@@ -95,6 +83,56 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
                 .ToListAsync();
 
             return (items, totalItems);
+        }
+
+        public async Task<(List<WorkTask> Items, int TotalItems)> GetBoardColumnAsync(TaskBoardCriteria criteria)
+        {
+            var query = VisibleTasks(criteria.UserId, criteria.IsAdmin, criteria.ManagedDepartmentIds)
+                .Where(t => t.Status == criteria.Status);
+            query = criteria.ProjectId != null
+                ? query.Where(t => t.ProjectId == criteria.ProjectId)
+                : query.Where(t => t.AssigneeId == criteria.UserId);
+
+            var totalItems = await query.CountAsync();
+            var items = await query
+                .OrderBy(t => t.SortOrder)
+                .ThenBy(t => t.Id)
+                .Take(criteria.MaxCards)
+                .Include(t => t.Assignee)
+                .Include(t => t.Project).ThenInclude(p => p!.Members)
+                .ToListAsync();
+
+            return (items, totalItems);
+        }
+
+        public Task<double?> GetFirstSortOrderAsync(WorkTaskStatus status, int excludedTaskId)
+        {
+            return _dbContext.Tasks
+                .Where(t => t.Status == status && t.Id != excludedTaskId)
+                .MinAsync(t => (double?)t.SortOrder);
+        }
+
+        public Task<double?> GetNextSortOrderAsync(WorkTaskStatus status, double sortOrder, int excludedTaskId)
+        {
+            return _dbContext.Tasks
+                .Where(t => t.Status == status && t.Id != excludedTaskId && t.SortOrder > sortOrder)
+                .MinAsync(t => (double?)t.SortOrder);
+        }
+
+        // BR-TSK-06: người giao, người được giao, thành viên dự án, người tham dự cuộc họp nguồn, người quản lý phòng ban của người được giao
+        private IQueryable<WorkTask> VisibleTasks(int userId, bool isAdmin, IReadOnlyCollection<int> managedIds)
+        {
+            var query = _dbContext.Tasks.AsNoTracking().AsQueryable();
+            if (isAdmin)
+            {
+                return query;
+            }
+
+            return query.Where(t => t.AssigneeId == userId
+                || t.AssignerId == userId
+                || (t.ProjectId != null && t.Project!.Members.Any(m => m.UserId == userId))
+                || (t.MeetingId != null && _dbContext.MeetingParticipants.Any(p => p.MeetingId == t.MeetingId && p.UserId == userId))
+                || (t.Assignee.DepartmentId != null && managedIds.Contains(t.Assignee.DepartmentId.Value)));
         }
 
         public Task<WorkTask?> GetByIdAsync(int id)

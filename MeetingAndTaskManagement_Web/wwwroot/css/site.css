@@ -116,3 +116,37 @@ body {
 .meeting-tabs .nav-link {
   padding: 0.4rem 0.9rem;
 }
+
+/* Bảng Kanban: điện thoại xếp bốn cột theo chiều dọc, máy tính bảng hai cột, máy tính bốn cột (lưới của Bootstrap) */
+.task-board-column {
+  background-color: #f1f3f5;
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  height: 100%;
+}
+
+/* Cột trống vẫn phải đủ cao để thả thẻ vào */
+.task-board-cards {
+  min-height: 4rem;
+}
+
+.task-card {
+  background-color: #fff;
+  border: 1px solid #dee2e6;
+  border-radius: 0.375rem;
+  padding: 0.6rem 0.75rem;
+  margin-bottom: 0.5rem;
+  cursor: grab;
+  /* Nhấn giữ để kéo trên màn hình cảm ứng: không bôi đen chữ, không mở menu của trình duyệt */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.task-card-ghost {
+  opacity: 0.4;
+}
+
+.task-board-busy .task-card {
+  cursor: progress;
+}

@@ -203,6 +203,74 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 "Đã đổi trạng thái công việc");
         }
 
+        // SCR-16 (FR-TSK-07): không chọn dự án là bảng "việc của tôi"
+        public async Task<IActionResult> Board(int? projectId)
+        {
+            try
+            {
+                var url = projectId == null ? "tasks/board" : $"tasks/board?projectId={projectId}";
+                return View(new TaskBoardViewModel
+                {
+                    Board = await _apiClient.GetAsync<TaskBoardDTO>(url),
+                    ProjectOptions = await GetProjectOptionsAsync()
+                });
+            }
+            catch (ApiException exception) when (exception.Status == StatusCodes.Status404NotFound)
+            {
+                return NotFound();
+            }
+        }
+
+        // SRS 9.3: kéo thẻ sang cột khác (FR-TSK-04, 07)
+        [HttpPost("/ajax/tasks/{id:int}/status")]
+        [ValidateAntiForgeryToken]
+        public Task<IActionResult> AjaxChangeStatus(int id, [FromBody] TaskStatusAjaxRequest request)
+        {
+            if (!Enum.TryParse<WorkTaskStatus>(request.Status, out var status) || !Enum.IsDefined(status) || string.IsNullOrEmpty(request.ETag))
+            {
+                return Task.FromResult<IActionResult>(BadRequest(new { message = "Thiếu trạng thái hoặc phiên bản dữ liệu" }));
+            }
+
+            return RunAjaxAsync(() => _apiClient.PatchWithETagAsync<TaskDTO>(
+                $"tasks/{id}/status", new ChangeTaskStatusRequestDTO { Status = status, Reason = request.Reason }, request.ETag));
+        }
+
+        // SRS 9.3: đổi thứ tự thẻ trong cột (FR-TSK-17)
+        [HttpPost("/ajax/tasks/{id:int}/position")]
+        [ValidateAntiForgeryToken]
+        public Task<IActionResult> AjaxMove(int id, [FromBody] TaskPositionAjaxRequest request)
+        {
+            return RunAjaxAsync(() => _apiClient.PatchWithETagAsync<TaskDTO>(
+                $"tasks/{id}/position", new MoveTaskRequestDTO { AfterTaskId = request.AfterTaskId }, null));
+        }
+
+        // Thành công: trạng thái mới của thẻ. Lỗi nghiệp vụ và 404: mã HTTP của API kèm thông báo để thẻ quay về cột cũ
+        private async Task<IActionResult> RunAjaxAsync(Func<Task<ApiResult<TaskDTO>>> action)
+        {
+            try
+            {
+                var result = await action();
+                var task = result.Value;
+                return Json(new
+                {
+                    eTag = result.ETag,
+                    status = task.Status.ToString(),
+                    allowedTransitions = task.AllowedTransitions.Select(s => s.ToString()),
+                    progress = task.Progress,
+                    canReview = task.CanReview,
+                    isOverdue = task.IsOverdue
+                });
+            }
+            catch (ApiException exception) when (exception.Status == StatusCodes.Status404NotFound)
+            {
+                return NotFound(new { message = "Không tìm thấy công việc" });
+            }
+            catch (ApiException exception) when (IsBusinessError(exception))
+            {
+                return StatusCode(exception.Status, new { message = DescribeError(exception) });
+            }
+        }
+
         // FR-TSK-05
         [HttpPost]
         [ValidateAntiForgeryToken]

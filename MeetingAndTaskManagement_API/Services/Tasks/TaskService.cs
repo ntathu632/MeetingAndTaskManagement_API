@@ -18,6 +18,12 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
         // BR-GEN-01: "hôm nay" theo giờ Việt Nam (UTC+7)
         private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
 
+        // FR-TSK-07: bốn cột của bảng Kanban
+        private static readonly WorkTaskStatus[] BoardColumns =
+        {
+            WorkTaskStatus.Todo, WorkTaskStatus.InProgress, WorkTaskStatus.Review, WorkTaskStatus.Done
+        };
+
         private readonly ITaskRepository _taskRepository;
         private readonly IDepartmentService _departmentService;
         private readonly IActivityLogService _activityLogService;
@@ -284,6 +290,70 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
             }
             task.Status = target;
             await SaveAsync();
+
+            return await GetAsync(id, userId, isAdmin);
+        }
+
+        // FR-TSK-07: bảng theo dự án (phải xem được dự án, SRS 3B.2) hoặc "việc của tôi"; công việc Đã hủy không hiện
+        public async Task<TaskBoardDTO> GetBoardAsync(int userId, bool isAdmin, int? projectId)
+        {
+            Project? project = null;
+            if (projectId != null)
+            {
+                project = await _taskRepository.GetProjectAsync(projectId.Value);
+                if (project == null || !(isAdmin || project.Members.Any(m => m.UserId == userId)))
+                {
+                    throw new AppException(ErrorCodes.NotFound);
+                }
+            }
+
+            var managedIds = isAdmin ? new List<int>() : await _departmentService.GetManagedDepartmentIdsAsync(userId);
+            var today = Today();
+            var board = new TaskBoardDTO { ProjectId = project?.Id, ProjectName = project?.Name };
+            foreach (var status in BoardColumns)
+            {
+                var criteria = new TaskBoardCriteria(userId, isAdmin, managedIds, projectId, status, TaskBoardDTO.MaxCardsPerColumn);
+                var (items, totalItems) = await _taskRepository.GetBoardColumnAsync(criteria);
+                board.Columns.Add(new TaskBoardColumnDTO
+                {
+                    Status = status,
+                    TotalItems = totalItems,
+                    Tasks = items.Select(t => ToCardDTO(t, userId, isAdmin, today)).ToList()
+                });
+            }
+
+            return board;
+        }
+
+        // FR-TSK-17: người xem được công việc đổi thứ tự thẻ trong cột (SRS 3B.3). Thứ tự mới nằm giữa thẻ đứng trước và thẻ kế tiếp của cột
+        public async Task<TaskGetResult> MoveAsync(int id, int userId, bool isAdmin, MoveTaskRequestDTO request)
+        {
+            var task = await LoadForWriteAsync(id, userId, isAdmin);
+
+            if (request.AfterTaskId == null)
+            {
+                var first = await _taskRepository.GetFirstSortOrderAsync(task.Status, task.Id);
+                task.SortOrder = first == null ? task.SortOrder : first.Value - 1;
+            }
+            else
+            {
+                var after = request.AfterTaskId == task.Id ? null : await _taskRepository.GetByIdAsync(request.AfterTaskId.Value);
+                if (after == null || !await CanViewAsync(after, userId, isAdmin))
+                {
+                    throw new AppException(ErrorCodes.ValidationError, "Công việc đứng trước không hợp lệ");
+                }
+                if (after.Status != task.Status)
+                {
+                    throw new AppException(ErrorCodes.ValidationError, "Hai công việc phải ở cùng một cột");
+                }
+
+                var next = await _taskRepository.GetNextSortOrderAsync(task.Status, after.SortOrder, task.Id);
+                task.SortOrder = next == null ? after.SortOrder + 1 : (after.SortOrder + next.Value) / 2;
+            }
+
+            var adminOverride = IsAdminOverride(task, userId, isAdmin);
+            await SaveAsync();
+            await LogOverrideAsync(adminOverride, userId, task.Id, "Đổi thứ tự công việc trên bảng Kanban");
 
             return await GetAsync(id, userId, isAdmin);
         }
@@ -627,6 +697,29 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
             };
         }
 
+        private static bool CanReview(WorkTask task, int userId)
+        {
+            return task.Project is not { IsArchived: true } && task.Status == WorkTaskStatus.Review && IsAssigner(task, userId);
+        }
+
+        private static TaskBoardCardDTO ToCardDTO(WorkTask task, int userId, bool isAdmin, DateOnly today)
+        {
+            return new TaskBoardCardDTO
+            {
+                Id = task.Id,
+                Title = task.Title,
+                Assignee = ToUserDTO(task.Assignee),
+                DueDate = task.DueDate,
+                Priority = task.Priority,
+                Progress = task.Progress,
+                IsOverdue = IsOverdue(task, today),
+                RequireApproval = task.RequireApproval,
+                CanReview = CanReview(task, userId),
+                AllowedTransitions = GetAllowedTransitions(task, userId, isAdmin),
+                ETag = ToETag(task.RowVersion)
+            };
+        }
+
         private static TaskDTO ToDTO(WorkTask task, int userId, bool isAdmin, DateOnly today)
         {
             var archived = task.Project is { IsArchived: true };
@@ -636,7 +729,6 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
             var canDelete = !archived
                 && (task.Status is WorkTaskStatus.Todo or WorkTaskStatus.Cancelled)
                 && (IsAssigner(task, userId) || isAdmin);
-            var canReview = !archived && task.Status == WorkTaskStatus.Review && IsAssigner(task, userId);
 
             return new TaskDTO
             {
@@ -661,7 +753,7 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
                 AllowedTransitions = GetAllowedTransitions(task, userId, isAdmin),
                 CanEdit = canEdit,
                 CanDelete = canDelete,
-                CanReview = canReview
+                CanReview = CanReview(task, userId)
             };
         }
     }

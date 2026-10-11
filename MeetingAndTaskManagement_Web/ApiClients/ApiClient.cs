@@ -123,6 +123,19 @@ namespace MeetingAndTaskManagement_Web.ApiClients
             return await ReadAsync<T>(response);
         }
 
+        // Như PatchAsync nhưng trả kèm ETag mới của tài nguyên; eTag null thì không gửi If-Match
+        public async Task<ApiResult<T>> PatchWithETagAsync<T>(string url, object? body, string? eTag)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Patch, url) { Content = JsonContent.Create(body, options: JsonOptions) };
+            if (eTag != null)
+            {
+                request.Headers.TryAddWithoutValidation("If-Match", eTag);
+            }
+            using var response = await _httpClient.SendAsync(request);
+            var value = await ReadAsync<T>(response);
+            return new ApiResult<T>(value, response.Headers.ETag?.ToString());
+        }
+
         private Task<HttpResponseMessage> SendWithETagAsync(HttpMethod method, string url, object? body, string eTag)
         {
             var request = new HttpRequestMessage(method, url) { Content = JsonContent.Create(body, options: JsonOptions) };

@@ -82,6 +82,28 @@ namespace MeetingAndTaskManagement_Web.Models.Tasks
         public string ETag { get; set; } = string.Empty;
     }
 
+    // SCR-16: bảng Kanban theo dự án hoặc "việc của tôi"
+    public class TaskBoardViewModel
+    {
+        public TaskBoardDTO Board { get; set; } = new();
+        public List<SelectListItem> ProjectOptions { get; set; } = new();
+    }
+
+    // Body của POST /ajax/tasks/{id}/status (SRS 9.3)
+    public class TaskStatusAjaxRequest
+    {
+        // Tên trạng thái, ví dụ "InProgress"
+        public string? Status { get; set; }
+        public string? Reason { get; set; }
+        public string? ETag { get; set; }
+    }
+
+    // Body của POST /ajax/tasks/{id}/position (SRS 9.3)
+    public class TaskPositionAjaxRequest
+    {
+        public int? AfterTaskId { get; set; }
+    }
+
     public class TaskDeleteConfirmViewModel
     {
         public int TaskId { get; set; }

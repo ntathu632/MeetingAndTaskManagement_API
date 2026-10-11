@@ -8,7 +8,10 @@
 
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
     <h1 class="h4 mb-0">Công việc</h1>
-    <a class="btn btn-primary" asp-action="Create" asp-route-projectId="@filter.ProjectId">Tạo công việc</a>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-secondary" asp-action="Board" asp-route-projectId="@filter.ProjectId">Bảng Kanban</a>
+        <a class="btn btn-primary" asp-action="Create" asp-route-projectId="@filter.ProjectId">Tạo công việc</a>
+    </div>
 </div>
 
 @* Chọn dự án thì phạm vi chuyển sang "theo dự án", hai tab dưới đây chỉ dùng khi không chọn dự án *@
