@@ -2,6 +2,8 @@ using MeetingAndTaskManagement_API.Exceptions;
 using MeetingAndTaskManagement_API.Models.Domain;
 using MeetingAndTaskManagement_API.Repositories.Meetings;
 using MeetingAndTaskManagement_API.Services.Meetings;
+using MeetingAndTaskManagement_API.Services.Notifications;
+using MeetingAndTaskManagement_API.Tests.Services.Notifications;
 using MeetingAndTaskManagement_Contracts.DTO.Meetings;
 using MeetingAndTaskManagement_Contracts.Enums;
 using MeetingAndTaskManagement_Contracts.Errors;
@@ -38,8 +40,8 @@ namespace MeetingAndTaskManagement_API.Tests.Services
             return new FakeMeetingRepository(users, rooms);
         }
 
-        private static MeetingService NewService(FakeMeetingRepository repository) =>
-            new(repository, new FixedTimeProvider(Now));
+        private static MeetingService NewService(FakeMeetingRepository repository, INotificationService? notifications = null) =>
+            new(repository, new FixedTimeProvider(Now), notifications ?? new RecordingNotificationService());
 
         private static CreateMeetingRequestDTO Request(Action<CreateMeetingRequestDTO>? change = null)
         {
@@ -1089,7 +1091,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         {
             var (repository, _, meeting) = await CreateMeetingAsync();
             // 17:30 UTC ngày 12/10 đã là 00:30 ngày 13/10 ở Việt Nam
-            var lateEvening = new MeetingService(repository, new FixedTimeProvider(new DateTimeOffset(2026, 10, 12, 17, 30, 0, TimeSpan.Zero)));
+            var lateEvening = new MeetingService(repository, new FixedTimeProvider(new DateTimeOffset(2026, 10, 12, 17, 30, 0, TimeSpan.Zero)), new RecordingNotificationService());
 
             // Cuộc họp bắt đầu 16:30 UTC ngày 13/10 = 23:30 ngày 13/10 ở Việt Nam: hôm nay (13/10) đã tới ngày bắt đầu
             meeting.StartTime = new DateTime(2026, 10, 13, 16, 30, 0, DateTimeKind.Utc);
@@ -1559,8 +1561,9 @@ namespace MeetingAndTaskManagement_API.Tests.Services
             {
                 repository.Users.Add(new AppUser { Id = id, FullName = $"U{id}", IsActive = true });
             }
-            await service.AddParticipantsAsync(meeting.Id, OrganizerId, false,
-                AddRequest(users: Enumerable.Range(100, 499).ToArray()));
+            var bulk = AddRequest(users: Enumerable.Range(100, 499).ToArray());
+            bulk.IgnoreWarnings = true;
+            await service.AddParticipantsAsync(meeting.Id, OrganizerId, false, bulk);
 
             var exception = await Assert.ThrowsAsync<AppException>(() =>
                 service.AddParticipantsAsync(meeting.Id, OrganizerId, false, AddRequest(users: new[] { 599, 4 })));
@@ -2254,6 +2257,374 @@ namespace MeetingAndTaskManagement_API.Tests.Services
             Assert.Contains(4, repository.LastBusyQueryUserIds);
         }
 
+        [Fact]
+        public async Task Update_ChangingTime_WithBusyParticipant_Returns409AndSavesNothing_ButIgnoreWarningsSaves()
+        {
+            var (repository, service, meeting) = await CreateMeetingAsync(r => r.Participants = new() { new() { UserId = 4 } });
+            repository.BusyParticipants.Add(Busy(4));
+            var moved = UpdateRequest(r => { r.StartTime = Start.AddHours(1); r.EndTime = Start.AddHours(2); });
+            var originalStart = meeting.StartTime;
+
+            var exception = await FailUpdate(service, meeting, moved);
+            var saved = repository.SaveCount;
+            moved.IgnoreWarnings = true;
+            await Update(service, meeting, moved);
+
+            Assert.Equal(ErrorCodes.MeetingWarnings, exception.Code);
+            var warning = Assert.Single(Warnings(exception));
+            Assert.Equal(MeetingWarningCodes.ParticipantBusy, warning.Code);
+            Assert.Equal(4, warning.UserId);
+            Assert.NotEqual(originalStart, meeting.StartTime);
+            Assert.True(repository.SaveCount > saved);
+        }
+
+        [Fact]
+        public async Task Update_ChangingTime_ChecksEveryoneAndExcludesTheMeetingItself()
+        {
+            var (repository, service, meeting) = await CreateMeetingAsync(r => r.Participants = new() { new() { UserId = 4 } });
+
+            await Update(service, meeting, UpdateRequest(r => { r.StartTime = Start.AddHours(1); r.EndTime = Start.AddHours(2); }));
+
+            Assert.Equal(new[] { 1, 4 }, repository.LastBusyQueryUserIds.OrderBy(id => id));
+            Assert.Equal(meeting.Id, repository.LastBusyExcludeId);
+        }
+
+        [Fact]
+        public async Task Update_ChangingRoomToASmallerOne_WarnsCapacityExceeded()
+        {
+            var repository = NewRepository();
+            for (var id = 100; id < 107; id++)
+            {
+                repository.Users.Add(new AppUser { Id = id, FullName = $"U{id}", IsActive = true });
+            }
+            var service = NewService(repository);
+            await service.CreateAsync(OrganizerId, Request(r =>
+            {
+                r.RoomId = 2;
+                r.Participants = Enumerable.Range(100, 6).Select(id => new MeetingParticipantInputDTO { UserId = id }).ToList();
+            }));
+            var meeting = repository.Meetings.Single();
+            repository.BusyQueries = 0;
+
+            // Chỉ đổi phòng sang S1 (6 chỗ) trong khi có 7 người: không cần kiểm tra ai đang bận
+            var exception = await FailUpdate(service, meeting, UpdateRequest(r => r.RoomId = 1));
+
+            var warning = Assert.Single(Warnings(exception));
+            Assert.Equal(MeetingWarningCodes.CapacityExceeded, warning.Code);
+            Assert.Equal(6, warning.Capacity);
+            Assert.Equal(7, warning.ParticipantCount);
+            Assert.Empty(repository.LastBusyQueryUserIds);
+        }
+
+        [Fact]
+        public async Task Update_NewChair_IsCheckedForBeingBusy_ButTheExistingPeopleAreNot()
+        {
+            var (repository, service, meeting) = await CreateMeetingAsync(r => r.Participants = new() { new() { UserId = 4 } });
+            repository.BusyParticipants.Add(Busy(2));
+            repository.BusyParticipants.Add(Busy(4));
+
+            var exception = await FailUpdate(service, meeting, UpdateRequest(r => r.ChairId = 2));
+
+            var warning = Assert.Single(Warnings(exception));
+            Assert.Equal(2, warning.UserId);
+            Assert.Equal(new[] { 2 }, repository.LastBusyQueryUserIds);
+        }
+
+        [Fact]
+        public async Task Update_WithoutChangingTimeRoomOrPeople_DoesNotCheckWarnings()
+        {
+            var (repository, service, meeting) = await CreateMeetingAsync(r => r.Participants = new() { new() { UserId = 4 } });
+            repository.BusyParticipants.Add(Busy(4));
+            repository.BusyQueries = 0;
+
+            await Update(service, meeting, UpdateRequest(r => r.Description = "Bổ sung mô tả"));
+
+            Assert.Equal(0, repository.BusyQueries);
+        }
+
+        [Fact]
+        public async Task Update_OfADraft_SkipsWarnings()
+        {
+            var (repository, service, meeting) = await CreateMeetingAsync(r => { r.SaveAsDraft = true; r.Participants = new() { new() { UserId = 4 } }; });
+            repository.BusyParticipants.Add(Busy(4));
+
+            await Update(service, meeting, UpdateRequest(r => { r.StartTime = Start.AddHours(1); r.EndTime = Start.AddHours(2); }));
+
+            Assert.Equal(0, repository.BusyQueries);
+        }
+
+        [Fact]
+        public async Task AddParticipants_BusyPerson_Returns409AndAddsNobody_ButIgnoreWarningsAdds()
+        {
+            var (repository, service, meeting) = await CreateMeetingAsync();
+            repository.BusyParticipants.Add(Busy(4));
+            var saved = repository.SaveCount;
+
+            var exception = await Assert.ThrowsAsync<AppException>(() =>
+                service.AddParticipantsAsync(meeting.Id, OrganizerId, false, AddRequest(users: new[] { 4 })));
+            Assert.Equal(saved, repository.SaveCount);
+            var request = AddRequest(users: new[] { 4 });
+            request.IgnoreWarnings = true;
+            await service.AddParticipantsAsync(meeting.Id, OrganizerId, false, request);
+
+            Assert.Equal(ErrorCodes.MeetingWarnings, exception.Code);
+            Assert.Equal(4, Assert.Single(Warnings(exception)).UserId);
+            Assert.Contains(meeting.Participants, p => p.UserId == 4);
+        }
+
+        [Fact]
+        public async Task AddParticipants_OnlyChecksTheNewPeople_AndSkipsDrafts()
+        {
+            var (repository, service, meeting) = await CreateMeetingAsync(r => r.Participants = new() { new() { UserId = 4 } });
+            repository.BusyParticipants.Add(Busy(4));
+
+            await service.AddParticipantsAsync(meeting.Id, OrganizerId, false, AddRequest(users: new[] { 3 }));
+            var queried = repository.LastBusyQueryUserIds.ToList();
+            meeting.Status = MeetingStatus.Draft;
+            repository.BusyQueries = 0;
+            await service.AddParticipantsAsync(meeting.Id, OrganizerId, false, AddRequest(users: new[] { 6 }));
+
+            Assert.Equal(new[] { 3 }, queried);
+            Assert.Equal(0, repository.BusyQueries);
+        }
+
+        [Fact]
+        public async Task AddParticipants_BeyondTheRoomCapacity_WarnsCapacityExceeded()
+        {
+            var repository = NewRepository();
+            for (var id = 100; id < 105; id++)
+            {
+                repository.Users.Add(new AppUser { Id = id, FullName = $"U{id}", IsActive = true });
+            }
+            var service = NewService(repository);
+            await service.CreateAsync(OrganizerId, Request(r =>
+                r.Participants = Enumerable.Range(100, 5).Select(id => new MeetingParticipantInputDTO { UserId = id }).ToList()));
+            var meeting = repository.Meetings.Single();
+
+            var exception = await Assert.ThrowsAsync<AppException>(() =>
+                service.AddParticipantsAsync(meeting.Id, OrganizerId, false, AddRequest(users: new[] { 4 })));
+
+            var warning = Assert.Single(Warnings(exception));
+            Assert.Equal(MeetingWarningCodes.CapacityExceeded, warning.Code);
+            Assert.Equal(7, warning.ParticipantCount);
+        }
+
+        private static async Task<(MeetingService Service, RecordingNotificationService Notifications, Meeting Meeting)> CreateNotifyingMeetingAsync(
+            Action<CreateMeetingRequestDTO>? change = null)
+        {
+            var repository = NewRepository();
+            var notifications = new RecordingNotificationService();
+            var service = NewService(repository, notifications);
+            await service.CreateAsync(OrganizerId, Request(change));
+            notifications.Entries.Clear();
+            return (service, notifications, repository.Meetings.Single());
+        }
+
+        [Fact]
+        public async Task Notify_Create_InvitesEveryParticipant_AndLinksToTheMeeting()
+        {
+            var repository = NewRepository();
+            var notifications = new RecordingNotificationService();
+            var service = NewService(repository, notifications);
+
+            await service.CreateAsync(OrganizerId, Request(r => r.Participants = new() { new() { UserId = 4 } }));
+
+            var meeting = repository.Meetings.Single();
+            var entry = Assert.Single(notifications.Entries);
+            Assert.Equal(NotificationTypes.MeetingInvited, entry.Type);
+            Assert.Equal(new[] { 1, 4 }, entry.RecipientIds.OrderBy(id => id));
+            Assert.Equal(OrganizerId, entry.ActorId);
+            Assert.Equal("Meeting", entry.EntityType);
+            Assert.Equal(meeting.Id, entry.EntityId);
+            Assert.Equal($"/Meetings/Details/{meeting.Id}", entry.Link);
+        }
+
+        [Fact]
+        public async Task Notify_Create_AsDraft_SendsNothing()
+        {
+            var repository = NewRepository();
+            var notifications = new RecordingNotificationService();
+            var service = NewService(repository, notifications);
+
+            await service.CreateAsync(OrganizerId, Request(r => { r.SaveAsDraft = true; r.Participants = new() { new() { UserId = 4 } }; }));
+
+            Assert.Empty(notifications.Entries);
+        }
+
+        [Fact]
+        public async Task Notify_Publish_InvitesEveryParticipant()
+        {
+            var (service, notifications, meeting) = await CreateNotifyingMeetingAsync(r => { r.SaveAsDraft = true; r.Participants = new() { new() { UserId = 4 } }; });
+
+            await Publish(service, meeting);
+
+            var entry = Assert.Single(notifications.Entries);
+            Assert.Equal(NotificationTypes.MeetingInvited, entry.Type);
+            Assert.Equal(new[] { 1, 4 }, entry.RecipientIds.OrderBy(id => id));
+        }
+
+        [Fact]
+        public async Task Notify_Update_SendsMeetingUpdatedToExistingParticipants()
+        {
+            var (service, notifications, meeting) = await CreateNotifyingMeetingAsync(r => r.Participants = new() { new() { UserId = 4 } });
+
+            await Update(service, meeting, UpdateRequest(r => r.Title = "Họp giao ban tuần"));
+
+            var entry = Assert.Single(notifications.Entries);
+            Assert.Equal(NotificationTypes.MeetingUpdated, entry.Type);
+            Assert.Equal(new[] { 1, 4 }, entry.RecipientIds.OrderBy(id => id));
+            Assert.Equal(OrganizerId, entry.ActorId);
+        }
+
+        [Fact]
+        public async Task Notify_Update_WithNothingChanged_SendsNothing()
+        {
+            var (service, notifications, meeting) = await CreateNotifyingMeetingAsync(r => r.Participants = new() { new() { UserId = 4 } });
+
+            await Update(service, meeting, UpdateRequest(r => r.Title = "Họp giao ban"));
+
+            Assert.Empty(notifications.Entries);
+        }
+
+        [Fact]
+        public async Task Notify_Update_NewChair_GetsInvitationInsteadOfUpdate()
+        {
+            var (service, notifications, meeting) = await CreateNotifyingMeetingAsync(r => r.Participants = new() { new() { UserId = 4 } });
+
+            await Update(service, meeting, UpdateRequest(r => r.ChairId = 2));
+
+            var invited = Assert.Single(notifications.Entries, e => e.Type == NotificationTypes.MeetingInvited);
+            var updated = Assert.Single(notifications.Entries, e => e.Type == NotificationTypes.MeetingUpdated);
+            Assert.Equal(new[] { 2 }, invited.RecipientIds);
+            Assert.DoesNotContain(2, updated.RecipientIds);
+            Assert.Contains(4, updated.RecipientIds);
+        }
+
+        [Fact]
+        public async Task Notify_Update_OfADraft_SendsNothing()
+        {
+            var (service, notifications, meeting) = await CreateNotifyingMeetingAsync(r => { r.SaveAsDraft = true; r.Participants = new() { new() { UserId = 4 } }; });
+
+            await Update(service, meeting, UpdateRequest(r => r.Title = "Tiêu đề khác"));
+
+            Assert.Empty(notifications.Entries);
+        }
+
+        [Fact]
+        public async Task Notify_AddParticipants_ByTheOrganizer_InvitesOnlyTheNewPeople()
+        {
+            var (service, notifications, meeting) = await CreateNotifyingMeetingAsync(r => r.Participants = new() { new() { UserId = 4 } });
+
+            await service.AddParticipantsAsync(meeting.Id, OrganizerId, false, AddRequest(users: new[] { 3, 4 }));
+
+            var entry = Assert.Single(notifications.Entries);
+            Assert.Equal(NotificationTypes.MeetingInvited, entry.Type);
+            Assert.Equal(new[] { 3 }, entry.RecipientIds);
+        }
+
+        [Fact]
+        public async Task Notify_AddParticipants_ByAGuest_AlsoTellsTheOrganizer()
+        {
+            var (service, notifications, meeting) = await CreateNotifyingMeetingAsync(r => r.Participants = new() { new() { UserId = 4 } });
+
+            await service.AddParticipantsAsync(meeting.Id, 4, false, AddRequest(users: new[] { 6 }));
+
+            var invited = Assert.Single(notifications.Entries, e => e.Type == NotificationTypes.MeetingInvited);
+            var guestAdded = Assert.Single(notifications.Entries, e => e.Type == NotificationTypes.MeetingGuestAdded);
+            Assert.Equal(new[] { 6 }, invited.RecipientIds);
+            Assert.Equal(new[] { OrganizerId }, guestAdded.RecipientIds);
+            Assert.Equal(4, guestAdded.ActorId);
+            Assert.Contains("Người dự", guestAdded.Message);
+        }
+
+        [Fact]
+        public async Task Notify_AddParticipants_ToADraft_SendsNothing()
+        {
+            var (service, notifications, meeting) = await CreateNotifyingMeetingAsync(r => r.SaveAsDraft = true);
+
+            await service.AddParticipantsAsync(meeting.Id, OrganizerId, false, AddRequest(users: new[] { 3 }));
+
+            Assert.Empty(notifications.Entries);
+        }
+
+        [Fact]
+        public async Task Notify_RemoveParticipant_TellsThePersonRemoved_OnlyWhenScheduled()
+        {
+            var (service, notifications, meeting) = await CreateNotifyingMeetingAsync(r => r.Participants = new() { new() { UserId = 4 }, new() { UserId = 6 } });
+
+            await service.RemoveParticipantAsync(meeting.Id, OrganizerId, false, 4);
+            var scheduled = notifications.Entries.ToList();
+            meeting.Status = MeetingStatus.Draft;
+            notifications.Entries.Clear();
+            await service.RemoveParticipantAsync(meeting.Id, OrganizerId, false, 6);
+
+            var entry = Assert.Single(scheduled);
+            Assert.Equal(NotificationTypes.MeetingRemoved, entry.Type);
+            Assert.Equal(new[] { 4 }, entry.RecipientIds);
+            Assert.Empty(notifications.Entries);
+        }
+
+        [Fact]
+        public async Task Notify_Respond_RequiredParticipantDeclines_TellsTheOrganizerOnce()
+        {
+            var (service, notifications, meeting) = await CreateNotifyingMeetingAsync(r => r.Participants = new() { new() { UserId = 4, IsRequired = true } });
+
+            await service.RespondAsync(meeting.Id, 4, false, Respond(ParticipantResponse.Declined, "Bận"));
+            await service.RespondAsync(meeting.Id, 4, false, Respond(ParticipantResponse.Declined, "Vẫn bận"));
+
+            var entry = Assert.Single(notifications.Entries);
+            Assert.Equal(NotificationTypes.MeetingDeclined, entry.Type);
+            Assert.Equal(new[] { OrganizerId }, entry.RecipientIds);
+            Assert.Equal(4, entry.ActorId);
+            Assert.Contains("Bận", entry.Message);
+        }
+
+        [Fact]
+        public async Task Notify_Respond_OptionalParticipantDeclines_SendsNothing()
+        {
+            var (service, notifications, meeting) = await CreateNotifyingMeetingAsync(r => r.Participants = new() { new() { UserId = 4, IsRequired = false } });
+
+            await service.RespondAsync(meeting.Id, 4, false, Respond(ParticipantResponse.Declined));
+            await service.RespondAsync(meeting.Id, 4, false, Respond(ParticipantResponse.Accepted));
+
+            Assert.Empty(notifications.Entries);
+        }
+
+        [Fact]
+        public async Task Notify_Cancel_TellsEveryParticipantWithTheReason()
+        {
+            var (service, notifications, meeting) = await CreateNotifyingMeetingAsync(r => r.Participants = new() { new() { UserId = 4 } });
+
+            await service.CancelAsync(meeting.Id, OrganizerId, false, meeting.RowVersion, new CancelMeetingRequestDTO { Reason = "Trùng lịch công tác" });
+
+            var entry = Assert.Single(notifications.Entries);
+            Assert.Equal(NotificationTypes.MeetingCancelled, entry.Type);
+            Assert.Equal(new[] { 1, 4 }, entry.RecipientIds.OrderBy(id => id));
+            Assert.Contains("Trùng lịch công tác", entry.Message);
+        }
+
+        [Fact]
+        public async Task Notify_Close_TellsOnlyThoseWhoAcceptedOrWerePresent()
+        {
+            var repository = NewRepository();
+            var notifications = new RecordingNotificationService();
+            var service = NewService(repository, notifications);
+            await service.CreateAsync(OrganizerId, Request(r => r.Participants = new() { new() { UserId = 4 }, new() { UserId = 6 }, new() { UserId = 3 } }));
+            var meeting = repository.Meetings.Single();
+            meeting.StartTime = Now.AddHours(1).UtcDateTime;
+            meeting.EndTime = Now.AddHours(2).UtcDateTime;
+            await service.RespondAsync(meeting.Id, 4, false, Respond(ParticipantResponse.Accepted));
+            await service.StartAsync(meeting.Id, OrganizerId, false, meeting.RowVersion);
+            meeting.Participants.Single(p => p.UserId == 6).Attendance = MeetingAttendance.Present;
+            notifications.Entries.Clear();
+
+            await service.CloseAsync(meeting.Id, OrganizerId, false, meeting.RowVersion);
+
+            var entry = Assert.Single(notifications.Entries);
+            Assert.Equal(NotificationTypes.MeetingClosed, entry.Type);
+            Assert.Equal(new[] { 1, 4, 6 }, entry.RecipientIds.OrderBy(id => id));
+        }
+
         private class FixedTimeProvider : TimeProvider
         {
             private readonly DateTimeOffset _now;
@@ -2279,7 +2650,8 @@ namespace MeetingAndTaskManagement_API.Tests.Services
             private int _lastAgendaItemId;
 
             public List<BusyParticipant> BusyParticipants { get; } = new();
-            public int BusyQueries { get; private set; }
+            public int BusyQueries { get; set; }
+            public int SaveCount { get; private set; }
             public IReadOnlyCollection<int> LastBusyQueryUserIds { get; private set; } = Array.Empty<int>();
             public int? LastBusyExcludeId { get; private set; }
 
@@ -2393,6 +2765,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
 
             public Task SaveChangesAsync()
             {
+                SaveCount++;
                 if (FailNextSaveWithConcurrency)
                 {
                     FailNextSaveWithConcurrency = false;

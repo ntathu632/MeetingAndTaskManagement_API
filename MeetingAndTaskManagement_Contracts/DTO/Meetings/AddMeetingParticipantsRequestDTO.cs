@@ -10,5 +10,8 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Meetings
 
         // Người tham dự khác (mời thêm) chỉ được để false (BR-MTG-17)
         public bool IsRequired { get; set; }
+
+        // true → thêm dù có cảnh báo mềm (PARTICIPANT_BUSY, CAPACITY_EXCEEDED). BR-MTG-04
+        public bool IgnoreWarnings { get; set; }
     }
 }

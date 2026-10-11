@@ -1,6 +1,7 @@
 using MeetingAndTaskManagement_API.Exceptions;
 using MeetingAndTaskManagement_API.Models.Domain;
 using MeetingAndTaskManagement_API.Repositories.Meetings;
+using MeetingAndTaskManagement_API.Services.Notifications;
 using MeetingAndTaskManagement_Contracts.DTO;
 using MeetingAndTaskManagement_Contracts.DTO.Meetings;
 using MeetingAndTaskManagement_Contracts.Enums;
@@ -20,14 +21,16 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
 
         private readonly IMeetingRepository _meetingRepository;
         private readonly TimeProvider _timeProvider;
+        private readonly INotificationService _notificationService;
 
-        public MeetingService(IMeetingRepository meetingRepository, TimeProvider timeProvider)
+        public MeetingService(IMeetingRepository meetingRepository, TimeProvider timeProvider, INotificationService notificationService)
         {
             _meetingRepository = meetingRepository;
             _timeProvider = timeProvider;
+            _notificationService = notificationService;
         }
 
-        // FR-MTG-01, 02, 03, 04, 18, 20, 21. Chưa làm: lặp lại, gắn dự án, thông báo
+        // FR-MTG-01, 02, 03, 04, 18, 20, 21. Chưa làm: lặp lại, gắn dự án
         public async Task<MeetingCreateResult> CreateAsync(int organizerId, CreateMeetingRequestDTO request)
         {
             var prepared = await PrepareNewMeetingAsync(organizerId, request);
@@ -52,6 +55,11 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
                 await _meetingRepository.SaveChangesAsync();
                 return meeting.Id;
             });
+
+            if (meeting.Status == MeetingStatus.Scheduled)
+            {
+                await NotifyInvitedAsync(meeting, meeting.Participants.Select(p => p.UserId), organizerId);
+            }
 
             return new MeetingCreateResult(
                 new MeetingCreatedDTO { Id = meeting.Id, OccurrenceCount = 1, Status = meeting.Status },
@@ -133,10 +141,11 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
 
         private sealed record PreparedMeeting(Meeting Meeting);
 
-        // BR-MTG-04: ném 409 MEETING_WARNINGS kèm danh sách nếu có cảnh báo
-        private async Task EnsureNoWarningsAsync(Meeting meeting, int? excludeMeetingId)
+        // BR-MTG-04: ném 409 MEETING_WARNINGS kèm danh sách nếu có cảnh báo.
+        // busyScope: chỉ kiểm tra "đang bận" cho những người này (thêm người); bỏ trống = mọi người tham dự
+        private async Task EnsureNoWarningsAsync(Meeting meeting, int? excludeMeetingId, IReadOnlyCollection<int>? busyScope = null)
         {
-            var warnings = await BuildWarningsAsync(meeting, excludeMeetingId);
+            var warnings = await BuildWarningsAsync(meeting, excludeMeetingId, busyScope);
             if (warnings.Count > 0)
             {
                 throw new AppException(ErrorCodes.MeetingWarnings, extensions: new Dictionary<string, object?> { ["warnings"] = warnings });
@@ -145,13 +154,14 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
 
         // BR-MTG-04: (a) PARTICIPANT_BUSY – người tham dự (phản hồi ≠ Declined) đang có cuộc họp khác Scheduled/InProgress giao nhau;
         // (b) CAPACITY_EXCEEDED – có phòng và số người tham dự (phản hồi ≠ Declined) lớn hơn sức chứa
-        private async Task<List<MeetingWarningDTO>> BuildWarningsAsync(Meeting meeting, int? excludeMeetingId)
+        private async Task<List<MeetingWarningDTO>> BuildWarningsAsync(Meeting meeting, int? excludeMeetingId, IReadOnlyCollection<int>? busyScope = null)
         {
             var warnings = new List<MeetingWarningDTO>();
             var attending = meeting.Participants.Where(p => p.Response != ParticipantResponse.Declined).ToList();
 
             var busy = await _meetingRepository.FindBusyParticipantsAsync(
-                attending.Select(p => p.UserId).ToList(), meeting.StartTime, meeting.EndTime, excludeMeetingId);
+                attending.Where(p => busyScope == null || busyScope.Contains(p.UserId)).Select(p => p.UserId).ToList(),
+                meeting.StartTime, meeting.EndTime, excludeMeetingId);
             if (busy.Count > 0)
             {
                 var names = (await _meetingRepository.GetUsersByIdsAsync(busy.Select(b => b.UserId).ToList())).ToDictionary(u => u.Id);
@@ -182,7 +192,7 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
             return warnings;
         }
 
-        // FR-MTG-07, 21. Chỉ phạm vi "buổi này" (chưa có chuỗi lặp). Chưa làm: cảnh báo mềm, thông báo, gắn dự án
+        // FR-MTG-07, 21. Chỉ phạm vi "buổi này" (chưa có chuỗi lặp). Chưa làm: gắn dự án
         public async Task<MeetingGetResult> UpdateAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, UpdateMeetingRequestDTO request)
         {
             var meeting = await LoadForManageAsync(id, userId, isAdmin, organizerOnly: false);
@@ -200,6 +210,17 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
             var chairId = request.ChairId!.Value;
             var timeChanged = start != meeting.StartTime || end != meeting.EndTime;
             var roomChanged = request.RoomId != meeting.RoomId;
+            // BR-MTG-06: đổi bất kỳ trường nào trong danh sách thì báo MEETING_UPDATED (phải so sánh trước khi gán giá trị mới)
+            var detailsChanged = timeChanged || roomChanged
+                || meeting.Title != request.Title
+                || meeting.Description != request.Description
+                || meeting.Type != type
+                || meeting.OnlineLink != request.OnlineLink
+                || meeting.ChairId != chairId
+                || meeting.SecretaryId != request.SecretaryId
+                || meeting.IsPrivate != request.IsPrivate
+                || meeting.GuestsCanInviteOthers != request.GuestsCanInviteOthers;
+            var previousParticipantIds = meeting.Participants.Select(p => p.UserId).ToHashSet();
 
             // BR-MTG-01: giới hạn "từ bây giờ" chỉ áp dụng khi đổi thời gian, để sửa tiêu đề của cuộc họp đã quá giờ vẫn được
             ValidateTime(start, end, now, checkWindow: meeting.Status == MeetingStatus.Scheduled && timeChanged);
@@ -239,6 +260,11 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
 
             // BR-MTG-02: Nháp không giữ phòng; chỉ cần kiểm tra và khóa khi cuộc họp đã lên lịch và phòng hoặc giờ đổi
             var roomToLock = meeting.Status == MeetingStatus.Scheduled && (roomChanged || timeChanged) ? request.RoomId : null;
+            // BR-MTG-04: cảnh báo mềm khi cuộc họp giữ lịch và đổi thời gian, phòng hoặc có người mới (do đổi chủ trì / thư ký).
+            // Đổi giờ thì mọi người phải rảnh lại; chỉ đổi phòng hoặc thêm người thì chỉ người mới cần kiểm tra "đang bận"
+            var addedIds = meeting.Participants.Select(p => p.UserId).Where(p => !previousParticipantIds.Contains(p)).ToList();
+            var checkWarnings = meeting.Status == MeetingStatus.Scheduled && !request.IgnoreWarnings
+                && (timeChanged || roomChanged || addedIds.Count > 0);
             try
             {
                 await _meetingRepository.RunWithRoomLockAsync(roomToLock, async () =>
@@ -248,6 +274,11 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
                         throw await BuildRoomConflictAsync(start, end, meeting.Participants.Count);
                     }
 
+                    if (checkWarnings)
+                    {
+                        await EnsureNoWarningsAsync(meeting, meeting.Id, timeChanged ? null : addedIds);
+                    }
+
                     await _meetingRepository.SaveChangesAsync();
                     return meeting.Id;
                 });
@@ -255,6 +286,19 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
             catch (ConcurrencyConflictException)
             {
                 throw new AppException(ErrorCodes.ConcurrencyConflict);
+            }
+
+            // BR-MTG-06, BR-MTG-07: Nháp không gửi thông báo; người mới vào do đổi chủ trì / thư ký nhận lời mời thay vì thông báo sửa
+            if (meeting.Status == MeetingStatus.Scheduled)
+            {
+                var participantIds = meeting.Participants.Select(p => p.UserId).ToList();
+                await NotifyInvitedAsync(meeting, participantIds.Where(p => !previousParticipantIds.Contains(p)), userId);
+                if (detailsChanged)
+                {
+                    await NotifyAsync(NotificationTypes.MeetingUpdated, participantIds.Where(previousParticipantIds.Contains), userId, meeting,
+                        $"Cuộc họp được cập nhật: {meeting.Title}",
+                        $"Cuộc họp \"{meeting.Title}\" vừa được cập nhật. Thời gian: {FormatTime(meeting.StartTime)}.");
+                }
             }
 
             return await GetAsync(id, userId, isAdmin);
@@ -417,7 +461,7 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
 
         // FR-MTG-02, 09, 22. Người tổ chức, chủ trì, Admin mời tự do; thư ký và người tham dự khác chỉ khi bật "cho mời thêm"
         // (phản hồi ≠ Declined) và chỉ được thêm người không bắt buộc (BR-MTG-17). Người đã có trong danh sách được bỏ qua.
-        // Không cần If-Match (dữ liệu con). Chưa làm: cảnh báo mềm (BR-MTG-04) và thông báo MEETING_INVITED / MEETING_GUEST_ADDED
+        // Không cần If-Match (dữ liệu con)
         public async Task<List<MeetingParticipantDTO>> AddParticipantsAsync(int id, int userId, bool isAdmin, AddMeetingParticipantsRequestDTO request)
         {
             if (request.UserIds.Count == 0 && request.DepartmentIds.Count == 0)
@@ -498,7 +542,27 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
             }
             if (newIds.Count > 0)
             {
+                // BR-MTG-04: cuộc họp đang giữ lịch thì kiểm tra người mới có đang bận và phòng còn đủ chỗ không
+                if (meeting.Status != MeetingStatus.Draft && !request.IgnoreWarnings)
+                {
+                    await EnsureNoWarningsAsync(meeting, meeting.Id, newIds);
+                }
+
                 await _meetingRepository.SaveChangesAsync();
+
+                // Nháp chưa gửi lời mời cho ai (FR-MTG-02)
+                if (meeting.Status != MeetingStatus.Draft)
+                {
+                    await NotifyInvitedAsync(meeting, newIds, userId);
+                    if (!isHost)
+                    {
+                        // BR-MTG-17
+                        var inviter = (await _meetingRepository.GetUsersByIdsAsync(new List<int> { userId })).FirstOrDefault();
+                        await NotifyAsync(NotificationTypes.MeetingGuestAdded, new[] { meeting.OrganizerId }, userId, meeting,
+                            $"Có người được mời thêm: {meeting.Title}",
+                            $"{(inviter == null ? "Một người tham dự" : DisplayName(inviter))} đã mời thêm {newIds.Count} người vào cuộc họp \"{meeting.Title}\".");
+                    }
+                }
             }
 
             return (await GetAsync(id, userId, isAdmin)).Meeting.Participants;
@@ -506,7 +570,6 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
 
         // FR-MTG-09, BR-MTG-05, BR-MTG-15: chỉ người tổ chức, chủ trì, Admin bớt người, khi Nháp hoặc Đã lên lịch;
         // không bớt được người tổ chức, chủ trì, thư ký. Người bị bớt làm người trình bày thì mục agenda đó bỏ trống người trình bày (phán đoán).
-        // Chưa làm: thông báo MEETING_REMOVED
         public async Task RemoveParticipantAsync(int id, int userId, bool isAdmin, int participantUserId)
         {
             var meeting = await LoadForManageAsync(id, userId, isAdmin, organizerOnly: false);
@@ -528,10 +591,18 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
             }
             _meetingRepository.RemoveParticipant(participant);
             await _meetingRepository.SaveChangesAsync();
+
+            // Nháp chưa gửi lời mời nên người bị bớt không cần biết
+            if (meeting.Status == MeetingStatus.Scheduled)
+            {
+                await NotifyAsync(NotificationTypes.MeetingRemoved, new[] { participantUserId }, userId, meeting,
+                    $"Bạn không còn trong cuộc họp: {meeting.Title}",
+                    $"Bạn đã được bớt khỏi cuộc họp \"{meeting.Title}\" lúc {FormatTime(meeting.StartTime)}.");
+            }
         }
 
         // FR-MTG-06, BR-MTG-09: người tham dự phản hồi lời mời, đổi được nhiều lần khi Đã lên lịch hoặc Đang họp.
-        // Không cần If-Match vì là dữ liệu con (SRS 8.1). Chưa làm: thông báo MEETING_DECLINED cho người tổ chức
+        // Không cần If-Match vì là dữ liệu con (SRS 8.1)
         public async Task RespondAsync(int id, int userId, bool isAdmin, RespondToMeetingRequestDTO request)
         {
             var response = request.Response!.Value;
@@ -557,10 +628,22 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
                 throw new AppException(ErrorCodes.MeetingClosed);
             }
 
+            var previousResponse = participant.Response;
             participant.Response = response;
             participant.ResponseComment = request.Comment;
             participant.RespondedAt = _timeProvider.GetUtcNow().UtcDateTime;
             await _meetingRepository.SaveChangesAsync();
+
+            // BR-MTG-09: chỉ khi người bắt buộc chuyển sang từ chối, không báo lại khi chỉ sửa lời nhắn
+            if (response == ParticipantResponse.Declined && previousResponse != ParticipantResponse.Declined && participant.IsRequired)
+            {
+                var responder = (await _meetingRepository.GetUsersByIdsAsync(new List<int> { userId })).FirstOrDefault();
+                var name = responder == null ? "Một người tham dự" : DisplayName(responder);
+                var reason = string.IsNullOrWhiteSpace(request.Comment) ? string.Empty : $" Lời nhắn: {request.Comment}";
+                await NotifyAsync(NotificationTypes.MeetingDeclined, new[] { meeting.OrganizerId }, userId, meeting,
+                    $"{name} từ chối tham dự: {meeting.Title}",
+                    $"{name} đã từ chối cuộc họp \"{meeting.Title}\" lúc {FormatTime(meeting.StartTime)}.{reason}");
+            }
         }
 
         // FR-MTG-19, BR-MTG-21: Scheduled → InProgress khi hôm nay (giờ Việt Nam) ≥ ngày bắt đầu
@@ -604,7 +687,7 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
         }
 
         // Khung chung cho các chuyển trạng thái ở bảng 6.12 (người tổ chức, chủ trì, Admin): 404 → 403 → 409 trạng thái → 412 phiên bản.
-        // Chưa làm: thông báo MEETING_CLOSED / MEETING_CANCELLED và nhật ký
+        // Chưa làm: nhật ký
         private async Task<MeetingGetResult> TransitionAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion,
             MeetingStatus from, MeetingStatus to, Action<Meeting, DateTime>? apply)
         {
@@ -626,6 +709,24 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
                 throw new AppException(ErrorCodes.ConcurrencyConflict);
             }
 
+            if (to == MeetingStatus.Cancelled)
+            {
+                var reason = string.IsNullOrWhiteSpace(meeting.CancelReason) ? string.Empty : $" Lý do: {meeting.CancelReason}";
+                await NotifyAsync(NotificationTypes.MeetingCancelled, meeting.Participants.Select(p => p.UserId), userId, meeting,
+                    $"Cuộc họp bị hủy: {meeting.Title}",
+                    $"Cuộc họp \"{meeting.Title}\" lúc {FormatTime(meeting.StartTime)} đã bị hủy.{reason}");
+            }
+            else if (to == MeetingStatus.Closed)
+            {
+                // FR-MTG-19: người đã nhận lời hoặc có mặt
+                var attended = meeting.Participants
+                    .Where(p => p.Response == ParticipantResponse.Accepted || p.Attendance == Attendance.Present)
+                    .Select(p => p.UserId);
+                await NotifyAsync(NotificationTypes.MeetingClosed, attended, userId, meeting,
+                    $"Cuộc họp đã kết thúc: {meeting.Title}",
+                    $"Cuộc họp \"{meeting.Title}\" đã kết thúc.");
+            }
+
             return await GetAsync(id, userId, isAdmin);
         }
 
@@ -645,7 +746,6 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
         }
 
         // FR-MTG-18, bảng 6.12 (Draft → Scheduled): "Gửi lời mời" kiểm tra như khi tạo ở trạng thái Đã lên lịch.
-        // Chưa làm: cảnh báo mềm (BR-MTG-04) và thông báo MEETING_INVITED
         public async Task<MeetingGetResult> PublishAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, bool ignoreWarnings = false)
         {
             var meeting = await LoadForManageAsync(id, userId, isAdmin, organizerOnly: false);
@@ -697,6 +797,8 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
             {
                 throw new AppException(ErrorCodes.ConcurrencyConflict);
             }
+
+            await NotifyInvitedAsync(meeting, meeting.Participants.Select(p => p.UserId), userId);
 
             return await GetAsync(id, userId, isAdmin);
         }
@@ -1071,6 +1173,29 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
         private static string ToETag(byte[] rowVersion)
         {
             return $"\"{Convert.ToBase64String(rowVersion)}\"";
+        }
+
+        private static string MeetingLink(int meetingId) => $"/Meetings/Details/{meetingId}";
+
+        // BR-GEN-01: giờ hiển thị theo giờ Việt Nam (UTC+7)
+        private static string FormatTime(DateTime utc) => utc.AddHours(7).ToString("dd/MM/yyyy HH:mm");
+
+        private async Task NotifyAsync(string type, IEnumerable<int> recipientIds, int actorId, Meeting meeting, string title, string message)
+        {
+            var ids = recipientIds.ToList();
+            if (ids.Count == 0)
+            {
+                return;
+            }
+
+            await _notificationService.NotifyAsync(type, ids, actorId, title, message, "Meeting", meeting.Id, MeetingLink(meeting.Id));
+        }
+
+        private Task NotifyInvitedAsync(Meeting meeting, IEnumerable<int> recipientIds, int actorId)
+        {
+            return NotifyAsync(NotificationTypes.MeetingInvited, recipientIds, actorId, meeting,
+                $"Lời mời họp: {meeting.Title}",
+                $"Bạn được mời tham dự cuộc họp \"{meeting.Title}\" lúc {FormatTime(meeting.StartTime)}.");
         }
 
         // BR-GEN-03

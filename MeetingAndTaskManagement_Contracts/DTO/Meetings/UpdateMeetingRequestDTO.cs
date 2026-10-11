@@ -53,5 +53,8 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Meetings
 
         public bool IsPrivate { get; set; }
         public bool GuestsCanInviteOthers { get; set; } = true;
+
+        // true → lưu dù có cảnh báo mềm khi đổi thời gian, phòng hoặc thêm người qua chủ trì / thư ký (BR-MTG-04)
+        public bool IgnoreWarnings { get; set; }
     }
 }
