@@ -1,0 +1,25 @@
+using MeetingAndTaskManagement_API.Services.System;
+using MeetingAndTaskManagement_Contracts.DTO;
+using MeetingAndTaskManagement_Contracts.DTO.System;
+
+namespace MeetingAndTaskManagement_API.Tests.Services.System
+{
+    // Ghi nhớ các mục nhật ký mà Service được kiểm thử đã gửi đi
+    public class RecordingActivityLogService : IActivityLogService
+    {
+        public record Entry(string Action, int? UserId, string? EntityType, int? EntityId, string? Detail, bool IsAdminOverride);
+
+        public List<Entry> Entries { get; } = new();
+
+        public Task LogAsync(string action, int? userId, string? entityType = null, int? entityId = null, string? detail = null, bool isAdminOverride = false)
+        {
+            Entries.Add(new Entry(action, userId, entityType, entityId, detail, isAdminOverride));
+            return Task.CompletedTask;
+        }
+
+        public Task<PagedResultDTO<ActivityLogDTO>> GetListAsync(ActivityLogQueryDTO query)
+        {
+            throw new NotSupportedException();
+        }
+    }
+}

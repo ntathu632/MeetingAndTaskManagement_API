@@ -2,6 +2,7 @@ using MeetingAndTaskManagement_API.Exceptions;
 using MeetingAndTaskManagement_API.Models.Domain;
 using MeetingAndTaskManagement_API.Repositories.Meetings;
 using MeetingAndTaskManagement_API.Repositories.Projects;
+using MeetingAndTaskManagement_API.Services.System;
 using MeetingAndTaskManagement_Contracts.DTO;
 using MeetingAndTaskManagement_Contracts.DTO.Projects;
 using MeetingAndTaskManagement_Contracts.Enums;
@@ -11,13 +12,17 @@ namespace MeetingAndTaskManagement_API.Services.Projects
 {
     public class ProjectService : IProjectService
     {
+        private const string EntityType = "Project";
+
         private readonly IProjectRepository _projectRepository;
         private readonly TimeProvider _timeProvider;
+        private readonly IActivityLogService _activityLogService;
 
-        public ProjectService(IProjectRepository projectRepository, TimeProvider timeProvider)
+        public ProjectService(IProjectRepository projectRepository, TimeProvider timeProvider, IActivityLogService activityLogService)
         {
             _projectRepository = projectRepository;
             _timeProvider = timeProvider;
+            _activityLogService = activityLogService;
         }
 
         // FR-PRJ-05: mặc định ẩn dự án đã lưu trữ; Admin thấy tất cả, người khác chỉ thấy dự án mình là thành viên
@@ -70,7 +75,6 @@ namespace MeetingAndTaskManagement_API.Services.Projects
         }
 
         // FR-PRJ-01, BR-PRJ-01: người tạo là chủ sở hữu và trưởng dự án. Quyền tạo (Manager, Admin) kiểm ở Controller.
-        // Chưa làm: nhật ký hoạt động
         public async Task<ProjectGetResult> CreateAsync(int userId, SaveProjectRequestDTO request)
         {
             ValidateDates(request);
@@ -90,6 +94,7 @@ namespace MeetingAndTaskManagement_API.Services.Projects
             };
             _projectRepository.Add(project);
             await SaveAsync();
+            await _activityLogService.LogAsync(ActivityActions.ProjectCreated, userId, EntityType, project.Id, $"Tạo dự án \"{project.Name}\"");
 
             return await GetAsync(project.Id, userId, isAdmin: true);
         }
@@ -100,30 +105,34 @@ namespace MeetingAndTaskManagement_API.Services.Projects
             var project = await LoadForManageAsync(id, userId, isAdmin);
             EnsureRowVersion(project, expectedRowVersion);
             ValidateDates(request);
+            var adminOverride = IsAdminOverride(project, userId, isAdmin);
 
             project.Name = request.Name;
             project.Description = request.Description;
             project.StartDate = request.StartDate;
             project.EndDate = request.EndDate;
             await SaveAsync();
+            await LogOverrideAsync(adminOverride, userId, project.Id, "Sửa thông tin dự án");
 
             return await GetAsync(id, userId, isAdmin);
         }
 
-        // FR-PRJ-03, BR-PRJ-02: chọn tự do giữa các trạng thái. Chưa làm: nhật ký PROJECT_STATUS_CHANGED
+        // FR-PRJ-03, BR-PRJ-02: chọn tự do giữa các trạng thái
         public async Task<ProjectGetResult> ChangeStatusAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, ProjectStatus status)
         {
             var project = await LoadForManageAsync(id, userId, isAdmin);
             EnsureRowVersion(project, expectedRowVersion);
 
+            var adminOverride = IsAdminOverride(project, userId, isAdmin);
+            var oldStatus = project.Status;
             project.Status = status;
             await SaveAsync();
+            await _activityLogService.LogAsync(ActivityActions.ProjectStatusChanged, userId, EntityType, project.Id, $"Đổi trạng thái từ {oldStatus} sang {status}", adminOverride);
 
             return await GetAsync(id, userId, isAdmin);
         }
 
-        // FR-PRJ-07, BR-PRJ-05: lưu trữ độc lập với trạng thái, áp dụng ở mọi trạng thái.
-        // Chưa làm: nhật ký PROJECT_ARCHIVED, PROJECT_UNARCHIVED
+        // FR-PRJ-07, BR-PRJ-05: lưu trữ độc lập với trạng thái, áp dụng ở mọi trạng thái
         public async Task<ProjectGetResult> SetArchivedAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, bool archived)
         {
             var project = await LoadForManageAsync(id, userId, isAdmin, allowArchived: true);
@@ -131,9 +140,11 @@ namespace MeetingAndTaskManagement_API.Services.Projects
 
             if (project.IsArchived != archived)
             {
+                var adminOverride = IsAdminOverride(project, userId, isAdmin);
                 project.IsArchived = archived;
                 project.ArchivedAt = archived ? Now() : null;
                 await SaveAsync();
+                await _activityLogService.LogAsync(archived ? ActivityActions.ProjectArchived : ActivityActions.ProjectUnarchived, userId, EntityType, project.Id, null, adminOverride);
             }
 
             return await GetAsync(id, userId, isAdmin);
@@ -156,6 +167,7 @@ namespace MeetingAndTaskManagement_API.Services.Projects
         public async Task<List<ProjectMemberDTO>> AddMembersAsync(int id, int userId, bool isAdmin, AddProjectMembersRequestDTO request)
         {
             var project = await LoadForManageAsync(id, userId, isAdmin);
+            var adminOverride = IsAdminOverride(project, userId, isAdmin);
 
             var requestedIds = request.UserIds.Distinct().ToList();
             var users = (await _projectRepository.GetUsersByIdsAsync(requestedIds)).ToDictionary(u => u.Id);
@@ -182,6 +194,7 @@ namespace MeetingAndTaskManagement_API.Services.Projects
                 });
             }
             await SaveAsync();
+            await LogOverrideAsync(adminOverride, userId, project.Id, "Thêm thành viên dự án");
 
             return await GetMembersAsync(id, userId, isAdmin);
         }
@@ -190,6 +203,7 @@ namespace MeetingAndTaskManagement_API.Services.Projects
         public async Task<List<ProjectMemberDTO>> ChangeMemberRoleAsync(int id, int userId, bool isAdmin, int memberUserId, ProjectRole role)
         {
             var project = await LoadForManageAsync(id, userId, isAdmin);
+            var adminOverride = IsAdminOverride(project, userId, isAdmin);
             var member = project.Members.FirstOrDefault(m => m.UserId == memberUserId)
                 ?? throw new AppException(ErrorCodes.NotFound);
 
@@ -209,6 +223,7 @@ namespace MeetingAndTaskManagement_API.Services.Projects
 
                 member.ProjectRole = role;
                 await SaveAsync();
+                await LogOverrideAsync(adminOverride, userId, project.Id, "Đổi vai trò thành viên dự án");
             }
 
             return await GetMembersAsync(id, userId, isAdmin);
@@ -218,6 +233,7 @@ namespace MeetingAndTaskManagement_API.Services.Projects
         public async Task RemoveMemberAsync(int id, int userId, bool isAdmin, int memberUserId)
         {
             var project = await LoadForManageAsync(id, userId, isAdmin);
+            var adminOverride = IsAdminOverride(project, userId, isAdmin);
             var member = project.Members.FirstOrDefault(m => m.UserId == memberUserId)
                 ?? throw new AppException(ErrorCodes.NotFound);
 
@@ -225,6 +241,7 @@ namespace MeetingAndTaskManagement_API.Services.Projects
 
             _projectRepository.RemoveMember(member);
             await SaveAsync();
+            await LogOverrideAsync(adminOverride, userId, project.Id, "Bớt thành viên dự án");
         }
 
         // Người không xem được → 404; xem được nhưng không phải trưởng dự án hoặc Admin → 403 (SRS 3B.2).
@@ -246,6 +263,20 @@ namespace MeetingAndTaskManagement_API.Services.Projects
             }
 
             return project;
+        }
+
+        // BR-SYS-01: Admin không phải thành viên của dự án thì mọi thao tác ghi là "ngoài vai trò"
+        private static bool IsAdminOverride(Project project, int userId, bool isAdmin)
+        {
+            return isAdmin && project.Members.All(m => m.UserId != userId);
+        }
+
+        // BR-SYS-01: thao tác không có mã riêng chỉ ghi nhật ký khi là Admin ngoài vai trò, mã ADMIN_OVERRIDE kèm tên thao tác
+        private Task LogOverrideAsync(bool adminOverride, int userId, int projectId, string operation)
+        {
+            return adminOverride
+                ? _activityLogService.LogAsync(ActivityActions.AdminOverride, userId, EntityType, projectId, operation, isAdminOverride: true)
+                : Task.CompletedTask;
         }
 
         // BR-PRJ-03: dự án luôn có ít nhất một trưởng dự án đang hoạt động

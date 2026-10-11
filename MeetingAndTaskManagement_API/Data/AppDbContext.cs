@@ -32,6 +32,7 @@ namespace MeetingAndTaskManagement_API.Data
         public DbSet<MeetingAgendaItem> MeetingAgendaItems { get; set; }
         public DbSet<Project> Projects { get; set; }
         public DbSet<ProjectMember> ProjectMembers { get; set; }
+        public DbSet<ActivityLog> ActivityLogs { get; set; }
 
         protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
         {

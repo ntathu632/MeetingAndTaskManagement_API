@@ -2,6 +2,7 @@ using MeetingAndTaskManagement_API.Exceptions;
 using MeetingAndTaskManagement_API.Models.Domain;
 using MeetingAndTaskManagement_API.Repositories.Projects;
 using MeetingAndTaskManagement_API.Services.Projects;
+using MeetingAndTaskManagement_API.Tests.Services.System;
 using MeetingAndTaskManagement_Contracts.DTO.Projects;
 using MeetingAndTaskManagement_Contracts.Enums;
 using MeetingAndTaskManagement_Contracts.Errors;
@@ -49,7 +50,8 @@ namespace MeetingAndTaskManagement_API.Tests.Services.Projects
             Members = members.Select(m => new ProjectMember { ProjectId = id, UserId = m.UserId, ProjectRole = m.Role }).ToList()
         };
 
-        private static ProjectService NewService(FakeProjectRepository repository) => new(repository, TimeProvider.System);
+        private static ProjectService NewService(FakeProjectRepository repository, RecordingActivityLogService? activityLog = null) =>
+            new(repository, TimeProvider.System, activityLog ?? new RecordingActivityLogService());
 
         private static SaveProjectRequestDTO Request(string name = "Dự án mới", DateOnly? start = null, DateOnly? end = null) => new()
         {
@@ -347,6 +349,96 @@ namespace MeetingAndTaskManagement_API.Tests.Services.Projects
 
             Assert.Equal(LeadId, members[0].UserId);
             Assert.Equal("Người đã nghỉ (đã vô hiệu)", members.Single(m => m.UserId == InactiveId).FullName);
+        }
+
+        [Fact]
+        public async Task Create_WritesActivityLog()
+        {
+            var activityLog = new RecordingActivityLogService();
+            var service = NewService(NewRepository(), activityLog);
+
+            var result = await service.CreateAsync(MemberId, Request());
+
+            var entry = Assert.Single(activityLog.Entries);
+            Assert.Equal(ActivityActions.ProjectCreated, entry.Action);
+            Assert.Equal(MemberId, entry.UserId);
+            Assert.Equal(result.Project.Id, entry.EntityId);
+            Assert.False(entry.IsAdminOverride);
+        }
+
+        [Fact]
+        public async Task ChangeStatus_ByLead_LogsStatusChangeWithoutOverrideFlag()
+        {
+            var activityLog = new RecordingActivityLogService();
+            var service = NewService(NewRepository(), activityLog);
+
+            await service.ChangeStatusAsync(1, LeadId, false, RowVersion, ProjectStatus.Active);
+
+            var entry = Assert.Single(activityLog.Entries);
+            Assert.Equal(ActivityActions.ProjectStatusChanged, entry.Action);
+            Assert.False(entry.IsAdminOverride);
+        }
+
+        [Fact]
+        public async Task ChangeStatus_ByAdminWhoIsNotMember_FlagsAdminOverride()
+        {
+            var activityLog = new RecordingActivityLogService();
+            var service = NewService(NewRepository(), activityLog);
+
+            await service.ChangeStatusAsync(1, AdminId, true, RowVersion, ProjectStatus.Active);
+
+            var entry = Assert.Single(activityLog.Entries);
+            Assert.Equal(ActivityActions.ProjectStatusChanged, entry.Action);
+            Assert.True(entry.IsAdminOverride);
+        }
+
+        [Fact]
+        public async Task Update_ByLead_WritesNoLog_ButByOutsideAdmin_WritesAdminOverride()
+        {
+            var activityLog = new RecordingActivityLogService();
+            var service = NewService(NewRepository(), activityLog);
+
+            await service.UpdateAsync(1, LeadId, false, RowVersion, Request("Tên mới"));
+            Assert.Empty(activityLog.Entries);
+
+            await service.UpdateAsync(1, AdminId, true, RowVersion, Request("Tên khác"));
+            var entry = Assert.Single(activityLog.Entries);
+            Assert.Equal(ActivityActions.AdminOverride, entry.Action);
+            Assert.True(entry.IsAdminOverride);
+        }
+
+        [Fact]
+        public async Task Archive_ThenUnarchive_WritesMatchingLogs()
+        {
+            var activityLog = new RecordingActivityLogService();
+            var service = NewService(NewRepository(), activityLog);
+
+            await service.SetArchivedAsync(1, LeadId, false, RowVersion, archived: true);
+            await service.SetArchivedAsync(1, LeadId, false, RowVersion, archived: false);
+
+            Assert.Equal(new[] { ActivityActions.ProjectArchived, ActivityActions.ProjectUnarchived }, activityLog.Entries.Select(e => e.Action));
+        }
+
+        [Fact]
+        public async Task Archive_WhenAlreadyArchived_WritesNoLog()
+        {
+            var activityLog = new RecordingActivityLogService();
+            var service = NewService(NewRepository(), activityLog);
+
+            await service.SetArchivedAsync(2, LeadId, false, RowVersion, archived: true);
+
+            Assert.Empty(activityLog.Entries);
+        }
+
+        [Fact]
+        public async Task AddMembers_ByOutsideAdmin_WritesAdminOverride()
+        {
+            var activityLog = new RecordingActivityLogService();
+            var service = NewService(NewRepository(), activityLog);
+
+            await service.AddMembersAsync(1, AdminId, true, new AddProjectMembersRequestDTO { UserIds = new List<int> { OutsiderId } });
+
+            Assert.Equal(ActivityActions.AdminOverride, Assert.Single(activityLog.Entries).Action);
         }
 
         private class FakeProjectRepository : IProjectRepository

@@ -1,0 +1,84 @@
+@using MeetingAndTaskManagement_Web.Models.Meetings
+@model ActivityLogListViewModel
+@{
+    ViewData["Title"] = "Nhật ký hoạt động";
+    var filter = Model.Filter;
+}
+
+<h1 class="h4 mb-3">Nhật ký hoạt động</h1>
+
+<form method="get" asp-action="ActivityLogs" class="row g-2 mb-3">
+    <div class="col-12 col-md-6 col-lg-3">
+        <label for="UserId" class="visually-hidden">Người thực hiện</label>
+        <select id="UserId" name="UserId" class="form-select">
+            <option value="">Mọi người dùng</option>
+            @foreach (var option in Model.UserOptions)
+            {
+                <option value="@option.Value" selected="@(filter.UserId?.ToString() == option.Value)">@option.Text</option>
+            }
+        </select>
+    </div>
+    <div class="col-12 col-md-6 col-lg-3">
+        <label for="Action" class="visually-hidden">Hành động</label>
+        <select id="Action" name="Action" class="form-select">
+            <option value="">Mọi hành động</option>
+            @foreach (var option in Model.ActionOptions)
+            {
+                <option value="@option.Value" selected="@(filter.Action == option.Value)">@option.Text</option>
+            }
+        </select>
+    </div>
+    <div class="col-12 col-md-6 col-lg-3">
+        <label for="AdminOverride" class="visually-hidden">Thao tác ngoài vai trò</label>
+        <select id="AdminOverride" name="AdminOverride" class="form-select">
+            <option value="" selected="@(string.IsNullOrEmpty(filter.AdminOverride))">Mọi thao tác</option>
+            <option value="true" selected="@(filter.AdminOverride == "true")">Chỉ Admin thao tác ngoài vai trò</option>
+            <option value="false" selected="@(filter.AdminOverride == "false")">Không gồm Admin ngoài vai trò</option>
+        </select>
+    </div>
+    <div class="col-6 col-md-3 col-lg-1">
+        <label for="From" class="visually-hidden">Từ ngày</label>
+        <input id="From" name="From" type="date" value="@filter.From?.ToString("yyyy-MM-dd")" class="form-control" aria-label="Từ ngày" />
+    </div>
+    <div class="col-6 col-md-3 col-lg-1">
+        <label for="To" class="visually-hidden">Đến ngày</label>
+        <input id="To" name="To" type="date" value="@filter.To?.ToString("yyyy-MM-dd")" class="form-control" aria-label="Đến ngày" />
+    </div>
+    <div class="col-12 col-lg-1 d-grid">
+        <button type="submit" class="btn btn-outline-primary">Lọc</button>
+    </div>
+</form>
+
+@if (Model.Logs.Count == 0)
+{
+    <p class="text-muted">Không có bản ghi nào khớp bộ lọc.</p>
+}
+else
+{
+    <ul class="list-group">
+        @foreach (var log in Model.Logs)
+        {
+            <li class="list-group-item">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="fw-semibold">@ActivityLabels.Action(log.Action)</span>
+                    @if (log.IsAdminOverride)
+                    {
+                        <span class="badge bg-warning text-dark">Admin ngoài vai trò</span>
+                    }
+                </div>
+                <div class="small text-muted mt-1">
+                    @VietnamTime.Date(log.CreatedAt) @VietnamTime.Time(log.CreatedAt) · @(log.UserName ?? "Không xác định")@(string.IsNullOrEmpty(log.IpAddress) ? "" : " · " + log.IpAddress)
+                </div>
+                @if (log.EntityType != null)
+                {
+                    <div class="small text-muted">@ActivityLabels.Entity(log.EntityType) @(log.EntityId != null ? "#" + log.EntityId : "")</div>
+                }
+                @if (!string.IsNullOrWhiteSpace(log.Detail))
+                {
+                    <div class="small text-break mt-1">@log.Detail</div>
+                }
+            </li>
+        }
+    </ul>
+    <partial name="_Pagination" model="Model.Pagination" />
+}
