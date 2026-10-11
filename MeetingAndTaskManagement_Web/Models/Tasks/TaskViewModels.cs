@@ -85,6 +85,11 @@ namespace MeetingAndTaskManagement_Web.Models.Tasks
         public PaginationViewModel HistoryPagination { get; set; } = null!;
         // Người dùng có thể thêm làm người theo dõi; chỉ có khi người xem là người giao hoặc Admin (FR-TSK-12)
         public List<SelectListItem> WatcherOptions { get; set; } = new();
+        // Một trang bình luận, cũ nhất trước (FR-TSK-11)
+        public List<TaskCommentDTO> Comments { get; set; } = new();
+        public PaginationViewModel CommentPagination { get; set; } = null!;
+        // Người có thể nhắc tên trong bình luận: người giao, người được giao, người theo dõi; API bỏ qua người không xem được công việc
+        public List<SelectListItem> MentionOptions { get; set; } = new();
     }
 
     // SCR-16: bảng Kanban theo dự án hoặc "việc của tôi"

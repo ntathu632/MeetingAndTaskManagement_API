@@ -159,6 +159,47 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
                 .FirstOrDefaultAsync(t => t.Id == id);
         }
 
+        public async Task<(List<TaskComment> Items, int TotalItems)> GetCommentsAsync(int taskId, int page, int pageSize)
+        {
+            var query = _dbContext.TaskComments.AsNoTracking().Where(c => c.TaskId == taskId);
+            var totalItems = await query.CountAsync();
+            var items = await query
+                .OrderBy(c => c.CreatedAt)
+                .ThenBy(c => c.Id)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .Include(c => c.User)
+                .Include(c => c.Mentions).ThenInclude(m => m.User)
+                .AsSplitQuery()
+                .ToListAsync();
+
+            return (items, totalItems);
+        }
+
+        public Task<TaskComment?> GetCommentAsync(int taskId, int commentId)
+        {
+            return _dbContext.TaskComments
+                .Include(c => c.User)
+                .Include(c => c.Mentions).ThenInclude(m => m.User)
+                .AsSplitQuery()
+                .FirstOrDefaultAsync(c => c.Id == commentId && c.TaskId == taskId);
+        }
+
+        public void AddComment(TaskComment comment)
+        {
+            _dbContext.TaskComments.Add(comment);
+        }
+
+        public async Task<HashSet<int>> GetAdminUserIdsAsync(IReadOnlyCollection<int> userIds)
+        {
+            var adminRoleName = nameof(Role.Admin);
+            var adminIds = await (from userRole in _dbContext.UserRoles
+                                  join role in _dbContext.Roles on userRole.RoleId equals role.Id
+                                  where role.Name == adminRoleName && userIds.Contains(userRole.UserId)
+                                  select userRole.UserId).ToListAsync();
+            return adminIds.ToHashSet();
+        }
+
         public Task<TaskWatcher?> GetWatcherAsync(int taskId, int userId)
         {
             return _dbContext.TaskWatchers.FirstOrDefaultAsync(w => w.TaskId == taskId && w.UserId == userId);

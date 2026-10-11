@@ -50,6 +50,8 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Tasks
         public bool CanWatch { get; set; }
         // Người giao và Admin thêm, bớt người theo dõi khác (SRS 3B.3)
         public bool CanManageWatchers { get; set; }
+        // Người xem được công việc đều bình luận được; false khi dự án đã lưu trữ (SRS 3B.3, BR-PRJ-05)
+        public bool CanComment { get; set; }
     }
 
     // Một dòng của GET /tasks

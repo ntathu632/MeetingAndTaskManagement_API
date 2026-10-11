@@ -96,6 +96,37 @@ namespace MeetingAndTaskManagement_API.Controllers
             return Ok(await _taskService.GetHistoryAsync(id, GetUserId(), IsAdmin(), page, pageSize));
         }
 
+        // FR-TSK-11
+        [HttpGet("{id:int}/comments")]
+        public async Task<ActionResult<PagedResultDTO<TaskCommentDTO>>> GetComments(
+            int id, [FromQuery] int page = 1, [FromQuery] int pageSize = TaskQueryDTO.DefaultPageSize)
+        {
+            return Ok(await _taskService.GetCommentsAsync(id, GetUserId(), IsAdmin(), page, pageSize));
+        }
+
+        // FR-TSK-11
+        [HttpPost("{id:int}/comments")]
+        public async Task<ActionResult<TaskCommentDTO>> AddComment(int id, SaveTaskCommentRequestDTO request)
+        {
+            var comment = await _taskService.AddCommentAsync(id, GetUserId(), IsAdmin(), request);
+            return CreatedAtAction(nameof(GetComments), new { id }, comment);
+        }
+
+        // FR-TSK-11
+        [HttpPut("{id:int}/comments/{commentId:int}")]
+        public async Task<ActionResult<TaskCommentDTO>> UpdateComment(int id, int commentId, SaveTaskCommentRequestDTO request)
+        {
+            return Ok(await _taskService.UpdateCommentAsync(id, commentId, GetUserId(), IsAdmin(), request));
+        }
+
+        // FR-TSK-11
+        [HttpDelete("{id:int}/comments/{commentId:int}")]
+        public async Task<IActionResult> DeleteComment(int id, int commentId)
+        {
+            await _taskService.DeleteCommentAsync(id, commentId, GetUserId(), IsAdmin());
+            return NoContent();
+        }
+
         // FR-TSK-12
         [HttpGet("{id:int}/watchers")]
         public async Task<ActionResult<List<TaskWatcherDTO>>> GetWatchers(int id)

@@ -35,6 +35,7 @@ namespace MeetingAndTaskManagement_API.Data.Seed
             await SeedDemoTasksAsync(context);
             await SeedDemoChecklistsAsync(context);
             await SeedDemoWatchersAsync(context);
+            await SeedDemoCommentsAsync(context);
             await DemoMeetingSeed.SeedAsync(context, userManager, admin.Id);
         }
 
@@ -362,6 +363,59 @@ namespace MeetingAndTaskManagement_API.Data.Seed
                 }
 
                 context.TaskWatchers.Add(new TaskWatcher { TaskId = task.Id, UserId = userId, AddedAt = now });
+            }
+            await context.SaveChangesAsync();
+        }
+
+        // BR-SYS-02: bình luận demo (có nhắc tên) của vài công việc; chỉ tạo khi chưa có bình luận nào
+        private static async Task SeedDemoCommentsAsync(AppDbContext context)
+        {
+            if (await context.TaskComments.AnyAsync())
+            {
+                return;
+            }
+
+            var users = await context.Users.ToDictionaryAsync(u => u.Email!, u => u.Id);
+            // Tiêu đề công việc không bắt buộc duy nhất nên lấy công việc tạo sớm nhất của mỗi tiêu đề
+            var tasks = (await context.Tasks.OrderBy(t => t.Id).ToListAsync())
+                .GroupBy(t => t.Title)
+                .ToDictionary(g => g.Key, g => g.First());
+            var now = DateTime.UtcNow;
+
+            (string TaskTitle, string AuthorEmail, TimeSpan Ago, string Content, string[] MentionEmails)[] comments =
+            [
+                ("Thiết kế giao diện trang chủ cổng thông tin", "khoa.tran@mtms.local", TimeSpan.FromDays(4) + TimeSpan.FromHours(3),
+                    "Nhung ơi, trang chủ cần thêm khối thông báo nội bộ ở đầu trang, em xem giúp anh nhé.", ["nhung.le@mtms.local"]),
+                ("Thiết kế giao diện trang chủ cổng thông tin", "nhung.le@mtms.local", TimeSpan.FromDays(3) + TimeSpan.FromHours(5),
+                    "Em đã thêm khối thông báo và đang chỉnh bản điện thoại. Mai em gửi bản xem thử.", []),
+                ("Thiết kế giao diện trang chủ cổng thông tin", "hung.dang@mtms.local", TimeSpan.FromDays(2) + TimeSpan.FromHours(1),
+                    "Anh muốn logo công ty nằm bên trái, thanh menu giữ tối đa 6 mục.", []),
+                ("Thiết kế giao diện trang chủ cổng thông tin", "khoa.tran@mtms.local", TimeSpan.FromDays(1) + TimeSpan.FromHours(6),
+                    "Bảo gom giúp anh ý kiến của phòng Kinh doanh về trang chủ nhé.", ["bao.pham@mtms.local"]),
+                ("Xây dựng chức năng đăng nhập một lần", "nhung.le@mtms.local", TimeSpan.FromDays(1) + TimeSpan.FromHours(2),
+                    "Anh Khoa ơi, em đã nối xong với hệ thống tài khoản, anh duyệt giúp em nhé.", ["khoa.tran@mtms.local"]),
+                ("Xây dựng chức năng đăng nhập một lần", "khoa.tran@mtms.local", TimeSpan.FromHours(20),
+                    "Anh sẽ xem lại trong chiều nay.", []),
+                ("Chuẩn bị dữ liệu nhập ban đầu", "khoa.tran@mtms.local", TimeSpan.FromDays(2),
+                    "Bảo ơi, hạn nhập dữ liệu đã qua, em cập nhật tiến độ giúp anh.", ["bao.pham@mtms.local"]),
+                ("Chuẩn bị dữ liệu nhập ban đầu", "bao.pham@mtms.local", TimeSpan.FromDays(1) + TimeSpan.FromHours(4),
+                    "Em nhập được khoảng một nửa, còn thiếu danh sách nhân viên phòng Hành chính.", [])
+            ];
+
+            foreach (var (taskTitle, authorEmail, ago, content, mentionEmails) in comments)
+            {
+                // Máy đã đổi tên hoặc xóa công việc, tài khoản demo thì bỏ qua dòng đó
+                if (!tasks.TryGetValue(taskTitle, out var task) || !users.TryGetValue(authorEmail, out var authorId))
+                {
+                    continue;
+                }
+
+                var comment = new TaskComment { TaskId = task.Id, UserId = authorId, Content = content, CreatedAt = now - ago };
+                foreach (var email in mentionEmails.Where(users.ContainsKey))
+                {
+                    comment.Mentions.Add(new CommentMention { UserId = users[email] });
+                }
+                context.TaskComments.Add(comment);
             }
             await context.SaveChangesAsync();
         }

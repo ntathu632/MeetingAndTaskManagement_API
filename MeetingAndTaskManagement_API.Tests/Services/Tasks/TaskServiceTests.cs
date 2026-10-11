@@ -1288,6 +1288,15 @@ namespace MeetingAndTaskManagement_API.Tests.Services.Tasks
                 return Task.FromResult(_projects.Where(p => ids.Contains(p.Id)).ToList());
             }
 
+            public Task<(List<TaskComment> Items, int TotalItems)> GetCommentsAsync(int taskId, int page, int pageSize) =>
+                throw new NotSupportedException();
+
+            public Task<TaskComment?> GetCommentAsync(int taskId, int commentId) => throw new NotSupportedException();
+
+            public void AddComment(TaskComment comment) => throw new NotSupportedException();
+
+            public Task<HashSet<int>> GetAdminUserIdsAsync(IReadOnlyCollection<int> userIds) => throw new NotSupportedException();
+
             public Task<TaskWatcher?> GetWatcherAsync(int taskId, int userId)
             {
                 return Task.FromResult(Tasks.FirstOrDefault(t => t.Id == taskId)?.Watchers.FirstOrDefault(w => w.UserId == userId));

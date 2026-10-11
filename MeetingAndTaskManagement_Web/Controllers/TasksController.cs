@@ -19,6 +19,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
     {
         private const int PageSize = 20;
         private const int HistoryPageSize = 10;
+        private const int CommentPageSize = 10;
         // API tối đa 100 bản ghi một trang; đủ cho các ô chọn của nhóm nhỏ
         private const int OptionCount = 100;
 
@@ -73,13 +74,31 @@ namespace MeetingAndTaskManagement_Web.Controllers
             });
         }
 
-        public async Task<IActionResult> Details(int id, int historyPage = 1)
+        public async Task<IActionResult> Details(int id, int historyPage = 1, int? commentPage = null)
         {
             var result = await GetTaskOrNullAsync(id);
             if (result == null)
             {
                 return NotFound();
             }
+
+            // Bình luận cũ nhất trước; mặc định mở trang cuối để thấy bình luận mới nhất
+            var comments = await _apiClient.GetAsync<PagedResultDTO<TaskCommentDTO>>(
+                $"tasks/{id}/comments?page={Math.Max(commentPage ?? 1, 1)}&pageSize={CommentPageSize}");
+            if (commentPage == null && comments.TotalPages > 1)
+            {
+                comments = await _apiClient.GetAsync<PagedResultDTO<TaskCommentDTO>>(
+                    $"tasks/{id}/comments?page={comments.TotalPages}&pageSize={CommentPageSize}");
+            }
+            var mentionOptions = result.Value.CanComment
+                ? result.Value.Watchers.Select(w => new TaskUserDTO { Id = w.UserId, FullName = w.FullName })
+                    .Append(result.Value.Assigner)
+                    .Append(result.Value.Assignee)
+                    .DistinctBy(u => u.Id)
+                    .OrderBy(u => u.FullName)
+                    .Select(u => new SelectListItem(u.FullName, u.Id.ToString()))
+                    .ToList()
+                : new List<SelectListItem>();
 
             var history = await _apiClient.GetAsync<PagedResultDTO<TaskHistoryDTO>>(
                 $"tasks/{id}/history?page={Math.Max(historyPage, 1)}&pageSize={HistoryPageSize}");
@@ -97,6 +116,10 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 Task = result.Value,
                 ETag = result.ETag ?? string.Empty,
                 WatcherOptions = watcherOptions,
+                Comments = comments.Items,
+                MentionOptions = mentionOptions,
+                CommentPagination = new PaginationViewModel(comments.Page, comments.TotalPages, comments.TotalItems, page =>
+                    Url.Action(nameof(Details), null, new { id, commentPage = page, historyPage }, null, null, "binh-luan")!),
                 History = history.Items,
                 HistoryPagination = new PaginationViewModel(history.Page, history.TotalPages, history.TotalItems, page =>
                     Url.Action(nameof(Details), null, new { id, historyPage = page }, null, null, "lich-su")!)
@@ -305,6 +328,36 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return RunAsync(id,
                 () => _apiClient.PatchAsync<TaskDTO>($"tasks/{id}/progress", new UpdateTaskProgressRequestDTO { Progress = progress }, eTag),
                 "Đã cập nhật tiến độ");
+        }
+
+        // FR-TSK-11
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public Task<IActionResult> AddComment(int id, string? content, List<int>? mentionedUserIds)
+        {
+            return RunAsync(id,
+                () => _apiClient.PostAsync<TaskCommentDTO>($"tasks/{id}/comments",
+                    new SaveTaskCommentRequestDTO { Content = content ?? string.Empty, MentionedUserIds = mentionedUserIds ?? new List<int>() }),
+                "Đã đăng bình luận");
+        }
+
+        // FR-TSK-11: sửa nội dung bình luận của chính mình; giữ nguyên người được nhắc tên
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public Task<IActionResult> EditComment(int id, int commentId, string? content, List<int>? mentionedUserIds)
+        {
+            return RunAsync(id,
+                () => _apiClient.PutAsync<TaskCommentDTO>($"tasks/{id}/comments/{commentId}",
+                    new SaveTaskCommentRequestDTO { Content = content ?? string.Empty, MentionedUserIds = mentionedUserIds ?? new List<int>() }),
+                "Đã sửa bình luận");
+        }
+
+        // FR-TSK-11
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public Task<IActionResult> DeleteComment(int id, int commentId)
+        {
+            return RunAsync(id, () => _apiClient.DeleteAsync($"tasks/{id}/comments/{commentId}"), "Đã xóa bình luận");
         }
 
         // FR-TSK-12: userId bỏ trống là tự theo dõi

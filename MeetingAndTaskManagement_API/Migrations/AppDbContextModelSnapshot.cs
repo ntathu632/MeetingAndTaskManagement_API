@@ -332,6 +332,21 @@ namespace MeetingAndTaskManagement_API.Migrations
                     b.ToTable("ChecklistItems");
                 });
 
+            modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.CommentMention", b =>
+                {
+                    b.Property<int>("CommentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("CommentId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("CommentMentions");
+                });
+
             modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.Department", b =>
                 {
                     b.Property<int>("Id")
@@ -1158,6 +1173,47 @@ namespace MeetingAndTaskManagement_API.Migrations
                     b.ToTable("RoomEquipment", (string)null);
                 });
 
+            modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.TaskComment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<DateTime?>("EditedAt")
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<int>("TaskId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("TaskId", "CreatedAt");
+
+                    b.ToTable("TaskComments", t =>
+                        {
+                            t.HasCheckConstraint("CK_TaskComments_Content", "LEN([Content]) BETWEEN 1 AND 5000");
+                        });
+                });
+
             modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.TaskHistory", b =>
                 {
                     b.Property<int>("Id")
@@ -1499,6 +1555,25 @@ namespace MeetingAndTaskManagement_API.Migrations
                     b.Navigation("Task");
                 });
 
+            modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.CommentMention", b =>
+                {
+                    b.HasOne("MeetingAndTaskManagement_API.Models.Domain.TaskComment", "Comment")
+                        .WithMany("Mentions")
+                        .HasForeignKey("CommentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("MeetingAndTaskManagement_API.Models.Domain.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Comment");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.Department", b =>
                 {
                     b.HasOne("MeetingAndTaskManagement_API.Models.Domain.AppUser", null)
@@ -1834,6 +1909,25 @@ namespace MeetingAndTaskManagement_API.Migrations
                     b.Navigation("Room");
                 });
 
+            modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.TaskComment", b =>
+                {
+                    b.HasOne("MeetingAndTaskManagement_API.Models.Domain.WorkTask", "Task")
+                        .WithMany("Comments")
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("MeetingAndTaskManagement_API.Models.Domain.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Task");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.TaskHistory", b =>
                 {
                     b.HasOne("MeetingAndTaskManagement_API.Models.Domain.WorkTask", "Task")
@@ -2001,9 +2095,16 @@ namespace MeetingAndTaskManagement_API.Migrations
                     b.Navigation("RoomEquipments");
                 });
 
+            modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.TaskComment", b =>
+                {
+                    b.Navigation("Mentions");
+                });
+
             modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.WorkTask", b =>
                 {
                     b.Navigation("ChecklistItems");
+
+                    b.Navigation("Comments");
 
                     b.Navigation("Histories");
 

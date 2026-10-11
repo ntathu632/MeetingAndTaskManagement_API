@@ -60,6 +60,13 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
         Task<List<AppUser>> GetUsersAsync(IReadOnlyCollection<int> ids);
         // Kèm thành viên
         Task<List<Project>> GetProjectsAsync(IReadOnlyCollection<int> ids);
+        // Cũ nhất trước; kèm người viết, người được nhắc tên
+        Task<(List<TaskComment> Items, int TotalItems)> GetCommentsAsync(int taskId, int page, int pageSize);
+        // Có theo dõi thay đổi, kèm người được nhắc tên; null khi bình luận không thuộc công việc hoặc đã xóa
+        Task<TaskComment?> GetCommentAsync(int taskId, int commentId);
+        void AddComment(TaskComment comment);
+        // Trong số các id, những người có vai trò hệ thống Admin
+        Task<HashSet<int>> GetAdminUserIdsAsync(IReadOnlyCollection<int> userIds);
         // Có theo dõi thay đổi; null khi người dùng không theo dõi công việc
         Task<TaskWatcher?> GetWatcherAsync(int taskId, int userId);
         void AddWatcher(TaskWatcher watcher);

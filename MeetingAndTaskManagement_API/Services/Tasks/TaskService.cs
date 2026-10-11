@@ -421,6 +421,168 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
             return names != null && int.TryParse(value, out var id) && names.TryGetValue(id, out var name) ? name : null;
         }
 
+        // FR-TSK-11: người xem được công việc xem bình luận, cũ nhất trước
+        public async Task<PagedResultDTO<TaskCommentDTO>> GetCommentsAsync(int taskId, int userId, bool isAdmin, int page, int pageSize)
+        {
+            var task = await _taskRepository.GetByIdAsync(taskId);
+            if (task == null || !await CanViewAsync(task, userId, isAdmin))
+            {
+                throw new AppException(ErrorCodes.NotFound);
+            }
+
+            page = page < 1 ? 1 : page;
+            pageSize = pageSize < 1 ? TaskQueryDTO.DefaultPageSize : Math.Min(pageSize, TaskQueryDTO.MaxPageSize);
+            var (items, totalItems) = await _taskRepository.GetCommentsAsync(taskId, page, pageSize);
+            var archived = task.Project is { IsArchived: true };
+
+            return new PagedResultDTO<TaskCommentDTO>
+            {
+                Items = items.Select(c => ToCommentDTO(c, userId, archived)).ToList(),
+                Page = page,
+                PageSize = pageSize,
+                TotalItems = totalItems,
+                TotalPages = (int)Math.Ceiling(totalItems / (double)pageSize)
+            };
+        }
+
+        // FR-TSK-11, BR-TSK-10: người xem được công việc bình luận; người được nhắc tên nhận TASK_MENTIONED,
+        // người giao, người được giao, người theo dõi (trừ người đã được nhắc) nhận TASK_COMMENTED
+        public async Task<TaskCommentDTO> AddCommentAsync(int taskId, int userId, bool isAdmin, SaveTaskCommentRequestDTO request)
+        {
+            var task = await LoadForWriteAsync(taskId, userId, isAdmin);
+            var mentioned = await ResolveMentionsAsync(task, request.MentionedUserIds);
+
+            var comment = new TaskComment
+            {
+                TaskId = task.Id,
+                UserId = userId,
+                Content = request.Content,
+                CreatedAt = _timeProvider.GetUtcNow().UtcDateTime
+            };
+            foreach (var user in mentioned)
+            {
+                comment.Mentions.Add(new CommentMention { UserId = user.Id });
+            }
+            var adminOverride = IsAdminOverride(task, userId, isAdmin);
+            _taskRepository.AddComment(comment);
+            await SaveAsync();
+            await LogOverrideAsync(adminOverride, userId, task.Id, "Bình luận công việc");
+
+            var author = await _taskRepository.GetUserAsync(userId);
+            var authorName = author == null ? "Một người dùng" : DisplayName(author);
+            var snippet = Snippet(comment.Content);
+            var mentionedIds = mentioned.Select(u => u.Id).ToList();
+            await NotifyAsync(NotificationTypes.TaskMentioned, mentionedIds, userId, task,
+                $"Bạn được nhắc đến: {task.Title}",
+                $"{authorName} nhắc đến bạn trong công việc \"{task.Title}\": {snippet}");
+            var commentedRecipients = new[] { task.AssignerId, task.AssigneeId }.Concat(WatcherIds(task)).Except(mentionedIds);
+            await NotifyAsync(NotificationTypes.TaskCommented, commentedRecipients, userId, task,
+                $"Bình luận mới: {task.Title}",
+                $"{authorName} bình luận trong công việc \"{task.Title}\": {snippet}");
+
+            return ToCommentDTO(comment, mentioned, author, userId, false);
+        }
+
+        // FR-TSK-11, BR-TSK-10: chỉ người viết sửa bình luận của mình (kể cả Admin cũng không sửa thay); người mới được nhắc nhận TASK_MENTIONED
+        public async Task<TaskCommentDTO> UpdateCommentAsync(int taskId, int commentId, int userId, bool isAdmin, SaveTaskCommentRequestDTO request)
+        {
+            var task = await LoadForWriteAsync(taskId, userId, isAdmin);
+            var comment = await _taskRepository.GetCommentAsync(taskId, commentId) ?? throw new AppException(ErrorCodes.NotFound);
+            if (comment.UserId != userId)
+            {
+                throw new AppException(ErrorCodes.Forbidden);
+            }
+
+            var mentioned = await ResolveMentionsAsync(task, request.MentionedUserIds);
+            var previousIds = comment.Mentions.Select(m => m.UserId).ToHashSet();
+            var mentionedIds = mentioned.Select(u => u.Id).ToHashSet();
+            foreach (var removed in comment.Mentions.Where(m => !mentionedIds.Contains(m.UserId)).ToList())
+            {
+                comment.Mentions.Remove(removed);
+            }
+            foreach (var added in mentioned.Where(u => !previousIds.Contains(u.Id)))
+            {
+                comment.Mentions.Add(new CommentMention { UserId = added.Id });
+            }
+
+            var adminOverride = IsAdminOverride(task, userId, isAdmin);
+            comment.Content = request.Content;
+            comment.EditedAt = _timeProvider.GetUtcNow().UtcDateTime;
+            await SaveAsync();
+            await LogOverrideAsync(adminOverride, userId, task.Id, "Sửa bình luận công việc");
+
+            await NotifyAsync(NotificationTypes.TaskMentioned, mentioned.Select(u => u.Id).Where(id => !previousIds.Contains(id)), userId, task,
+                $"Bạn được nhắc đến: {task.Title}",
+                $"{DisplayName(comment.User)} nhắc đến bạn trong công việc \"{task.Title}\": {Snippet(comment.Content)}");
+
+            return ToCommentDTO(comment, mentioned, comment.User, userId, false);
+        }
+
+        // FR-TSK-11, BR-TSK-10: chỉ người viết xóa (mềm) bình luận của mình
+        public async Task DeleteCommentAsync(int taskId, int commentId, int userId, bool isAdmin)
+        {
+            var task = await LoadForWriteAsync(taskId, userId, isAdmin);
+            var comment = await _taskRepository.GetCommentAsync(taskId, commentId) ?? throw new AppException(ErrorCodes.NotFound);
+            if (comment.UserId != userId)
+            {
+                throw new AppException(ErrorCodes.Forbidden);
+            }
+
+            var adminOverride = IsAdminOverride(task, userId, isAdmin);
+            comment.IsDeleted = true;
+            await SaveAsync();
+            await LogOverrideAsync(adminOverride, userId, task.Id, "Xóa bình luận công việc");
+        }
+
+        // BR-TSK-10: người được nhắc tên phải đang hoạt động và xem được công việc (BR-TSK-06), nếu không thì bị bỏ qua
+        private async Task<List<AppUser>> ResolveMentionsAsync(WorkTask task, IEnumerable<int> requestedIds)
+        {
+            var ids = requestedIds.Distinct().ToList();
+            if (ids.Count == 0)
+            {
+                return new List<AppUser>();
+            }
+
+            var users = (await _taskRepository.GetUsersAsync(ids)).Where(u => u.IsActive && !u.IsAnonymized).ToList();
+            var adminIds = await _taskRepository.GetAdminUserIdsAsync(users.Select(u => u.Id).ToList());
+            var viewable = new List<AppUser>();
+            foreach (var user in users)
+            {
+                if (await CanViewAsync(task, user.Id, adminIds.Contains(user.Id)))
+                {
+                    viewable.Add(user);
+                }
+            }
+
+            return viewable;
+        }
+
+        private static string Snippet(string content)
+        {
+            const int maxLength = 120;
+            var singleLine = string.Join(' ', content.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)).Trim();
+            return singleLine.Length <= maxLength ? singleLine : singleLine[..maxLength].TrimEnd() + "…";
+        }
+
+        private static TaskCommentDTO ToCommentDTO(TaskComment comment, int viewerId, bool archived)
+        {
+            return ToCommentDTO(comment, comment.Mentions.Select(m => m.User).ToList(), comment.User, viewerId, archived);
+        }
+
+        private static TaskCommentDTO ToCommentDTO(TaskComment comment, List<AppUser> mentioned, AppUser? author, int viewerId, bool archived)
+        {
+            return new TaskCommentDTO
+            {
+                Id = comment.Id,
+                User = author == null ? new TaskUserDTO { Id = comment.UserId, FullName = "Một người dùng" } : ToUserDTO(author),
+                Content = comment.Content,
+                CreatedAt = comment.CreatedAt,
+                EditedAt = comment.EditedAt,
+                Mentions = mentioned.Select(ToUserDTO).ToList(),
+                CanEdit = !archived && comment.UserId == viewerId
+            };
+        }
+
         // FR-TSK-12: người xem được công việc xem danh sách người theo dõi
         public async Task<List<TaskWatcherDTO>> GetWatchersAsync(int taskId, int userId, bool isAdmin)
         {
@@ -1108,7 +1270,8 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
                 Watchers = task.Watchers.OrderBy(w => w.AddedAt).Select(ToWatcherDTO).ToList(),
                 IsWatching = task.Watchers.Any(w => w.UserId == userId),
                 CanWatch = !archived,
-                CanManageWatchers = !archived && (IsAssigner(task, userId) || isAdmin)
+                CanManageWatchers = !archived && (IsAssigner(task, userId) || isAdmin),
+                CanComment = !archived
             };
         }
     }
