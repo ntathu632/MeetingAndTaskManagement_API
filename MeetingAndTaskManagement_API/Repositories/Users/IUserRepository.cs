@@ -25,5 +25,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Users
     {
         Task<(List<UserWithRole> Items, int TotalItems)> SearchAsync(UserSearchCriteria criteria);
         Task<UserWithRole?> GetByIdAsync(int id);
+        // BR-PRJ-03: tên các dự án chưa lưu trữ mà người này là trưởng dự án đang hoạt động duy nhất
+        Task<List<string>> GetProjectNamesWhereSoleActiveLeadAsync(int userId);
     }
 }

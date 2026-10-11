@@ -16,6 +16,7 @@ namespace MeetingAndTaskManagement_API.Services.Users
         private readonly UserManager<AppUser> _userManager;
         private readonly IPasswordHasher<AppUser> _passwordHasher;
         private readonly IDepartmentRepository _departmentRepository;
+        private readonly IUserRepository _userRepository;
         private readonly IUserService _userService;
         private readonly ISessionRevocationService _sessionRevocationService;
         private readonly IEmailService _emailService;
@@ -25,6 +26,7 @@ namespace MeetingAndTaskManagement_API.Services.Users
             UserManager<AppUser> userManager,
             IPasswordHasher<AppUser> passwordHasher,
             IDepartmentRepository departmentRepository,
+            IUserRepository userRepository,
             IUserService userService,
             ISessionRevocationService sessionRevocationService,
             IEmailService emailService,
@@ -33,6 +35,7 @@ namespace MeetingAndTaskManagement_API.Services.Users
             _userManager = userManager;
             _passwordHasher = passwordHasher;
             _departmentRepository = departmentRepository;
+            _userRepository = userRepository;
             _userService = userService;
             _sessionRevocationService = sessionRevocationService;
             _emailService = emailService;
@@ -137,6 +140,14 @@ namespace MeetingAndTaskManagement_API.Services.Users
             if (await IsLastActiveAdminAsync(user))
             {
                 throw new AppException(ErrorCodes.LastAdmin);
+            }
+
+            // FR-USR-03, BR-PRJ-03: không để dự án nào mất trưởng dự án đang hoạt động. Chuyển giao dự án (FR-USR-07) chưa có
+            var soleLeadProjects = await _userRepository.GetProjectNamesWhereSoleActiveLeadAsync(id);
+            if (soleLeadProjects.Count > 0)
+            {
+                throw new AppException(ErrorCodes.LastProjectLead,
+                    $"Người này là trưởng dự án duy nhất của: {string.Join(", ", soleLeadProjects)}. Hãy chỉ định thêm trưởng dự án khác trước khi vô hiệu hóa");
             }
 
             user.IsActive = false;

@@ -1,5 +1,6 @@
 using MeetingAndTaskManagement_API.Data;
 using MeetingAndTaskManagement_API.Models.Domain;
+using MeetingAndTaskManagement_Contracts.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace MeetingAndTaskManagement_API.Repositories.Users
@@ -63,6 +64,17 @@ namespace MeetingAndTaskManagement_API.Repositories.Users
         }
 
         // Mỗi người dùng đúng một vai trò (BR-AUTH-05)
+        public Task<List<string>> GetProjectNamesWhereSoleActiveLeadAsync(int userId)
+        {
+            return _dbContext.Projects.AsNoTracking()
+                .Where(p => !p.IsArchived
+                    && p.Members.Any(m => m.UserId == userId && m.ProjectRole == ProjectRole.Lead)
+                    && !p.Members.Any(m => m.UserId != userId && m.ProjectRole == ProjectRole.Lead && m.User.IsActive))
+                .OrderBy(p => p.Name)
+                .Select(p => p.Name)
+                .ToListAsync();
+        }
+
         private IQueryable<UserRow> QueryWithRole()
         {
             return from user in _dbContext.Users.AsNoTracking().Include(u => u.Department)

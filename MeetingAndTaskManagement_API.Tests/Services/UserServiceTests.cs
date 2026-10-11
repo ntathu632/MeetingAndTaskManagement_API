@@ -166,6 +166,8 @@ namespace MeetingAndTaskManagement_API.Tests.Services
             }
 
             public Task<UserWithRole?> GetByIdAsync(int id) => Task.FromResult(_rows.FirstOrDefault(r => r.User.Id == id));
+
+            public Task<List<string>> GetProjectNamesWhereSoleActiveLeadAsync(int userId) => Task.FromResult(new List<string>());
         }
     }
 }
