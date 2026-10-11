@@ -92,7 +92,9 @@ namespace MeetingAndTaskManagement_API.Tests.Services.Tasks
                 Departments.Managed[DepartmentHeadId] = new List<int> { SalesDepartment };
             }
 
-            public TaskService Service => new(Repository, Departments, ActivityLog, new FixedTimeProvider(Now));
+            public Notifications.RecordingNotificationService Notifications { get; } = new();
+
+            public TaskService Service => new(Repository, Departments, ActivityLog, Notifications, new FixedTimeProvider(Now));
         }
 
         private static SaveTaskRequestDTO Request(int assigneeId = AssigneeId, int? projectId = null, string title = "Soạn kế hoạch", bool requireApproval = false) => new()
@@ -586,6 +588,129 @@ namespace MeetingAndTaskManagement_API.Tests.Services.Tasks
             Assert.False((await context.Service.GetAsync(1, AssigneeId, false)).Task.CanReview);
             Assert.False((await context.Service.GetAsync(1, AdminId, true)).Task.CanReview);
             Assert.False((await context.Service.GetAsync(2, AssignerId, false)).Task.CanReview);
+        }
+
+        // ----- Thông báo của công việc (bảng 6.15) -----
+
+        [Fact]
+        public async Task Create_NotifiesTheAssignee_WithLinkToTheTask()
+        {
+            var context = new Context();
+            var request = Request();
+            request.DueDate = new DateOnly(2026, 10, 20);
+
+            var result = await context.Service.CreateAsync(AssignerId, false, request);
+
+            var entry = Assert.Single(context.Notifications.Entries);
+            Assert.Equal(NotificationTypes.TaskAssigned, entry.Type);
+            Assert.Equal(new[] { AssigneeId }, entry.RecipientIds);
+            Assert.Equal(AssignerId, entry.ActorId);
+            Assert.Equal("Task", entry.EntityType);
+            Assert.Equal(result.Task.Id, entry.EntityId);
+            Assert.Equal($"/Tasks/Details/{result.Task.Id}", entry.Link);
+            Assert.Contains("20/10/2026", entry.Message);
+        }
+
+        [Fact]
+        public async Task Update_OtherFields_SendsTaskUpdatedToAssignerAndAssignee_ListingWhatChanged()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1));
+            var request = Request(title: "Công việc 1");
+            request.Priority = TaskPriority.High;
+            request.DueDate = new DateOnly(2026, 10, 20);
+
+            await context.Service.UpdateAsync(1, AssignerId, false, RowVersion, request);
+
+            var entry = Assert.Single(context.Notifications.Entries);
+            Assert.Equal(NotificationTypes.TaskUpdated, entry.Type);
+            Assert.Equal(new[] { AssignerId, AssigneeId }, entry.RecipientIds);
+            Assert.Equal(AssignerId, entry.ActorId);
+            Assert.Contains("hạn chót, độ ưu tiên", entry.Message);
+        }
+
+        [Fact]
+        public async Task Update_NewAssignee_GetsTaskAssigned_AndIsLeftOutOfTaskUpdated()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, projectId: 1));
+
+            await context.Service.UpdateAsync(1, ProjectLeadId, false, RowVersion, Request(ProjectMemberId, projectId: 1, title: "Tên mới"));
+
+            Assert.Equal(2, context.Notifications.Entries.Count);
+            var assigned = context.Notifications.Entries.Single(e => e.Type == NotificationTypes.TaskAssigned);
+            Assert.Equal(new[] { ProjectMemberId }, assigned.RecipientIds);
+            var updated = context.Notifications.Entries.Single(e => e.Type == NotificationTypes.TaskUpdated);
+            Assert.Equal(new[] { AssignerId }, updated.RecipientIds);
+        }
+
+        [Fact]
+        public async Task Update_WithoutAnyChange_SendsNothing()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1));
+
+            await context.Service.UpdateAsync(1, AssignerId, false, RowVersion, Request(title: "Công việc 1"));
+
+            Assert.Empty(context.Notifications.Entries);
+        }
+
+        [Fact]
+        public async Task ChangeStatus_SendsTaskStatusChanged_WithOldAndNewStatus_AndReason()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, WorkTaskStatus.InProgress));
+
+            await context.Service.ChangeStatusAsync(1, AssignerId, false, RowVersion, Status(WorkTaskStatus.Cancelled, "Dự án dừng"));
+
+            var entry = Assert.Single(context.Notifications.Entries);
+            Assert.Equal(NotificationTypes.TaskStatusChanged, entry.Type);
+            Assert.Equal(new[] { AssignerId, AssigneeId }, entry.RecipientIds);
+            Assert.Contains("từ Đang làm sang Đã hủy", entry.Message);
+            Assert.Contains("Dự án dừng", entry.Message);
+        }
+
+        [Fact]
+        public async Task ChangeStatus_SendForReview_NotifiesTheAssigner_AndWithdrawingSendsNothing()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, WorkTaskStatus.InProgress, requireApproval: true));
+
+            await context.Service.ChangeStatusAsync(1, AssigneeId, false, RowVersion, Status(WorkTaskStatus.Review));
+            await context.Service.ChangeStatusAsync(1, AssigneeId, false, RowVersion, Status(WorkTaskStatus.InProgress));
+
+            var entry = Assert.Single(context.Notifications.Entries);
+            Assert.Equal(NotificationTypes.TaskReviewRequested, entry.Type);
+            Assert.Equal(new[] { AssignerId }, entry.RecipientIds);
+        }
+
+        [Theory]
+        [InlineData(true, "chấp nhận")]
+        [InlineData(false, "Thiếu số liệu quý 3")]
+        public async Task Review_NotifiesTheAssignee_OfTheOutcome(bool approved, string expectedText)
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, WorkTaskStatus.Review, requireApproval: true));
+
+            await context.Service.ReviewAsync(1, AssignerId, false, RowVersion, Approve(approved, approved ? null : "Thiếu số liệu quý 3"));
+
+            var entry = Assert.Single(context.Notifications.Entries);
+            Assert.Equal(NotificationTypes.TaskReviewed, entry.Type);
+            Assert.Equal(new[] { AssigneeId }, entry.RecipientIds);
+            Assert.Contains(expectedText, entry.Message);
+        }
+
+        [Fact]
+        public async Task ProgressChecklistAndBoardOrder_SendNoNotification()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, WorkTaskStatus.InProgress));
+
+            await context.Service.UpdateProgressAsync(1, AssigneeId, false, RowVersion, Progress(50));
+            await context.Service.AddChecklistItemAsync(1, AssigneeId, false, NewItem("Thu thập yêu cầu"));
+            await context.Service.MoveAsync(1, AssigneeId, false, new MoveTaskRequestDTO());
+
+            Assert.Empty(context.Notifications.Entries);
         }
 
         // ----- % tiến độ (FR-TSK-06) và lịch sử thay đổi (FR-TSK-14) -----

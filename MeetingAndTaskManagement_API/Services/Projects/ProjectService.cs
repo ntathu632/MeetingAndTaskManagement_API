@@ -2,6 +2,7 @@ using MeetingAndTaskManagement_API.Exceptions;
 using MeetingAndTaskManagement_API.Models.Domain;
 using MeetingAndTaskManagement_API.Repositories.Meetings;
 using MeetingAndTaskManagement_API.Repositories.Projects;
+using MeetingAndTaskManagement_API.Services.Notifications;
 using MeetingAndTaskManagement_API.Services.System;
 using MeetingAndTaskManagement_Contracts.DTO;
 using MeetingAndTaskManagement_Contracts.DTO.Projects;
@@ -17,12 +18,18 @@ namespace MeetingAndTaskManagement_API.Services.Projects
         private readonly IProjectRepository _projectRepository;
         private readonly TimeProvider _timeProvider;
         private readonly IActivityLogService _activityLogService;
+        private readonly INotificationService _notificationService;
 
-        public ProjectService(IProjectRepository projectRepository, TimeProvider timeProvider, IActivityLogService activityLogService)
+        public ProjectService(
+            IProjectRepository projectRepository,
+            TimeProvider timeProvider,
+            IActivityLogService activityLogService,
+            INotificationService notificationService)
         {
             _projectRepository = projectRepository;
             _timeProvider = timeProvider;
             _activityLogService = activityLogService;
+            _notificationService = notificationService;
         }
 
         // FR-PRJ-05: mặc định ẩn dự án đã lưu trữ; Admin thấy tất cả, người khác chỉ thấy dự án mình là thành viên
@@ -184,7 +191,7 @@ namespace MeetingAndTaskManagement_API.Services.Projects
         }
 
         // FR-PRJ-04, BR-GEN-03: người đã là thành viên được bỏ qua; người bị vô hiệu không thêm được.
-        // Chưa làm: thông báo PROJECT_MEMBER_ADDED
+        // Người mới được thêm nhận PROJECT_MEMBER_ADDED (bảng 6.15)
         public async Task<List<ProjectMemberDTO>> AddMembersAsync(int id, int userId, bool isAdmin, AddProjectMembersRequestDTO request)
         {
             var project = await LoadForManageAsync(id, userId, isAdmin);
@@ -203,8 +210,9 @@ namespace MeetingAndTaskManagement_API.Services.Projects
             }
 
             var currentIds = project.Members.Select(m => m.UserId).ToHashSet();
+            var addedIds = requestedIds.Where(requestedId => !currentIds.Contains(requestedId)).ToList();
             var now = Now();
-            foreach (var newId in requestedIds.Where(requestedId => !currentIds.Contains(requestedId)))
+            foreach (var newId in addedIds)
             {
                 project.Members.Add(new ProjectMember
                 {
@@ -216,6 +224,12 @@ namespace MeetingAndTaskManagement_API.Services.Projects
             }
             await SaveAsync();
             await LogOverrideAsync(adminOverride, userId, project.Id, "Thêm thành viên dự án");
+
+            var roleName = request.ProjectRole == ProjectRole.Lead ? "Trưởng dự án" : "Thành viên";
+            await _notificationService.NotifyAsync(NotificationTypes.ProjectMemberAdded, addedIds, userId,
+                $"Bạn được thêm vào dự án: {project.Name}",
+                $"Bạn được thêm vào dự án \"{project.Name}\" với vai trò {roleName}.",
+                EntityType, project.Id, $"/Projects/Details/{project.Id}");
 
             return await GetMembersAsync(id, userId, isAdmin);
         }

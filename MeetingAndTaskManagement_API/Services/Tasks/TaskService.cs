@@ -2,6 +2,7 @@ using MeetingAndTaskManagement_API.Exceptions;
 using MeetingAndTaskManagement_API.Models.Domain;
 using MeetingAndTaskManagement_API.Repositories.Meetings;
 using MeetingAndTaskManagement_API.Repositories.Tasks;
+using MeetingAndTaskManagement_API.Services.Notifications;
 using MeetingAndTaskManagement_API.Services.System;
 using MeetingAndTaskManagement_API.Services.Users;
 using MeetingAndTaskManagement_Contracts.DTO;
@@ -27,17 +28,20 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
         private readonly ITaskRepository _taskRepository;
         private readonly IDepartmentService _departmentService;
         private readonly IActivityLogService _activityLogService;
+        private readonly INotificationService _notificationService;
         private readonly TimeProvider _timeProvider;
 
         public TaskService(
             ITaskRepository taskRepository,
             IDepartmentService departmentService,
             IActivityLogService activityLogService,
+            INotificationService notificationService,
             TimeProvider timeProvider)
         {
             _taskRepository = taskRepository;
             _departmentService = departmentService;
             _activityLogService = activityLogService;
+            _notificationService = notificationService;
             _timeProvider = timeProvider;
         }
 
@@ -106,7 +110,7 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
             return new TaskGetResult(ToDTO(task, checklist, userId, isAdmin, Today()), ToETag(task.RowVersion));
         }
 
-        // FR-TSK-01, 02: người theo dõi và nhãn làm cùng FR-TSK-12, FR-TSK-15; thông báo TASK_ASSIGNED chờ phần thông báo
+        // FR-TSK-01, 02: người theo dõi và nhãn làm cùng FR-TSK-12, FR-TSK-15
         public async Task<TaskGetResult> CreateAsync(int userId, bool isAdmin, SaveTaskRequestDTO request)
         {
             ValidateDates(request);
@@ -135,12 +139,13 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
             // SRS 7.3 bảng 17: SortOrder mặc định bằng Id, chỉ biết sau khi lưu
             task.SortOrder = task.Id;
             await SaveAsync();
+            await NotifyAssignedAsync(task, userId);
 
             return await GetAsync(task.Id, userId, isAdmin);
         }
 
         // FR-TSK-03, BR-TSK-07: người giao, trưởng dự án hoặc Admin; không sửa công việc đã Done, Cancelled hoặc thuộc dự án đã lưu trữ.
-        // Chưa làm: thông báo TASK_ASSIGNED, TASK_UPDATED; người theo dõi và nhãn
+        // Người được giao mới nhận TASK_ASSIGNED; các thay đổi khác gửi TASK_UPDATED (bảng 6.15). Chưa làm: người theo dõi và nhãn
         public async Task<TaskGetResult> UpdateAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, SaveTaskRequestDTO request)
         {
             var task = await LoadForWriteAsync(id, userId, isAdmin);
@@ -187,14 +192,24 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
             }
 
             var now = _timeProvider.GetUtcNow().UtcDateTime;
-            Record(task, userId, TaskHistoryField.Title, task.Title, request.Title, null, now);
-            Record(task, userId, TaskHistoryField.Description, task.Description, request.Description, null, now);
-            Record(task, userId, TaskHistoryField.ProjectId, task.ProjectId?.ToString(), request.ProjectId?.ToString(), null, now);
+            // Tên các thuộc tính đã đổi (trừ người được giao), dùng cho nội dung thông báo TASK_UPDATED
+            var changedLabels = new List<string>();
+            void Track(TaskHistoryField field, string label, string? oldValue, string? newValue)
+            {
+                if (Record(task, userId, field, oldValue, newValue, null, now))
+                {
+                    changedLabels.Add(label);
+                }
+            }
+
+            Track(TaskHistoryField.Title, "tiêu đề", task.Title, request.Title);
+            Track(TaskHistoryField.Description, "mô tả", task.Description, request.Description);
+            Track(TaskHistoryField.ProjectId, "dự án", task.ProjectId?.ToString(), request.ProjectId?.ToString());
             Record(task, userId, TaskHistoryField.AssigneeId, task.AssigneeId.ToString(), newAssigneeId.ToString(), null, now);
-            Record(task, userId, TaskHistoryField.StartDate, task.StartDate?.ToString("yyyy-MM-dd"), request.StartDate?.ToString("yyyy-MM-dd"), null, now);
-            Record(task, userId, TaskHistoryField.DueDate, task.DueDate?.ToString("yyyy-MM-dd"), request.DueDate?.ToString("yyyy-MM-dd"), null, now);
-            Record(task, userId, TaskHistoryField.Priority, task.Priority.ToString(), request.Priority.ToString(), null, now);
-            Record(task, userId, TaskHistoryField.RequireApproval, task.RequireApproval.ToString(), requireApproval.ToString(), null, now);
+            Track(TaskHistoryField.StartDate, "ngày bắt đầu", task.StartDate?.ToString("yyyy-MM-dd"), request.StartDate?.ToString("yyyy-MM-dd"));
+            Track(TaskHistoryField.DueDate, "hạn chót", task.DueDate?.ToString("yyyy-MM-dd"), request.DueDate?.ToString("yyyy-MM-dd"));
+            Track(TaskHistoryField.Priority, "độ ưu tiên", task.Priority.ToString(), request.Priority.ToString());
+            Track(TaskHistoryField.RequireApproval, "yêu cầu duyệt", task.RequireApproval.ToString(), requireApproval.ToString());
 
             task.Title = request.Title;
             task.Description = request.Description;
@@ -207,10 +222,23 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
             await SaveAsync();
             await LogOverrideAsync(adminOverride, userId, task.Id, "Sửa công việc");
 
+            if (assigneeChanged)
+            {
+                await NotifyAssignedAsync(task, userId);
+            }
+            if (changedLabels.Count > 0)
+            {
+                // Người được giao mới đã nhận TASK_ASSIGNED nên không báo thêm TASK_UPDATED
+                var recipients = assigneeChanged ? new[] { task.AssignerId } : new[] { task.AssignerId, task.AssigneeId };
+                await NotifyAsync(NotificationTypes.TaskUpdated, recipients, userId, task,
+                    $"Công việc được cập nhật: {task.Title}",
+                    $"Công việc \"{task.Title}\" vừa được cập nhật: {string.Join(", ", changedLabels)}.");
+            }
+
             return await GetAsync(id, userId, isAdmin);
         }
 
-        // FR-TSK-04, BR-TSK-02, BR-TSK-03, bảng 6.14. T5, T6 (duyệt) làm ở ReviewAsync. Chưa làm: thông báo
+        // FR-TSK-04, BR-TSK-02, BR-TSK-03, bảng 6.14. T5, T6 (duyệt) làm ở ReviewAsync
         public async Task<TaskGetResult> ChangeStatusAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, ChangeTaskStatusRequestDTO request)
         {
             var task = await LoadForWriteAsync(id, userId, isAdmin);
@@ -254,11 +282,12 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
             task.Status = target;
             await SaveAsync();
             await LogOverrideAsync(adminOverride, userId, task.Id, $"Đổi trạng thái công việc từ {oldStatus} sang {target}");
+            await NotifyStatusChangedAsync(task, userId, oldStatus, request.Reason);
 
             return await GetAsync(id, userId, isAdmin);
         }
 
-        // FR-TSK-05, bảng 6.14 T5, T6: chỉ người giao duyệt, Admin không duyệt thay (mục 3). Chưa làm: thông báo TASK_REVIEWED
+        // FR-TSK-05, bảng 6.14 T5, T6: chỉ người giao duyệt, Admin không duyệt thay (mục 3)
         public async Task<TaskGetResult> ReviewAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, ReviewTaskRequestDTO request)
         {
             var task = await LoadForWriteAsync(id, userId, isAdmin);
@@ -291,6 +320,11 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
             }
             task.Status = target;
             await SaveAsync();
+            await NotifyAsync(NotificationTypes.TaskReviewed, new[] { task.AssigneeId }, userId, task,
+                approved ? $"Công việc được chấp nhận: {task.Title}" : $"Công việc bị trả lại: {task.Title}",
+                approved
+                    ? $"Công việc \"{task.Title}\" đã được người giao chấp nhận."
+                    : $"Công việc \"{task.Title}\" bị trả lại. Lý do: {request.Note}");
 
             return await GetAsync(id, userId, isAdmin);
         }
@@ -737,12 +771,12 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
                 : Task.CompletedTask;
         }
 
-        // BR-TSK-09: ghi một dòng lịch sử khi giá trị thật sự đổi
-        private void Record(WorkTask task, int userId, TaskHistoryField field, string? oldValue, string? newValue, string? note, DateTime now)
+        // BR-TSK-09: ghi một dòng lịch sử khi giá trị thật sự đổi; trả về true nếu có ghi
+        private bool Record(WorkTask task, int userId, TaskHistoryField field, string? oldValue, string? newValue, string? note, DateTime now)
         {
             if (oldValue == newValue)
             {
-                return;
+                return false;
             }
 
             _taskRepository.AddHistory(new TaskHistory
@@ -755,7 +789,52 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
                 Note = note,
                 ChangedAt = now
             });
+            return true;
         }
+
+        // Bảng 6.15. NotificationService tự bỏ qua người thực hiện và người bị vô hiệu (BR-NTF-01)
+        private Task NotifyAsync(string type, IEnumerable<int> recipientIds, int actorId, WorkTask task, string title, string message)
+        {
+            return _notificationService.NotifyAsync(type, recipientIds, actorId, title, message, EntityType, task.Id, $"/Tasks/Details/{task.Id}");
+        }
+
+        private Task NotifyAssignedAsync(WorkTask task, int actorId)
+        {
+            var dueDate = task.DueDate == null ? string.Empty : $" Hạn chót: {task.DueDate:dd/MM/yyyy}.";
+            return NotifyAsync(NotificationTypes.TaskAssigned, new[] { task.AssigneeId }, actorId, task,
+                $"Công việc được giao: {task.Title}",
+                $"Bạn được giao công việc \"{task.Title}\".{dueDate}");
+        }
+
+        // T3 báo người giao có việc chờ duyệt; T7 (rút lại yêu cầu duyệt) không có thông báo; các chuyển còn lại báo người giao và người được giao
+        private Task NotifyStatusChangedAsync(WorkTask task, int actorId, WorkTaskStatus oldStatus, string? reason)
+        {
+            if (oldStatus == WorkTaskStatus.InProgress && task.Status == WorkTaskStatus.Review)
+            {
+                return NotifyAsync(NotificationTypes.TaskReviewRequested, new[] { task.AssignerId }, actorId, task,
+                    $"Công việc chờ duyệt: {task.Title}",
+                    $"Công việc \"{task.Title}\" đã được gửi để bạn duyệt.");
+            }
+            if (oldStatus == WorkTaskStatus.Review && task.Status == WorkTaskStatus.InProgress)
+            {
+                return Task.CompletedTask;
+            }
+
+            var reasonText = reason == null ? string.Empty : $" Lý do: {reason}";
+            return NotifyAsync(NotificationTypes.TaskStatusChanged, new[] { task.AssignerId, task.AssigneeId }, actorId, task,
+                $"Công việc đổi trạng thái: {task.Title}",
+                $"Công việc \"{task.Title}\" chuyển từ {StatusLabel(oldStatus)} sang {StatusLabel(task.Status)}.{reasonText}");
+        }
+
+        private static string StatusLabel(WorkTaskStatus status) => status switch
+        {
+            WorkTaskStatus.Todo => "Cần làm",
+            WorkTaskStatus.InProgress => "Đang làm",
+            WorkTaskStatus.Review => "Chờ duyệt",
+            WorkTaskStatus.Done => "Hoàn thành",
+            WorkTaskStatus.Cancelled => "Đã hủy",
+            _ => status.ToString()
+        };
 
         // BR-TSK-04
         private static void ValidateDates(SaveTaskRequestDTO request)

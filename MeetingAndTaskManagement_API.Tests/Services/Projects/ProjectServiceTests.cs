@@ -2,6 +2,7 @@ using MeetingAndTaskManagement_API.Exceptions;
 using MeetingAndTaskManagement_API.Models.Domain;
 using MeetingAndTaskManagement_API.Repositories.Projects;
 using MeetingAndTaskManagement_API.Services.Projects;
+using MeetingAndTaskManagement_API.Tests.Services.Notifications;
 using MeetingAndTaskManagement_API.Tests.Services.System;
 using MeetingAndTaskManagement_Contracts.DTO.Projects;
 using MeetingAndTaskManagement_Contracts.Enums;
@@ -50,8 +51,11 @@ namespace MeetingAndTaskManagement_API.Tests.Services.Projects
             Members = members.Select(m => new ProjectMember { ProjectId = id, UserId = m.UserId, ProjectRole = m.Role }).ToList()
         };
 
-        private static ProjectService NewService(FakeProjectRepository repository, RecordingActivityLogService? activityLog = null) =>
-            new(repository, TimeProvider.System, activityLog ?? new RecordingActivityLogService());
+        private static ProjectService NewService(
+            FakeProjectRepository repository,
+            RecordingActivityLogService? activityLog = null,
+            RecordingNotificationService? notifications = null) =>
+            new(repository, TimeProvider.System, activityLog ?? new RecordingActivityLogService(), notifications ?? new RecordingNotificationService());
 
         private static SaveProjectRequestDTO Request(string name = "Dự án mới", DateOnly? start = null, DateOnly? end = null) => new()
         {
@@ -261,6 +265,26 @@ namespace MeetingAndTaskManagement_API.Tests.Services.Projects
             Assert.Equal(3, members.Count);
             Assert.Equal(ProjectRole.Member, members.Single(m => m.UserId == MemberId).ProjectRole);
             Assert.Contains(members, m => m.UserId == OutsiderId);
+        }
+
+        [Fact]
+        public async Task AddMembers_NotifiesOnlyThePeopleActuallyAdded()
+        {
+            var notifications = new RecordingNotificationService();
+            var service = NewService(NewRepository(), notifications: notifications);
+
+            await service.AddMembersAsync(1, LeadId, false,
+                new AddProjectMembersRequestDTO { UserIds = new List<int> { MemberId, OutsiderId }, ProjectRole = ProjectRole.Lead });
+
+            var entry = Assert.Single(notifications.Entries);
+            Assert.Equal(NotificationTypes.ProjectMemberAdded, entry.Type);
+            Assert.Equal(new[] { OutsiderId }, entry.RecipientIds);
+            Assert.Equal(LeadId, entry.ActorId);
+            Assert.Equal("Project", entry.EntityType);
+            Assert.Equal(1, entry.EntityId);
+            Assert.Equal("/Projects/Details/1", entry.Link);
+            Assert.Contains("Dự án A", entry.Title);
+            Assert.Contains("Trưởng dự án", entry.Message);
         }
 
         [Fact]
