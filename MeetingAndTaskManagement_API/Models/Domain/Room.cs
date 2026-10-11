@@ -8,6 +8,8 @@ namespace MeetingAndTaskManagement_API.Models.Domain
         public string Name { get; set; } = string.Empty;
         public string? Location { get; set; }
         public int Capacity { get; set; }
+        // Tên tệp ảnh phòng trong thư mục images/rooms của ứng dụng Web (ví dụ meeting-room-oval-table.webp); trống nếu chưa có ảnh
+        public string? ImageFile { get; set; }
         public bool IsActive { get; set; } = true;
 
         public DateTime CreatedAt { get; set; }

@@ -5,20 +5,30 @@
 @{
     var profileUrl = PageAvailability.Exists("Account", "Profile") ? Url.Action("Profile", "Account") : null;
     var changePasswordUrl = PageAvailability.Exists("Account", "ChangePassword") ? Url.Action("ChangePassword", "Account") : null;
+    // Chữ cái đầu của tên gọi (từ cuối của họ tên), hiện khi chưa có ảnh đại diện
+    var initial = Model.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault()?[..1].ToUpperInvariant() ?? "?";
 }
 
 <div class="dropdown">
-    <button class="btn btn-outline-secondary btn-sm dropdown-toggle app-account-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-        @Model.FullName
+    <button class="ms-avatar-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Tài khoản của @Model.FullName">
+        <span class="ms-avatar-initial">@initial</span>
+        <img src="@Url.Action("Avatar", "Account", new { id = Model.Id })" alt="" onerror="this.remove()" />
     </button>
     <ul class="dropdown-menu dropdown-menu-end">
         <li>
             <div class="px-3 py-1 small text-muted">
+                <div class="fw-semibold text-body">@Model.FullName</div>
                 <div>@Model.Email</div>
                 <div>@MenuBuilder.RoleDisplayName(Model.Role)@(Model.DepartmentName != null ? " · " + Model.DepartmentName : "")</div>
             </div>
         </li>
         <li><hr class="dropdown-divider" /></li>
+        @if (!Model.MustChangePassword)
+        {
+            <li class="d-md-none">
+                <button type="button" class="dropdown-item" data-bs-toggle="collapse" data-bs-target="#appSidebar" aria-controls="appSidebar">Tất cả chức năng</button>
+            </li>
+        }
         <li>
             <a class="dropdown-item @(profileUrl == null ? "disabled" : "")" href="@(profileUrl ?? "#")">Hồ sơ cá nhân</a>
         </li>

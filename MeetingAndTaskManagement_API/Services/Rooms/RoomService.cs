@@ -278,6 +278,7 @@ namespace MeetingAndTaskManagement_API.Services.Rooms
                 Location = room.Location,
                 Capacity = room.Capacity,
                 IsActive = room.IsActive,
+                ImageFile = room.ImageFile,
                 Equipment = room.RoomEquipments
                     .Select(re => new EquipmentDTO { Id = re.Equipment.Id, Name = re.Equipment.Name, IsActive = re.Equipment.IsActive })
                     .OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase)

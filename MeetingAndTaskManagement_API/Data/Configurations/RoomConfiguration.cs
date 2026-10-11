@@ -10,6 +10,7 @@ namespace MeetingAndTaskManagement_API.Data.Configurations
         {
             builder.Property(r => r.Name).HasMaxLength(100).IsRequired();
             builder.Property(r => r.Location).HasMaxLength(200);
+            builder.Property(r => r.ImageFile).HasMaxLength(200);
             builder.Property(r => r.IsActive).HasDefaultValue(true);
 
             builder.HasIndex(r => r.Name).IsUnique().HasFilter("[IsDeleted] = 0");

@@ -29,6 +29,7 @@ namespace MeetingAndTaskManagement_API.Data.Seed
             await SeedDepartmentsAsync(context, admin.Id);
             await SeedEquipmentAsync(context, admin.Id);
             await SeedRoomsAsync(context, admin.Id);
+            await SeedRoomImagesAsync(context);
             await SeedDemoUsersAsync(context, userManager, admin.Id);
             await SeedDemoStaffAsync(context, userManager, admin.Id);
             await SeedDemoProjectsAsync(context, admin.Id);
@@ -94,6 +95,32 @@ namespace MeetingAndTaskManagement_API.Data.Seed
             string[] names = ["Máy chiếu", "TV", "Loa", "Bảng viết", "Thiết bị họp trực tuyến"];
             context.Equipment.AddRange(names.Select(name => new Equipment { Name = name, CreatedBy = adminId }));
             await context.SaveChangesAsync();
+        }
+
+        // BR-SYS-02: ảnh phòng demo (tệp nằm trong images/rooms của ứng dụng Web). Chỉ điền cho phòng chưa có ảnh nên máy đã có sẵn phòng vẫn nhận đủ
+        private static async Task SeedRoomImagesAsync(AppDbContext context)
+        {
+            var imageByRoom = new Dictionary<string, string>
+            {
+                ["Phòng S1"] = "meeting-room-round-table.webp",
+                ["Phòng S2"] = "meeting-room-oval-table.webp",
+                ["Phòng S3"] = "meeting-room-round-table.webp",
+                ["Phòng M1"] = "meeting-room-rect-table.webp",
+                ["Phòng M2"] = "meeting-room-oval-table.webp",
+                ["Phòng L1"] = "meeting-room-long-table.webp",
+                ["Phòng L2"] = "meeting-room-long-table.webp",
+                ["Phòng XL"] = "meeting-room-long-table.webp"
+            };
+
+            var rooms = await context.Rooms.Where(r => r.ImageFile == null && imageByRoom.Keys.Contains(r.Name)).ToListAsync();
+            foreach (var room in rooms)
+            {
+                room.ImageFile = imageByRoom[room.Name];
+            }
+            if (rooms.Count > 0)
+            {
+                await context.SaveChangesAsync();
+            }
         }
 
         // BR-SYS-02: phòng họp demo, tên theo cỡ S/M/L/XL
