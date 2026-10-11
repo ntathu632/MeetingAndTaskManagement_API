@@ -102,7 +102,8 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
                 throw new AppException(ErrorCodes.NotFound);
             }
 
-            return new TaskGetResult(ToDTO(task, userId, isAdmin, Today()), ToETag(task.RowVersion));
+            var checklist = await _taskRepository.GetChecklistAsync(id);
+            return new TaskGetResult(ToDTO(task, checklist, userId, isAdmin, Today()), ToETag(task.RowVersion));
         }
 
         // FR-TSK-01, 02: người theo dõi và nhãn làm cùng FR-TSK-12, FR-TSK-15; thông báo TASK_ASSIGNED chờ phần thông báo
@@ -383,6 +384,85 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
         private static string? NameOf(Dictionary<int, string>? names, string? value)
         {
             return names != null && int.TryParse(value, out var id) && names.TryGetValue(id, out var name) ? name : null;
+        }
+
+        // FR-TSK-10: người xem được công việc xem checklist
+        public async Task<List<ChecklistItemDTO>> GetChecklistAsync(int taskId, int userId, bool isAdmin)
+        {
+            var task = await _taskRepository.GetByIdAsync(taskId);
+            if (task == null || !await CanViewAsync(task, userId, isAdmin))
+            {
+                throw new AppException(ErrorCodes.NotFound);
+            }
+
+            return (await _taskRepository.GetChecklistAsync(taskId)).Select(ToChecklistItemDTO).ToList();
+        }
+
+        // FR-TSK-10, BR-TSK-11: mục mới đứng cuối danh sách
+        public async Task<ChecklistItemDTO> AddChecklistItemAsync(int taskId, int userId, bool isAdmin, AddChecklistItemRequestDTO request)
+        {
+            var task = await LoadForChecklistAsync(taskId, userId, isAdmin);
+            var checklist = await _taskRepository.GetChecklistAsync(taskId);
+
+            var item = new ChecklistItem
+            {
+                Task = task,
+                Content = request.Content,
+                SortOrder = checklist.Count == 0 ? 1 : checklist[^1].SortOrder + 1,
+                CreatedBy = userId
+            };
+            _taskRepository.AddChecklistItem(item);
+            await SaveChecklistAsync(task, userId, isAdmin, "Thêm mục checklist");
+
+            return ToChecklistItemDTO(item);
+        }
+
+        // FR-TSK-10: sửa nội dung, đánh dấu xong, đổi thứ tự
+        public async Task<ChecklistItemDTO> UpdateChecklistItemAsync(int taskId, int itemId, int userId, bool isAdmin, UpdateChecklistItemRequestDTO request)
+        {
+            var task = await LoadForChecklistAsync(taskId, userId, isAdmin);
+            var item = await _taskRepository.GetChecklistItemAsync(taskId, itemId) ?? throw new AppException(ErrorCodes.NotFound);
+
+            item.Content = request.Content;
+            item.IsDone = request.IsDone;
+            item.SortOrder = request.SortOrder ?? item.SortOrder;
+            await SaveChecklistAsync(task, userId, isAdmin, "Sửa mục checklist");
+
+            return ToChecklistItemDTO(item);
+        }
+
+        // FR-TSK-10: xóa cứng (SRS 7.3 bảng 19)
+        public async Task DeleteChecklistItemAsync(int taskId, int itemId, int userId, bool isAdmin)
+        {
+            var task = await LoadForChecklistAsync(taskId, userId, isAdmin);
+            var item = await _taskRepository.GetChecklistItemAsync(taskId, itemId) ?? throw new AppException(ErrorCodes.NotFound);
+
+            _taskRepository.RemoveChecklistItem(item);
+            await SaveChecklistAsync(task, userId, isAdmin, "Xóa mục checklist");
+        }
+
+        // SRS 3B.3: người giao, người được giao, Admin
+        private static bool CanManageChecklist(WorkTask task, int userId, bool isAdmin)
+        {
+            return IsAssigner(task, userId) || task.AssigneeId == userId || isAdmin;
+        }
+
+        private async Task<WorkTask> LoadForChecklistAsync(int taskId, int userId, bool isAdmin)
+        {
+            var task = await LoadForWriteAsync(taskId, userId, isAdmin);
+            if (!CanManageChecklist(task, userId, isAdmin))
+            {
+                throw new AppException(ErrorCodes.Forbidden);
+            }
+
+            return task;
+        }
+
+        private async Task SaveChecklistAsync(WorkTask task, int userId, bool isAdmin, string operation)
+        {
+            var adminOverride = IsAdminOverride(task, userId, isAdmin);
+            await SaveAsync();
+            await LogOverrideAsync(adminOverride, userId, task.Id, operation);
         }
 
         // FR-TSK-07: bảng theo dự án (phải xem được dự án, SRS 3B.2) hoặc "việc của tôi"; công việc Đã hủy không hiện
@@ -811,7 +891,12 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
             };
         }
 
-        private static TaskDTO ToDTO(WorkTask task, int userId, bool isAdmin, DateOnly today)
+        private static ChecklistItemDTO ToChecklistItemDTO(ChecklistItem item)
+        {
+            return new ChecklistItemDTO { Id = item.Id, Content = item.Content, IsDone = item.IsDone, SortOrder = item.SortOrder };
+        }
+
+        private static TaskDTO ToDTO(WorkTask task, List<ChecklistItem> checklist, int userId, bool isAdmin, DateOnly today)
         {
             var archived = task.Project is { IsArchived: true };
             var canEdit = !archived
@@ -847,7 +932,9 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
                 CanReview = CanReview(task, userId),
                 CanUpdateProgress = !archived
                     && task.AssigneeId == userId
-                    && task.Status is not (WorkTaskStatus.Done or WorkTaskStatus.Cancelled)
+                    && task.Status is not (WorkTaskStatus.Done or WorkTaskStatus.Cancelled),
+                Checklist = checklist.Select(ToChecklistItemDTO).ToList(),
+                CanManageChecklist = !archived && CanManageChecklist(task, userId, isAdmin)
             };
         }
     }

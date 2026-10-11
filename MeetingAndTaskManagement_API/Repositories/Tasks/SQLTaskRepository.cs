@@ -181,6 +181,30 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
                 .ToListAsync();
         }
 
+        public Task<List<ChecklistItem>> GetChecklistAsync(int taskId)
+        {
+            return _dbContext.ChecklistItems.AsNoTracking()
+                .Where(c => c.TaskId == taskId)
+                .OrderBy(c => c.SortOrder)
+                .ThenBy(c => c.Id)
+                .ToListAsync();
+        }
+
+        public Task<ChecklistItem?> GetChecklistItemAsync(int taskId, int itemId)
+        {
+            return _dbContext.ChecklistItems.FirstOrDefaultAsync(c => c.Id == itemId && c.TaskId == taskId);
+        }
+
+        public void AddChecklistItem(ChecklistItem item)
+        {
+            _dbContext.ChecklistItems.Add(item);
+        }
+
+        public void RemoveChecklistItem(ChecklistItem item)
+        {
+            _dbContext.ChecklistItems.Remove(item);
+        }
+
         public Task<AppUser?> GetUserAsync(int id)
         {
             return _dbContext.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id);

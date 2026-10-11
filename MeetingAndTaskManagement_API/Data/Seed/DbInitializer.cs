@@ -33,6 +33,7 @@ namespace MeetingAndTaskManagement_API.Data.Seed
             await SeedDemoStaffAsync(context, userManager, admin.Id);
             await SeedDemoProjectsAsync(context, admin.Id);
             await SeedDemoTasksAsync(context);
+            await SeedDemoChecklistsAsync(context);
         }
 
         private static async Task SeedRolesAsync(RoleManager<AppRole> roleManager)
@@ -263,6 +264,66 @@ namespace MeetingAndTaskManagement_API.Data.Seed
             foreach (var task in tasks)
             {
                 task.SortOrder = task.Id;
+            }
+            await context.SaveChangesAsync();
+        }
+
+        // BR-SYS-02: checklist demo của vài công việc đang làm; chỉ tạo khi chưa có mục checklist nào
+        private static async Task SeedDemoChecklistsAsync(AppDbContext context)
+        {
+            if (await context.ChecklistItems.AnyAsync())
+            {
+                return;
+            }
+
+            // Tiêu đề công việc không bắt buộc duy nhất nên lấy công việc tạo sớm nhất của mỗi tiêu đề
+            var tasks = (await context.Tasks.OrderBy(t => t.Id).ToListAsync())
+                .GroupBy(t => t.Title)
+                .ToDictionary(g => g.Key, g => g.First());
+            (string TaskTitle, (string Content, bool IsDone)[] Items)[] checklists =
+            [
+                ("Thiết kế giao diện trang chủ cổng thông tin",
+                [
+                    ("Phác thảo bố cục trang chủ", true),
+                    ("Chọn bảng màu và phông chữ theo nhận diện công ty", true),
+                    ("Dựng giao diện bản máy tính", true),
+                    ("Dựng giao diện bản điện thoại", false),
+                    ("Lấy ý kiến góp ý của các phòng ban", false)
+                ]),
+                ("Chuẩn bị dữ liệu nhập ban đầu",
+                [
+                    ("Thu thập danh sách nhân viên từ phòng Hành chính", true),
+                    ("Chuẩn hóa mã phòng ban", false),
+                    ("Nhập thử 20 hồ sơ đầu tiên", false)
+                ]),
+                ("Lập danh sách khách hàng thân thiết",
+                [
+                    ("Trích xuất doanh thu theo khách hàng năm 2026", true),
+                    ("Lọc khách hàng mua từ 3 lần trở lên", true),
+                    ("Xác nhận lại thông tin liên hệ", false),
+                    ("Trình giám đốc duyệt danh sách", false)
+                ])
+            ];
+
+            foreach (var (taskTitle, items) in checklists)
+            {
+                // Máy đã đổi tên hoặc xóa công việc demo thì bỏ qua checklist của công việc đó
+                if (!tasks.TryGetValue(taskTitle, out var task))
+                {
+                    continue;
+                }
+
+                for (var index = 0; index < items.Length; index++)
+                {
+                    context.ChecklistItems.Add(new ChecklistItem
+                    {
+                        TaskId = task.Id,
+                        Content = items[index].Content,
+                        IsDone = items[index].IsDone,
+                        SortOrder = index + 1,
+                        CreatedBy = task.AssigneeId
+                    });
+                }
             }
             await context.SaveChangesAsync();
         }

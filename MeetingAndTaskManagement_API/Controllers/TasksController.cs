@@ -96,6 +96,36 @@ namespace MeetingAndTaskManagement_API.Controllers
             return Ok(await _taskService.GetHistoryAsync(id, GetUserId(), IsAdmin(), page, pageSize));
         }
 
+        // FR-TSK-10
+        [HttpGet("{id:int}/checklist")]
+        public async Task<ActionResult<List<ChecklistItemDTO>>> GetChecklist(int id)
+        {
+            return Ok(await _taskService.GetChecklistAsync(id, GetUserId(), IsAdmin()));
+        }
+
+        // FR-TSK-10
+        [HttpPost("{id:int}/checklist")]
+        public async Task<ActionResult<ChecklistItemDTO>> AddChecklistItem(int id, AddChecklistItemRequestDTO request)
+        {
+            var item = await _taskService.AddChecklistItemAsync(id, GetUserId(), IsAdmin(), request);
+            return CreatedAtAction(nameof(GetChecklist), new { id }, item);
+        }
+
+        // FR-TSK-10
+        [HttpPut("{id:int}/checklist/{itemId:int}")]
+        public async Task<ActionResult<ChecklistItemDTO>> UpdateChecklistItem(int id, int itemId, UpdateChecklistItemRequestDTO request)
+        {
+            return Ok(await _taskService.UpdateChecklistItemAsync(id, itemId, GetUserId(), IsAdmin(), request));
+        }
+
+        // FR-TSK-10
+        [HttpDelete("{id:int}/checklist/{itemId:int}")]
+        public async Task<IActionResult> DeleteChecklistItem(int id, int itemId)
+        {
+            await _taskService.DeleteChecklistItemAsync(id, itemId, GetUserId(), IsAdmin());
+            return NoContent();
+        }
+
         // FR-TSK-17: không cần If-Match (SRS 8.1)
         [HttpPatch("{id:int}/position")]
         public async Task<ActionResult<TaskDTO>> Move(int id, MoveTaskRequestDTO request)

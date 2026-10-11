@@ -39,6 +39,10 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Tasks
         public bool CanReview { get; set; }
         // Người được giao cập nhật % tiến độ khi công việc chưa Hoàn thành, chưa Hủy (FR-TSK-06)
         public bool CanUpdateProgress { get; set; }
+        // Theo thứ tự hiển thị (FR-TSK-10)
+        public List<ChecklistItemDTO> Checklist { get; set; } = new();
+        // Người giao, người được giao, Admin thêm, sửa, xóa, đánh dấu mục checklist (SRS 3B.3)
+        public bool CanManageChecklist { get; set; }
     }
 
     // Một dòng của GET /tasks

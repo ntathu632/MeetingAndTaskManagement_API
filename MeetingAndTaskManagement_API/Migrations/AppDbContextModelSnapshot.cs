@@ -226,6 +226,53 @@ namespace MeetingAndTaskManagement_API.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.ChecklistItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<int>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsDone")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<double>("SortOrder")
+                        .HasColumnType("float");
+
+                    b.Property<int>("TaskId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<int?>("UpdatedBy")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("UpdatedBy");
+
+                    b.HasIndex("TaskId", "SortOrder");
+
+                    b.ToTable("ChecklistItems");
+                });
+
             modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.Department", b =>
                 {
                     b.Property<int>("Id")
@@ -903,7 +950,6 @@ namespace MeetingAndTaskManagement_API.Migrations
 
                     b.Property<string>("Priority")
                         .IsRequired()
-                        .ValueGeneratedOnAdd()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)")
                         .HasDefaultValue("Medium");
@@ -1107,6 +1153,28 @@ namespace MeetingAndTaskManagement_API.Migrations
                         .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("Department");
+                });
+
+            modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.ChecklistItem", b =>
+                {
+                    b.HasOne("MeetingAndTaskManagement_API.Models.Domain.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("MeetingAndTaskManagement_API.Models.Domain.WorkTask", "Task")
+                        .WithMany("ChecklistItems")
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("MeetingAndTaskManagement_API.Models.Domain.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedBy")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Task");
                 });
 
             modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.Department", b =>
@@ -1505,6 +1573,8 @@ namespace MeetingAndTaskManagement_API.Migrations
 
             modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.WorkTask", b =>
                 {
+                    b.Navigation("ChecklistItems");
+
                     b.Navigation("Histories");
                 });
 #pragma warning restore 612, 618

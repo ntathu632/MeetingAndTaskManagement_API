@@ -707,6 +707,91 @@ namespace MeetingAndTaskManagement_API.Tests.Services.Tasks
             await AssertErrorAsync(ErrorCodes.NotFound, () => context.Service.GetHistoryAsync(99, AssignerId, false, 1, 20));
         }
 
+        // ----- Checklist (FR-TSK-10, BR-TSK-11) -----
+
+        private static AddChecklistItemRequestDTO NewItem(string content) => new() { Content = content };
+
+        [Fact]
+        public async Task Checklist_Add_AppendsItemsInOrder_AndTaskDetailCarriesThem()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1));
+
+            var first = await context.Service.AddChecklistItemAsync(1, AssigneeId, false, NewItem("Thu thập yêu cầu"));
+            var second = await context.Service.AddChecklistItemAsync(1, AssignerId, false, NewItem("  Soạn bản nháp  "));
+            var task = (await context.Service.GetAsync(1, AssigneeId, false)).Task;
+
+            Assert.False(first.IsDone);
+            Assert.True(second.SortOrder > first.SortOrder);
+            Assert.Equal(new[] { "Thu thập yêu cầu", "Soạn bản nháp" }, task.Checklist.Select(c => c.Content));
+            Assert.True(task.CanManageChecklist);
+        }
+
+        [Fact]
+        public async Task Checklist_Update_ChangesContentDoneFlagAndOrder()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1));
+            var first = await context.Service.AddChecklistItemAsync(1, AssigneeId, false, NewItem("Thu thập yêu cầu"));
+            var second = await context.Service.AddChecklistItemAsync(1, AssigneeId, false, NewItem("Soạn bản nháp"));
+
+            var kept = await context.Service.UpdateChecklistItemAsync(1, first.Id, AssigneeId, false,
+                new UpdateChecklistItemRequestDTO { Content = "Thu thập yêu cầu các phòng ban", IsDone = true });
+            await context.Service.UpdateChecklistItemAsync(1, second.Id, AssigneeId, false,
+                new UpdateChecklistItemRequestDTO { Content = second.Content, SortOrder = first.SortOrder - 1 });
+            var list = await context.Service.GetChecklistAsync(1, AssignerId, false);
+
+            Assert.True(kept.IsDone);
+            Assert.Equal(first.SortOrder, kept.SortOrder);
+            Assert.Equal(new[] { "Soạn bản nháp", "Thu thập yêu cầu các phòng ban" }, list.Select(c => c.Content));
+        }
+
+        [Fact]
+        public async Task Checklist_Delete_RemovesTheItem_AndUnknownItemIsNotFound()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1), NewTask(2));
+            var item = await context.Service.AddChecklistItemAsync(1, AssigneeId, false, NewItem("Thu thập yêu cầu"));
+
+            await AssertErrorAsync(ErrorCodes.NotFound, () => context.Service.DeleteChecklistItemAsync(2, item.Id, AssigneeId, false));
+            await AssertErrorAsync(ErrorCodes.NotFound, () => context.Service.UpdateChecklistItemAsync(1, 99, AssigneeId, false,
+                new UpdateChecklistItemRequestDTO { Content = "Không có" }));
+            await context.Service.DeleteChecklistItemAsync(1, item.Id, AssigneeId, false);
+
+            Assert.Empty(await context.Service.GetChecklistAsync(1, AssigneeId, false));
+        }
+
+        [Fact]
+        public async Task Checklist_OnlyAssignerAssigneeOrAdminMayChange_OthersMayOnlyRead()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, projectId: 1));
+            await context.Service.AddChecklistItemAsync(1, AssigneeId, false, NewItem("Thu thập yêu cầu"));
+
+            await AssertErrorAsync(ErrorCodes.Forbidden, () => context.Service.AddChecklistItemAsync(1, ProjectMemberId, false, NewItem("Việc khác")));
+            await AssertErrorAsync(ErrorCodes.Forbidden, () => context.Service.AddChecklistItemAsync(1, ProjectLeadId, false, NewItem("Việc khác")));
+            await AssertErrorAsync(ErrorCodes.NotFound, () => context.Service.AddChecklistItemAsync(1, ParticipantId, false, NewItem("Việc khác")));
+            await AssertErrorAsync(ErrorCodes.NotFound, () => context.Service.GetChecklistAsync(1, ParticipantId, false));
+            var forMember = (await context.Service.GetAsync(1, ProjectMemberId, false)).Task;
+
+            Assert.Single(forMember.Checklist);
+            Assert.False(forMember.CanManageChecklist);
+        }
+
+        [Fact]
+        public async Task Checklist_ByAdminOutsideTheTask_IsLogged_AndArchivedProjectIsRejected()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1), NewTask(2, projectId: 2));
+
+            await context.Service.AddChecklistItemAsync(1, AdminId, true, NewItem("Kiểm tra hồ sơ"));
+            await AssertErrorAsync(ErrorCodes.ProjectArchived, () => context.Service.AddChecklistItemAsync(2, AssigneeId, false, NewItem("Việc khác")));
+
+            var entry = Assert.Single(context.ActivityLog.Entries);
+            Assert.Equal(ActivityActions.AdminOverride, entry.Action);
+            Assert.False((await context.Service.GetAsync(2, AssigneeId, false)).Task.CanManageChecklist);
+        }
+
         // ----- Bảng Kanban (FR-TSK-07, FR-TSK-17) -----
 
         private static WorkTask Card(int id, WorkTaskStatus status, double sortOrder, int? projectId = null, int assigneeId = AssigneeId)
@@ -1076,6 +1161,30 @@ namespace MeetingAndTaskManagement_API.Tests.Services.Tasks
             public Task<List<Project>> GetProjectsAsync(IReadOnlyCollection<int> ids)
             {
                 return Task.FromResult(_projects.Where(p => ids.Contains(p.Id)).ToList());
+            }
+
+            public List<ChecklistItem> Checklist { get; } = new();
+
+            public Task<List<ChecklistItem>> GetChecklistAsync(int taskId)
+            {
+                return Task.FromResult(Checklist.Where(c => c.TaskId == taskId).OrderBy(c => c.SortOrder).ThenBy(c => c.Id).ToList());
+            }
+
+            public Task<ChecklistItem?> GetChecklistItemAsync(int taskId, int itemId)
+            {
+                return Task.FromResult(Checklist.FirstOrDefault(c => c.Id == itemId && c.TaskId == taskId));
+            }
+
+            public void AddChecklistItem(ChecklistItem item)
+            {
+                item.Id = Checklist.Count == 0 ? 1 : Checklist.Max(c => c.Id) + 1;
+                item.TaskId = item.Task.Id;
+                Checklist.Add(item);
+            }
+
+            public void RemoveChecklistItem(ChecklistItem item)
+            {
+                Checklist.Remove(item);
             }
 
             public Task<AppUser?> GetUserAsync(int id)

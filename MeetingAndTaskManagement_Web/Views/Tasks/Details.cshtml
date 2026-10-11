@@ -149,6 +149,86 @@
     </div>
 </div>
 
+@if (task.Checklist.Count > 0 || task.CanManageChecklist)
+{
+    <div class="card mb-3" id="checklist">
+        <div class="card-header fw-semibold">Checklist (@task.Checklist.Count(c => c.IsDone)/@task.Checklist.Count xong)</div>
+        <div class="card-body">
+            @if (task.Checklist.Count == 0)
+            {
+                <p class="text-muted">Chưa có mục nào.</p>
+            }
+            else
+            {
+                <ul class="list-unstyled mb-3">
+                    @for (var index = 0; index < task.Checklist.Count; index++)
+                    {
+                        var item = task.Checklist[index];
+                        <li class="border-bottom py-2">
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <span class="badge @(item.IsDone ? "bg-success" : "bg-secondary")">@(item.IsDone ? "Xong" : "Chưa xong")</span>
+                                <span class="flex-grow-1 text-break @(item.IsDone ? "text-decoration-line-through text-muted" : "")">@item.Content</span>
+                            </div>
+                            @if (task.CanManageChecklist)
+                            {
+                                <div class="d-flex flex-wrap gap-2 mt-2">
+                                    <form asp-action="SaveChecklistItem" asp-route-id="@task.Id" asp-route-itemId="@item.Id" method="post">
+                                        <input type="hidden" name="content" value="@item.Content" />
+                                        <input type="hidden" name="isDone" value="@(item.IsDone ? "false" : "true")" />
+                                        <button type="submit" class="btn btn-sm btn-outline-primary">@(item.IsDone ? "Bỏ đánh dấu" : "Đánh dấu xong")</button>
+                                    </form>
+                                    @if (index > 0)
+                                    {
+                                        <form asp-action="MoveChecklistItem" asp-route-id="@task.Id" asp-route-itemId="@item.Id" method="post">
+                                            <input type="hidden" name="up" value="true" />
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Đưa mục &quot;@item.Content&quot; lên">Lên</button>
+                                        </form>
+                                    }
+                                    @if (index < task.Checklist.Count - 1)
+                                    {
+                                        <form asp-action="MoveChecklistItem" asp-route-id="@task.Id" asp-route-itemId="@item.Id" method="post">
+                                            <input type="hidden" name="up" value="false" />
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Đưa mục &quot;@item.Content&quot; xuống">Xuống</button>
+                                        </form>
+                                    }
+                                    <form asp-action="DeleteChecklistItem" asp-route-id="@task.Id" asp-route-itemId="@item.Id" method="post">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Xóa mục &quot;@item.Content&quot;">Xóa</button>
+                                    </form>
+                                </div>
+                                <details class="mt-2">
+                                    <summary class="small text-muted">Sửa nội dung</summary>
+                                    <form asp-action="SaveChecklistItem" asp-route-id="@task.Id" asp-route-itemId="@item.Id" method="post" class="row g-2 mt-1">
+                                        <input type="hidden" name="isDone" value="@(item.IsDone ? "true" : "false")" />
+                                        <div class="col-12 col-md-9">
+                                            <label for="checklist-content-@item.Id" class="visually-hidden">Nội dung mục checklist</label>
+                                            <input id="checklist-content-@item.Id" name="content" class="form-control" maxlength="200" required value="@item.Content" autocomplete="off" />
+                                        </div>
+                                        <div class="col-12 col-md-3 d-grid">
+                                            <button type="submit" class="btn btn-outline-primary">Lưu</button>
+                                        </div>
+                                    </form>
+                                </details>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+            @if (task.CanManageChecklist)
+            {
+                <form asp-action="AddChecklistItem" asp-route-id="@task.Id" method="post" class="row g-2">
+                    <div class="col-12 col-md-9">
+                        <label for="checklist-new" class="visually-hidden">Mục checklist mới</label>
+                        <input id="checklist-new" name="content" class="form-control" maxlength="200" required placeholder="Thêm mục checklist" autocomplete="off" />
+                    </div>
+                    <div class="col-12 col-md-3 d-grid">
+                        <button type="submit" class="btn btn-outline-primary">Thêm</button>
+                    </div>
+                </form>
+            }
+        </div>
+    </div>
+}
+
 <div class="card mb-3" id="lich-su">
     <div class="card-header fw-semibold">Lịch sử thay đổi</div>
     <div class="card-body">

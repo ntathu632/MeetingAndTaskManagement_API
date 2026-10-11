@@ -60,6 +60,12 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
         Task<List<AppUser>> GetUsersAsync(IReadOnlyCollection<int> ids);
         // Kèm thành viên
         Task<List<Project>> GetProjectsAsync(IReadOnlyCollection<int> ids);
+        // Theo thứ tự hiển thị
+        Task<List<ChecklistItem>> GetChecklistAsync(int taskId);
+        // Có theo dõi thay đổi; null khi mục không thuộc công việc
+        Task<ChecklistItem?> GetChecklistItemAsync(int taskId, int itemId);
+        void AddChecklistItem(ChecklistItem item);
+        void RemoveChecklistItem(ChecklistItem item);
         Task<AppUser?> GetUserAsync(int id);
         // Kèm thành viên
         Task<Project?> GetProjectAsync(int id);

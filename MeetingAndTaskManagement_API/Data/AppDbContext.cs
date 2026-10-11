@@ -35,6 +35,7 @@ namespace MeetingAndTaskManagement_API.Data
         public DbSet<ActivityLog> ActivityLogs { get; set; }
         public DbSet<WorkTask> Tasks { get; set; }
         public DbSet<TaskHistory> TaskHistories { get; set; }
+        public DbSet<ChecklistItem> ChecklistItems { get; set; }
 
         protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
         {

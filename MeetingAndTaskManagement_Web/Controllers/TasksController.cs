@@ -296,6 +296,60 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 "Đã cập nhật tiến độ");
         }
 
+        // FR-TSK-10
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public Task<IActionResult> AddChecklistItem(int id, string? content)
+        {
+            return RunAsync(id,
+                () => _apiClient.PostAsync<ChecklistItemDTO>($"tasks/{id}/checklist", new AddChecklistItemRequestDTO { Content = content ?? string.Empty }),
+                "Đã thêm mục checklist");
+        }
+
+        // FR-TSK-10: sửa nội dung hoặc đánh dấu xong / chưa xong
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public Task<IActionResult> SaveChecklistItem(int id, int itemId, string? content, bool isDone)
+        {
+            return RunAsync(id,
+                () => _apiClient.PutAsync<ChecklistItemDTO>($"tasks/{id}/checklist/{itemId}",
+                    new UpdateChecklistItemRequestDTO { Content = content ?? string.Empty, IsDone = isDone }),
+                "Đã cập nhật checklist");
+        }
+
+        // FR-TSK-10: đưa mục lên hoặc xuống một bậc; thứ tự mới nằm giữa hai mục kề bên ở vị trí mới
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public Task<IActionResult> MoveChecklistItem(int id, int itemId, bool up)
+        {
+            return RunAsync(id, async () =>
+            {
+                var items = await _apiClient.GetAsync<List<ChecklistItemDTO>>($"tasks/{id}/checklist");
+                var index = items.FindIndex(i => i.Id == itemId);
+                var target = up ? index - 1 : index + 1;
+                if (index < 0 || target < 0 || target >= items.Count)
+                {
+                    return;
+                }
+
+                var beyond = up ? target - 1 : target + 1;
+                var sortOrder = beyond < 0 || beyond >= items.Count
+                    ? items[target].SortOrder + (up ? -1 : 1)
+                    : (items[target].SortOrder + items[beyond].SortOrder) / 2;
+                var item = items[index];
+                await _apiClient.PutAsync<ChecklistItemDTO>($"tasks/{id}/checklist/{itemId}",
+                    new UpdateChecklistItemRequestDTO { Content = item.Content, IsDone = item.IsDone, SortOrder = sortOrder });
+            }, "Đã đổi thứ tự checklist");
+        }
+
+        // FR-TSK-10
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public Task<IActionResult> DeleteChecklistItem(int id, int itemId)
+        {
+            return RunAsync(id, () => _apiClient.DeleteAsync($"tasks/{id}/checklist/{itemId}"), "Đã xóa mục checklist");
+        }
+
         // FR-TSK-05
         [HttpPost]
         [ValidateAntiForgeryToken]
