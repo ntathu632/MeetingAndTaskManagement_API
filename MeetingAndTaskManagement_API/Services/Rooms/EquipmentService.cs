@@ -1,18 +1,24 @@
 using MeetingAndTaskManagement_API.Exceptions;
 using MeetingAndTaskManagement_API.Models.Domain;
 using MeetingAndTaskManagement_API.Repositories.Rooms;
+using MeetingAndTaskManagement_API.Services.System;
 using MeetingAndTaskManagement_Contracts.DTO.Rooms;
+using MeetingAndTaskManagement_Contracts.Enums;
 using MeetingAndTaskManagement_Contracts.Errors;
 
 namespace MeetingAndTaskManagement_API.Services.Rooms
 {
     public class EquipmentService : IEquipmentService
     {
-        private readonly IEquipmentRepository _equipmentRepository;
+        private const string EntityType = "Equipment";
 
-        public EquipmentService(IEquipmentRepository equipmentRepository)
+        private readonly IEquipmentRepository _equipmentRepository;
+        private readonly IActivityLogService _activityLogService;
+
+        public EquipmentService(IEquipmentRepository equipmentRepository, IActivityLogService activityLogService)
         {
             _equipmentRepository = equipmentRepository;
+            _activityLogService = activityLogService;
         }
 
         // FR-ROOM-05: danh mục mặc định chỉ gồm thiết bị đang dùng; includeInactive do controller chỉ cho Admin
@@ -37,6 +43,7 @@ namespace MeetingAndTaskManagement_API.Services.Rooms
             var equipment = new Equipment { Name = request.Name };
             _equipmentRepository.Add(equipment);
             await _equipmentRepository.SaveChangesAsync();
+            await _activityLogService.LogCurrentUserAsync(ActivityActions.EquipmentCreated, EntityType, equipment.Id, $"Thêm thiết bị \"{equipment.Name}\"");
 
             return ToDTO(equipment);
         }
@@ -50,6 +57,7 @@ namespace MeetingAndTaskManagement_API.Services.Rooms
 
             equipment.Name = request.Name;
             await _equipmentRepository.SaveChangesAsync();
+            await _activityLogService.LogCurrentUserAsync(ActivityActions.EquipmentUpdated, EntityType, id, $"Sửa thiết bị \"{equipment.Name}\"");
 
             return ToDTO(equipment);
         }
@@ -64,6 +72,10 @@ namespace MeetingAndTaskManagement_API.Services.Rooms
             {
                 equipment.IsActive = isActive;
                 await _equipmentRepository.SaveChangesAsync();
+                if (!isActive)
+                {
+                    await _activityLogService.LogCurrentUserAsync(ActivityActions.EquipmentDeactivated, EntityType, id, $"Ngừng dùng thiết bị \"{equipment.Name}\"");
+                }
             }
 
             return ToDTO(equipment);

@@ -17,6 +17,12 @@ namespace MeetingAndTaskManagement_API.Tests.Services.System
             return Task.CompletedTask;
         }
 
+        // Người thực hiện lấy từ phiên đăng nhập; trong test không có phiên nên ghi nhận UserId = null
+        public Task LogCurrentUserAsync(string action, string? entityType = null, int? entityId = null, string? detail = null, bool isAdminOverride = false)
+        {
+            return LogAsync(action, null, entityType, entityId, detail, isAdminOverride);
+        }
+
         public Task<PagedResultDTO<ActivityLogDTO>> GetListAsync(ActivityLogQueryDTO query)
         {
             throw new NotSupportedException();

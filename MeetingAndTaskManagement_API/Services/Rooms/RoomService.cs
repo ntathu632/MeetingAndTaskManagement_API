@@ -1,21 +1,27 @@
 using MeetingAndTaskManagement_API.Exceptions;
 using MeetingAndTaskManagement_API.Models.Domain;
 using MeetingAndTaskManagement_API.Repositories.Rooms;
+using MeetingAndTaskManagement_API.Services.System;
 using MeetingAndTaskManagement_Contracts.DTO;
 using MeetingAndTaskManagement_Contracts.DTO.Rooms;
+using MeetingAndTaskManagement_Contracts.Enums;
 using MeetingAndTaskManagement_Contracts.Errors;
 
 namespace MeetingAndTaskManagement_API.Services.Rooms
 {
     public class RoomService : IRoomService
     {
+        private const string EntityType = "Room";
+
         private readonly IRoomRepository _roomRepository;
         private readonly TimeProvider _timeProvider;
+        private readonly IActivityLogService _activityLogService;
 
-        public RoomService(IRoomRepository roomRepository, TimeProvider timeProvider)
+        public RoomService(IRoomRepository roomRepository, TimeProvider timeProvider, IActivityLogService activityLogService)
         {
             _roomRepository = roomRepository;
             _timeProvider = timeProvider;
+            _activityLogService = activityLogService;
         }
 
         // FR-ROOM-03: Member/Manager chỉ thấy phòng đang hoạt động (SRS 3A)
@@ -71,6 +77,7 @@ namespace MeetingAndTaskManagement_API.Services.Rooms
             };
             _roomRepository.Add(room);
             await _roomRepository.SaveChangesAsync();
+            await _activityLogService.LogCurrentUserAsync(ActivityActions.RoomCreated, EntityType, room.Id, $"Tạo phòng họp \"{room.Name}\"");
 
             return await GetAsync(room.Id, isAdmin: true);
         }
@@ -98,6 +105,7 @@ namespace MeetingAndTaskManagement_API.Services.Rooms
                 room.RoomEquipments.Add(new RoomEquipment { RoomId = room.Id, EquipmentId = addedId });
             }
             await _roomRepository.SaveChangesAsync();
+            await _activityLogService.LogCurrentUserAsync(ActivityActions.RoomUpdated, EntityType, id, $"Sửa phòng họp \"{room.Name}\"");
 
             return await GetAsync(id, isAdmin: true);
         }
@@ -117,6 +125,10 @@ namespace MeetingAndTaskManagement_API.Services.Rooms
 
                 room.IsActive = isActive;
                 await _roomRepository.SaveChangesAsync();
+                if (!isActive)
+                {
+                    await _activityLogService.LogCurrentUserAsync(ActivityActions.RoomDeactivated, EntityType, id, $"Ngừng hoạt động phòng họp \"{room.Name}\"");
+                }
             }
 
             return await GetAsync(id, isAdmin: true);
@@ -135,6 +147,7 @@ namespace MeetingAndTaskManagement_API.Services.Rooms
 
             room.IsDeleted = true;
             await _roomRepository.SaveChangesAsync();
+            await _activityLogService.LogCurrentUserAsync(ActivityActions.RoomDeleted, EntityType, id, $"Xóa phòng họp \"{room.Name}\"");
         }
 
         // BR-ROOM-01

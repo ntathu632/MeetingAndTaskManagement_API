@@ -3,7 +3,9 @@ using MeetingAndTaskManagement_API.Models.Domain;
 using MeetingAndTaskManagement_API.Repositories.Rooms;
 using MeetingAndTaskManagement_API.Services.Rooms;
 using MeetingAndTaskManagement_Contracts.DTO.Rooms;
+using MeetingAndTaskManagement_Contracts.Enums;
 using MeetingAndTaskManagement_Contracts.Errors;
+using MeetingAndTaskManagement_API.Tests.Services.System;
 
 namespace MeetingAndTaskManagement_API.Tests.Services
 {
@@ -21,7 +23,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         [Fact]
         public async Task GetAll_ReturnsOnlyActiveSortedByName_UnlessIncludeInactive()
         {
-            var service = new EquipmentService(new FakeEquipmentRepository(SampleEquipment()));
+            var service = new EquipmentService(new FakeEquipmentRepository(SampleEquipment()), new RecordingActivityLogService());
 
             var active = await service.GetAllAsync(includeInactive: false);
             var all = await service.GetAllAsync(includeInactive: true);
@@ -33,7 +35,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         [Fact]
         public async Task Get_ThrowsNotFoundForUnknownId()
         {
-            var service = new EquipmentService(new FakeEquipmentRepository(SampleEquipment()));
+            var service = new EquipmentService(new FakeEquipmentRepository(SampleEquipment()), new RecordingActivityLogService());
 
             var exception = await Assert.ThrowsAsync<AppException>(() => service.GetAsync(99));
 
@@ -44,7 +46,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         public async Task Create_AddsActiveEquipment()
         {
             var repository = new FakeEquipmentRepository(SampleEquipment());
-            var service = new EquipmentService(repository);
+            var service = new EquipmentService(repository, new RecordingActivityLogService());
 
             var created = await service.CreateAsync(Request("Micro"));
 
@@ -58,7 +60,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         public async Task Create_RejectsDuplicateNameIgnoringCase()
         {
             var repository = new FakeEquipmentRepository(SampleEquipment());
-            var service = new EquipmentService(repository);
+            var service = new EquipmentService(repository, new RecordingActivityLogService());
 
             var exception = await Assert.ThrowsAsync<AppException>(() => service.CreateAsync(Request("máy CHIẾU")));
 
@@ -69,7 +71,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         [Fact]
         public async Task Create_RejectsNameUsedByInactiveEquipment()
         {
-            var service = new EquipmentService(new FakeEquipmentRepository(SampleEquipment()));
+            var service = new EquipmentService(new FakeEquipmentRepository(SampleEquipment()), new RecordingActivityLogService());
 
             var exception = await Assert.ThrowsAsync<AppException>(() => service.CreateAsync(Request("Bảng từ cũ")));
 
@@ -80,7 +82,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         public async Task Update_RenamesEquipment_AndAllowsKeepingOwnName()
         {
             var repository = new FakeEquipmentRepository(SampleEquipment());
-            var service = new EquipmentService(repository);
+            var service = new EquipmentService(repository, new RecordingActivityLogService());
 
             var sameName = await service.UpdateAsync(1, Request("Máy chiếu"));
             var renamed = await service.UpdateAsync(1, Request("Máy chiếu 4K"));
@@ -93,7 +95,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         [Fact]
         public async Task Update_RejectsNameOfAnotherEquipment_AndThrowsNotFoundForUnknownId()
         {
-            var service = new EquipmentService(new FakeEquipmentRepository(SampleEquipment()));
+            var service = new EquipmentService(new FakeEquipmentRepository(SampleEquipment()), new RecordingActivityLogService());
 
             var duplicate = await Assert.ThrowsAsync<AppException>(() => service.UpdateAsync(1, Request("Loa")));
             var missing = await Assert.ThrowsAsync<AppException>(() => service.UpdateAsync(99, Request("Micro")));
@@ -106,7 +108,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         public async Task SetActive_DeactivatesAndReactivates()
         {
             var repository = new FakeEquipmentRepository(SampleEquipment());
-            var service = new EquipmentService(repository);
+            var service = new EquipmentService(repository, new RecordingActivityLogService());
 
             var deactivated = await service.SetActiveAsync(1, isActive: false);
             var reactivated = await service.SetActiveAsync(1, isActive: true);
@@ -120,13 +122,27 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         public async Task SetActive_DoesNotSaveWhenStateIsUnchanged_AndThrowsNotFoundForUnknownId()
         {
             var repository = new FakeEquipmentRepository(SampleEquipment());
-            var service = new EquipmentService(repository);
+            var service = new EquipmentService(repository, new RecordingActivityLogService());
 
             await service.SetActiveAsync(1, isActive: true);
             var missing = await Assert.ThrowsAsync<AppException>(() => service.SetActiveAsync(99, isActive: false));
 
             Assert.Equal(0, repository.SaveCount);
             Assert.Equal(ErrorCodes.NotFound, missing.Code);
+        }
+
+        [Fact]
+        public async Task Deactivate_WritesActivityLog_ButReactivateDoesNot()
+        {
+            var activityLog = new RecordingActivityLogService();
+            var service = new EquipmentService(new FakeEquipmentRepository(SampleEquipment()), activityLog);
+
+            await service.SetActiveAsync(1, isActive: false);
+            await service.SetActiveAsync(1, isActive: true);
+
+            var entry = Assert.Single(activityLog.Entries);
+            Assert.Equal(ActivityActions.EquipmentDeactivated, entry.Action);
+            Assert.Equal(1, entry.EntityId);
         }
 
         private class FakeEquipmentRepository : IEquipmentRepository

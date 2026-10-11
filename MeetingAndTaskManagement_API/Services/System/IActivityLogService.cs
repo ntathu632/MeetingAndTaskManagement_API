@@ -9,6 +9,9 @@ namespace MeetingAndTaskManagement_API.Services.System
         // isAdminOverride: Admin ghi dữ liệu mà không giữ vai trò ngữ cảnh nào (BR-SYS-01)
         Task LogAsync(string action, int? userId, string? entityType = null, int? entityId = null, string? detail = null, bool isAdminOverride = false);
 
+        // Như LogAsync nhưng lấy người thực hiện từ phiên đăng nhập hiện tại (token), dùng khi Service không nhận id người dùng
+        Task LogCurrentUserAsync(string action, string? entityType = null, int? entityId = null, string? detail = null, bool isAdminOverride = false);
+
         // FR-SYS-01: chỉ Admin xem (kiểm ở Controller)
         Task<PagedResultDTO<ActivityLogDTO>> GetListAsync(ActivityLogQueryDTO query);
     }

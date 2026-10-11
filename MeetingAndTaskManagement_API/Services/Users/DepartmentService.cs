@@ -1,18 +1,24 @@
 using MeetingAndTaskManagement_API.Exceptions;
 using MeetingAndTaskManagement_API.Models.Domain;
 using MeetingAndTaskManagement_API.Repositories.Users;
+using MeetingAndTaskManagement_API.Services.System;
 using MeetingAndTaskManagement_Contracts.DTO.Users;
+using MeetingAndTaskManagement_Contracts.Enums;
 using MeetingAndTaskManagement_Contracts.Errors;
 
 namespace MeetingAndTaskManagement_API.Services.Users
 {
     public class DepartmentService : IDepartmentService
     {
-        private readonly IDepartmentRepository _departmentRepository;
+        private const string EntityType = "Department";
 
-        public DepartmentService(IDepartmentRepository departmentRepository)
+        private readonly IDepartmentRepository _departmentRepository;
+        private readonly IActivityLogService _activityLogService;
+
+        public DepartmentService(IDepartmentRepository departmentRepository, IActivityLogService activityLogService)
         {
             _departmentRepository = departmentRepository;
+            _activityLogService = activityLogService;
         }
 
         // BR-USR-03: quản lý P khi là trưởng phòng của P hoặc của một phòng ban tổ tiên của P
@@ -114,6 +120,7 @@ namespace MeetingAndTaskManagement_API.Services.Users
             };
             _departmentRepository.Add(department);
             await _departmentRepository.SaveChangesAsync();
+            await _activityLogService.LogCurrentUserAsync(ActivityActions.DepartmentCreated, EntityType, department.Id, $"Tạo phòng ban \"{department.Name}\"");
 
             return await GetAsync(department.Id);
         }
@@ -131,6 +138,7 @@ namespace MeetingAndTaskManagement_API.Services.Users
             department.ParentId = request.ParentId;
             department.ManagerId = request.ManagerId;
             await _departmentRepository.SaveChangesAsync();
+            await _activityLogService.LogCurrentUserAsync(ActivityActions.DepartmentUpdated, EntityType, id, $"Sửa phòng ban \"{department.Name}\"");
 
             return await GetAsync(id);
         }
@@ -148,6 +156,7 @@ namespace MeetingAndTaskManagement_API.Services.Users
 
             department.IsDeleted = true;
             await _departmentRepository.SaveChangesAsync();
+            await _activityLogService.LogCurrentUserAsync(ActivityActions.DepartmentDeleted, EntityType, id, $"Xóa phòng ban \"{department.Name}\"");
         }
 
         // BR-USR-01, BR-USR-02. departmentId = null khi tạo mới

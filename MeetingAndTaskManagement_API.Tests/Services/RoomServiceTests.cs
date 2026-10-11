@@ -3,7 +3,9 @@ using MeetingAndTaskManagement_API.Models.Domain;
 using MeetingAndTaskManagement_API.Repositories.Rooms;
 using MeetingAndTaskManagement_API.Services.Rooms;
 using MeetingAndTaskManagement_Contracts.DTO.Rooms;
+using MeetingAndTaskManagement_Contracts.Enums;
 using MeetingAndTaskManagement_Contracts.Errors;
+using MeetingAndTaskManagement_API.Tests.Services.System;
 
 namespace MeetingAndTaskManagement_API.Tests.Services
 {
@@ -26,7 +28,8 @@ namespace MeetingAndTaskManagement_API.Tests.Services
             return new FakeRoomRepository(rooms, equipment);
         }
 
-        private static RoomService NewService(FakeRoomRepository repository) => new(repository, TimeProvider.System);
+        private static RoomService NewService(FakeRoomRepository repository, RecordingActivityLogService? activityLog = null) =>
+            new(repository, TimeProvider.System, activityLog ?? new RecordingActivityLogService());
 
         private static Room NewRoom(int id, string name, string? location, int capacity, bool active, params Equipment[] equipment) => new()
         {
@@ -275,6 +278,36 @@ namespace MeetingAndTaskManagement_API.Tests.Services
             Assert.Equal(ErrorCodes.RoomInUse, exception.Code);
             Assert.False((await repository.GetByIdAsync(1))!.IsDeleted);
             Assert.Equal(0, repository.SaveCount);
+        }
+
+        [Fact]
+        public async Task Create_Deactivate_Delete_WriteActivityLogs_ButReactivateDoesNot()
+        {
+            var activityLog = new RecordingActivityLogService();
+            var service = NewService(NewRepository(), activityLog);
+
+            var created = await service.CreateAsync(Request("Phòng họp mới", 10));
+            await service.SetActiveAsync(created.Id, isActive: false);
+            await service.SetActiveAsync(created.Id, isActive: true);
+            await service.DeleteAsync(created.Id);
+
+            Assert.Equal(
+                new[] { ActivityActions.RoomCreated, ActivityActions.RoomDeactivated, ActivityActions.RoomDeleted },
+                activityLog.Entries.Select(e => e.Action));
+            Assert.All(activityLog.Entries, e => Assert.Equal(created.Id, e.EntityId));
+        }
+
+        [Fact]
+        public async Task Deactivate_WhenRejected_WritesNoActivityLog()
+        {
+            var repository = NewRepository();
+            repository.RoomsWithFutureMeetings.Add(2);
+            var activityLog = new RecordingActivityLogService();
+            var service = NewService(repository, activityLog);
+
+            await Assert.ThrowsAsync<AppException>(() => service.SetActiveAsync(2, isActive: false));
+
+            Assert.Empty(activityLog.Entries);
         }
 
         private class FakeRoomRepository : IRoomRepository

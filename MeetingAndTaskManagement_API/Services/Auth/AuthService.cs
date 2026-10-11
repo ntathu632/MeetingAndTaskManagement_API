@@ -1,6 +1,7 @@
 using MeetingAndTaskManagement_API.Exceptions;
 using MeetingAndTaskManagement_API.Models.Domain;
 using MeetingAndTaskManagement_API.Repositories.Auth;
+using MeetingAndTaskManagement_API.Services.System;
 using MeetingAndTaskManagement_API.Services.Users;
 using MeetingAndTaskManagement_Contracts.DTO.Auth;
 using MeetingAndTaskManagement_Contracts.Enums;
@@ -12,6 +13,8 @@ namespace MeetingAndTaskManagement_API.Services.Auth
 {
     public class AuthService : IAuthService
     {
+        private const string EntityType = "User";
+
         // BR-AUTH-03, BR-AUTH-08
         private static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromDays(7);
         private static readonly TimeSpan RotationGracePeriod = TimeSpan.FromSeconds(30);
@@ -28,6 +31,7 @@ namespace MeetingAndTaskManagement_API.Services.Auth
         private readonly ITokenService _tokenService;
         private readonly IUserAuthStateService _userAuthStateService;
         private readonly IDepartmentService _departmentService;
+        private readonly IActivityLogService _activityLogService;
 
         public AuthService(
             UserManager<AppUser> userManager,
@@ -35,7 +39,8 @@ namespace MeetingAndTaskManagement_API.Services.Auth
             IRefreshTokenRepository refreshTokenRepository,
             ITokenService tokenService,
             IUserAuthStateService userAuthStateService,
-            IDepartmentService departmentService)
+            IDepartmentService departmentService,
+            IActivityLogService activityLogService)
         {
             _userManager = userManager;
             _passwordHasher = passwordHasher;
@@ -43,6 +48,7 @@ namespace MeetingAndTaskManagement_API.Services.Auth
             _tokenService = tokenService;
             _userAuthStateService = userAuthStateService;
             _departmentService = departmentService;
+            _activityLogService = activityLogService;
         }
 
         public async Task<AuthTokenDTO> LoginAsync(LoginRequestDTO request, string? ipAddress)
@@ -51,6 +57,7 @@ namespace MeetingAndTaskManagement_API.Services.Auth
             if (user == null || user.IsAnonymized)
             {
                 _passwordHasher.VerifyHashedPassword(new AppUser(), DummyPasswordHash.Value, request.Password);
+                await _activityLogService.LogAsync(ActivityActions.LoginFailed, null, detail: "Email không tồn tại");
                 throw new AppException(ErrorCodes.InvalidCredentials);
             }
 
@@ -62,12 +69,14 @@ namespace MeetingAndTaskManagement_API.Services.Auth
                 {
                     await _userManager.AccessFailedAsync(user);
                 }
+                await _activityLogService.LogAsync(ActivityActions.LoginFailed, user.Id, EntityType, user.Id, "Sai mật khẩu");
                 throw new AppException(ErrorCodes.InvalidCredentials);
             }
 
             // BR-AUTH-07: chỉ báo trạng thái tài khoản khi mật khẩu đúng
             if (isLockedOut)
             {
+                await _activityLogService.LogAsync(ActivityActions.LoginFailed, user.Id, EntityType, user.Id, "Tài khoản đang bị khóa");
                 throw new AppException(ErrorCodes.AccountLocked, extensions: new Dictionary<string, object?>
                 {
                     ["lockoutEnd"] = user.LockoutEnd?.UtcDateTime
@@ -75,6 +84,7 @@ namespace MeetingAndTaskManagement_API.Services.Auth
             }
             if (!user.IsActive)
             {
+                await _activityLogService.LogAsync(ActivityActions.LoginFailed, user.Id, EntityType, user.Id, "Tài khoản đã bị vô hiệu");
                 throw new AppException(ErrorCodes.AccountDisabled);
             }
 
@@ -84,6 +94,7 @@ namespace MeetingAndTaskManagement_API.Services.Auth
             var sessionLifetime = request.RememberMe ? PersistentSessionLifetime : SessionLifetime;
             var result = await IssueTokensAsync(user, Guid.NewGuid(), request.RememberMe, now.Add(sessionLifetime), ipAddress, now);
             await _refreshTokenRepository.SaveChangesAsync();
+            await _activityLogService.LogAsync(ActivityActions.Login, user.Id, EntityType, user.Id);
             return result;
         }
 
@@ -149,6 +160,7 @@ namespace MeetingAndTaskManagement_API.Services.Auth
                 RefreshTokenRevokedReason.Logout,
                 DateTime.UtcNow);
             await _refreshTokenRepository.SaveChangesAsync();
+            await _activityLogService.LogCurrentUserAsync(ActivityActions.Logout);
         }
 
         public async Task<CurrentUserDTO> GetCurrentUserAsync(int userId, Guid sessionId)
@@ -199,6 +211,7 @@ namespace MeetingAndTaskManagement_API.Services.Auth
             await _refreshTokenRepository.SaveChangesAsync();
 
             _userAuthStateService.Invalidate(userId);
+            await _activityLogService.LogAsync(ActivityActions.PasswordChanged, userId, EntityType, userId);
         }
 
         // Chỉ thêm refresh token mới vào context, nơi gọi lưu một lần cùng các thay đổi khác

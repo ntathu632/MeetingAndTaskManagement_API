@@ -3,7 +3,9 @@ using MeetingAndTaskManagement_API.Models.Domain;
 using MeetingAndTaskManagement_API.Repositories.Users;
 using MeetingAndTaskManagement_API.Services.Users;
 using MeetingAndTaskManagement_Contracts.DTO.Users;
+using MeetingAndTaskManagement_Contracts.Enums;
 using MeetingAndTaskManagement_Contracts.Errors;
+using MeetingAndTaskManagement_API.Tests.Services.System;
 
 namespace MeetingAndTaskManagement_API.Tests.Services
 {
@@ -31,7 +33,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         [Fact]
         public async Task GetTree_NestsChildrenUnderParentAndKeepsRoots()
         {
-            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), new()));
+            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), new()), new RecordingActivityLogService());
 
             var tree = await service.GetTreeAsync();
 
@@ -49,7 +51,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
             {
                 new() { Id = 5, Code = "MO-COI", Name = "Mồ côi", ParentId = 99 }
             };
-            var service = new DepartmentService(new FakeDepartmentRepository(departments, new()));
+            var service = new DepartmentService(new FakeDepartmentRepository(departments, new()), new RecordingActivityLogService());
 
             var tree = await service.GetTreeAsync();
 
@@ -59,7 +61,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         [Fact]
         public async Task Get_ReturnsParentName_AndThrowsNotFoundForUnknownId()
         {
-            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), new()));
+            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), new()), new RecordingActivityLogService());
 
             var department = await service.GetAsync(2);
             Assert.Equal("Ban Giám đốc", department.ParentName);
@@ -76,7 +78,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
                 new() { Id = 1, FullName = "Đang hoạt động", DepartmentId = 2, IsActive = true, Email = "a@x.vn" },
                 new() { Id = 2, FullName = "Đã vô hiệu", DepartmentId = 2, IsActive = false, Email = "b@x.vn" }
             };
-            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), members));
+            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), members), new RecordingActivityLogService());
 
             var forMember = await service.GetMembersAsync(2, isAdmin: false);
             var forAdmin = await service.GetMembersAsync(2, isAdmin: true);
@@ -88,7 +90,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         [Fact]
         public async Task GetMembers_ThrowsNotFoundForUnknownDepartment()
         {
-            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), new()));
+            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), new()), new RecordingActivityLogService());
 
             var exception = await Assert.ThrowsAsync<AppException>(() => service.GetMembersAsync(999, isAdmin: true));
             Assert.Equal(ErrorCodes.NotFound, exception.Code);
@@ -97,7 +99,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         [Fact]
         public async Task GetManagedDepartmentIds_IncludesDescendantsOfManagedDepartment()
         {
-            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), new()));
+            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), new()), new RecordingActivityLogService());
 
             Assert.Equal(new[] { 2, 3 }, await service.GetManagedDepartmentIdsAsync(10));
             Assert.Empty(await service.GetManagedDepartmentIdsAsync(77));
@@ -107,7 +109,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         public async Task Create_SavesDepartmentAndReturnsIt()
         {
             var repository = new FakeDepartmentRepository(SampleDepartments(), new());
-            var service = new DepartmentService(repository);
+            var service = new DepartmentService(repository, new RecordingActivityLogService());
 
             var created = await service.CreateAsync(Request("NEW", parentId: 2));
 
@@ -119,7 +121,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         [Fact]
         public async Task Create_RejectsExistingCode()
         {
-            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), new()));
+            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), new()), new RecordingActivityLogService());
 
             var exception = await Assert.ThrowsAsync<AppException>(() => service.CreateAsync(Request("KT")));
 
@@ -129,7 +131,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         [Fact]
         public async Task Create_RejectsUnknownParent()
         {
-            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), new()));
+            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), new()), new RecordingActivityLogService());
 
             var exception = await Assert.ThrowsAsync<AppException>(() => service.CreateAsync(Request(parentId: 999)));
 
@@ -140,7 +142,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         public async Task Create_RejectsInactiveManager_WithUserIds()
         {
             var users = new List<AppUser> { new() { Id = 20, FullName = "Đã nghỉ", IsActive = false } };
-            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), users));
+            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), users), new RecordingActivityLogService());
 
             var exception = await Assert.ThrowsAsync<AppException>(() => service.CreateAsync(Request(managerId: 20)));
 
@@ -151,7 +153,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         [Fact]
         public async Task Create_RejectsUnknownManager()
         {
-            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), new()));
+            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), new()), new RecordingActivityLogService());
 
             var exception = await Assert.ThrowsAsync<AppException>(() => service.CreateAsync(Request(managerId: 404)));
 
@@ -163,7 +165,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         [InlineData(3)] // phòng ban con
         public async Task Update_RejectsSelfOrDescendantAsParent(int parentId)
         {
-            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), new()));
+            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), new()), new RecordingActivityLogService());
 
             var exception = await Assert.ThrowsAsync<AppException>(() => service.UpdateAsync(2, Request("KT", parentId: parentId)));
 
@@ -173,7 +175,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         [Fact]
         public async Task Update_AllowsKeepingOwnCodeAndChangesFields()
         {
-            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), new()));
+            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), new()), new RecordingActivityLogService());
 
             var updated = await service.UpdateAsync(2, Request("KT", parentId: 4));
 
@@ -184,7 +186,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         [Fact]
         public async Task Update_ThrowsNotFoundForUnknownId()
         {
-            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), new()));
+            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), new()), new RecordingActivityLogService());
 
             var exception = await Assert.ThrowsAsync<AppException>(() => service.UpdateAsync(999, Request()));
 
@@ -194,7 +196,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         [Fact]
         public async Task Delete_RejectsDepartmentWithChildren()
         {
-            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), new()));
+            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), new()), new RecordingActivityLogService());
 
             var exception = await Assert.ThrowsAsync<AppException>(() => service.DeleteAsync(2));
 
@@ -206,7 +208,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         {
             var users = new List<AppUser> { new() { Id = 1, FullName = "Đang làm", DepartmentId = 4, IsActive = true } };
             var departments = SampleDepartments();
-            var service = new DepartmentService(new FakeDepartmentRepository(departments, users));
+            var service = new DepartmentService(new FakeDepartmentRepository(departments, users), new RecordingActivityLogService());
 
             var exception = await Assert.ThrowsAsync<AppException>(() => service.DeleteAsync(4));
             Assert.Equal(ErrorCodes.DepartmentNotEmpty, exception.Code);
@@ -220,7 +222,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         [Fact]
         public async Task Delete_ThrowsNotFoundForUnknownId()
         {
-            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), new()));
+            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), new()), new RecordingActivityLogService());
 
             var exception = await Assert.ThrowsAsync<AppException>(() => service.DeleteAsync(999));
 
@@ -228,6 +230,20 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         }
 
         // "users" vừa là thành viên các phòng ban vừa là danh sách người dùng để tra trưởng phòng
+        [Fact]
+        public async Task Create_WritesActivityLog()
+        {
+            var activityLog = new RecordingActivityLogService();
+            var service = new DepartmentService(new FakeDepartmentRepository(SampleDepartments(), new()), activityLog);
+
+            var created = await service.CreateAsync(new SaveDepartmentRequestDTO { Code = "KHO", Name = "Phòng Kế hoạch" });
+
+            var entry = Assert.Single(activityLog.Entries);
+            Assert.Equal(ActivityActions.DepartmentCreated, entry.Action);
+            Assert.Equal("Department", entry.EntityType);
+            Assert.Equal(created.Id, entry.EntityId);
+        }
+
         private class FakeDepartmentRepository : IDepartmentRepository
         {
             private readonly List<Department> _departments;

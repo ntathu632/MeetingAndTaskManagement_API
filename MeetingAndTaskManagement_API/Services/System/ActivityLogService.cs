@@ -1,3 +1,5 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using MeetingAndTaskManagement_API.Exceptions;
 using MeetingAndTaskManagement_API.Models.Domain;
 using MeetingAndTaskManagement_API.Repositories.System;
@@ -51,6 +53,13 @@ namespace MeetingAndTaskManagement_API.Services.System
             {
                 _logger.LogError(exception, "Không ghi được nhật ký hoạt động {Action}", action);
             }
+        }
+
+        public Task LogCurrentUserAsync(string action, string? entityType = null, int? entityId = null, string? detail = null, bool isAdminOverride = false)
+        {
+            var value = _httpContextAccessor.HttpContext?.User.FindFirstValue(JwtRegisteredClaimNames.Sub);
+            int? userId = int.TryParse(value, out var id) ? id : null;
+            return LogAsync(action, userId, entityType, entityId, detail, isAdminOverride);
         }
 
         public async Task<PagedResultDTO<ActivityLogDTO>> GetListAsync(ActivityLogQueryDTO query)

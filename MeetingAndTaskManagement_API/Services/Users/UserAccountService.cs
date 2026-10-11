@@ -4,6 +4,7 @@ using MeetingAndTaskManagement_API.Repositories.Users;
 using MeetingAndTaskManagement_API.Services.Auth;
 using MeetingAndTaskManagement_API.Services.Email;
 using MeetingAndTaskManagement_API.Services.Files;
+using MeetingAndTaskManagement_API.Services.System;
 using MeetingAndTaskManagement_Contracts.DTO.Users;
 using MeetingAndTaskManagement_Contracts.Enums;
 using MeetingAndTaskManagement_Contracts.Errors;
@@ -13,6 +14,8 @@ namespace MeetingAndTaskManagement_API.Services.Users
 {
     public class UserAccountService : IUserAccountService
     {
+        private const string EntityType = "User";
+
         private readonly UserManager<AppUser> _userManager;
         private readonly IPasswordHasher<AppUser> _passwordHasher;
         private readonly IDepartmentRepository _departmentRepository;
@@ -21,6 +24,7 @@ namespace MeetingAndTaskManagement_API.Services.Users
         private readonly ISessionRevocationService _sessionRevocationService;
         private readonly IEmailService _emailService;
         private readonly IAvatarStorage _avatarStorage;
+        private readonly IActivityLogService _activityLogService;
 
         public UserAccountService(
             UserManager<AppUser> userManager,
@@ -30,7 +34,8 @@ namespace MeetingAndTaskManagement_API.Services.Users
             IUserService userService,
             ISessionRevocationService sessionRevocationService,
             IEmailService emailService,
-            IAvatarStorage avatarStorage)
+            IAvatarStorage avatarStorage,
+            IActivityLogService activityLogService)
         {
             _userManager = userManager;
             _passwordHasher = passwordHasher;
@@ -40,6 +45,7 @@ namespace MeetingAndTaskManagement_API.Services.Users
             _sessionRevocationService = sessionRevocationService;
             _emailService = emailService;
             _avatarStorage = avatarStorage;
+            _activityLogService = activityLogService;
         }
 
         // FR-USR-01: mật khẩu tạm 16 ký tự, MustChangePassword = true
@@ -76,6 +82,8 @@ namespace MeetingAndTaskManagement_API.Services.Users
                 await _userManager.DeleteAsync(user);
                 throw new InvalidOperationException($"Không gán được vai trò: {string.Join("; ", roleResult.Errors.Select(e => e.Description))}");
             }
+
+            await _activityLogService.LogCurrentUserAsync(ActivityActions.UserCreated, EntityType, user.Id, $"Vai trò {role}");
 
             // Gửi email lỗi thì tài khoản vẫn được tạo; Admin biết qua EmailSent và vẫn thấy mật khẩu tạm trong phản hồi
             var (subject, body) = AccountEmailTemplates.TemporaryPassword(user.FullName, request.Email, temporaryPassword);
@@ -121,6 +129,7 @@ namespace MeetingAndTaskManagement_API.Services.Users
             {
                 await _sessionRevocationService.RevokeAllAsync(user);
             }
+            await _activityLogService.LogCurrentUserAsync(ActivityActions.UserUpdated, EntityType, id, emailChanged ? "Đổi email" : null);
 
             return await _userService.GetAsync(id, isAdmin: true);
         }
@@ -156,6 +165,7 @@ namespace MeetingAndTaskManagement_API.Services.Users
             // BR-USR-02: vô hiệu người đang là trưởng phòng thì bỏ trống vị trí đó
             await VacateManagerPositionsAsync(id);
             await _sessionRevocationService.RevokeAllAsync(user);
+            await _activityLogService.LogAsync(ActivityActions.UserDeactivated, currentUserId, EntityType, id);
         }
 
         // FR-USR-12, BR-USR-06: xóa dữ liệu cá nhân, giữ bản ghi để dữ liệu nghiệp vụ vẫn trỏ về được
@@ -192,6 +202,7 @@ namespace MeetingAndTaskManagement_API.Services.Users
 
             await VacateManagerPositionsAsync(id);
             await _sessionRevocationService.RevokeAllAsync(user);
+            await _activityLogService.LogAsync(ActivityActions.UserAnonymized, currentUserId, EntityType, id);
         }
 
         private async Task VacateManagerPositionsAsync(int userId)
@@ -213,6 +224,7 @@ namespace MeetingAndTaskManagement_API.Services.Users
             user.AccessFailedCount = 0;
             user.LockoutEnd = null;
             ThrowIfFailed(await _userManager.UpdateAsync(user));
+            await _activityLogService.LogCurrentUserAsync(ActivityActions.UserActivated, EntityType, id);
         }
 
         // FR-USR-04: mỗi người đúng một vai trò; đổi vai trò thì thu hồi mọi phiên
@@ -245,6 +257,7 @@ namespace MeetingAndTaskManagement_API.Services.Users
             }
 
             await _sessionRevocationService.RevokeAllAsync(user);
+            await _activityLogService.LogCurrentUserAsync(ActivityActions.RoleChanged, EntityType, id, $"Đổi vai trò từ {currentRole} sang {newRole}");
             return await _userService.GetAsync(id, isAdmin: true);
         }
 
@@ -258,6 +271,7 @@ namespace MeetingAndTaskManagement_API.Services.Users
             user.MustChangePassword = true;
             ThrowIfFailed(await _userManager.UpdateAsync(user));
             await _sessionRevocationService.RevokeAllAsync(user);
+            await _activityLogService.LogCurrentUserAsync(ActivityActions.PasswordReset, EntityType, id);
 
             var (subject, body) = AccountEmailTemplates.PasswordReset(user.FullName, user.Email ?? string.Empty, temporaryPassword);
             var emailSent = await _emailService.TrySendAsync(user.Email ?? string.Empty, subject, body);
