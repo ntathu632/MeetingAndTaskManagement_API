@@ -28,6 +28,25 @@ namespace MeetingAndTaskManagement_API.Controllers
             return Ok(await _authService.LoginAsync(request, GetIpAddress()));
         }
 
+
+        // FR-AUTH-04: luôn trả 200 dù email có tồn tại hay không
+        [HttpPost("forgot-password")]
+        [AllowAnonymous]
+        public async Task<IActionResult> ForgotPassword(ForgotPasswordRequestDTO request)
+        {
+            await _authService.ForgotPasswordAsync(request);
+            return Ok();
+        }
+
+        // FR-AUTH-04
+        [HttpPost("reset-password")]
+        [AllowAnonymous]
+        public async Task<IActionResult> ResetPassword(ResetPasswordRequestDTO request)
+        {
+            await _authService.ResetPasswordAsync(request);
+            return Ok();
+        }
+
         // FR-AUTH-02
         [HttpPost("refresh")]
         [AllowAnonymous]

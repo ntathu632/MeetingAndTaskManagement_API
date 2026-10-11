@@ -1,6 +1,7 @@
 using MeetingAndTaskManagement_Contracts.DTO;
 using MeetingAndTaskManagement_Contracts.DTO.Attachments;
 using MeetingAndTaskManagement_Contracts.DTO.Meetings;
+using MeetingAndTaskManagement_Contracts.DTO.Minutes;
 using MeetingAndTaskManagement_Contracts.DTO.Rooms;
 using MeetingAndTaskManagement_Contracts.DTO.Users;
 using MeetingAndTaskManagement_Contracts.Enums;
@@ -67,6 +68,8 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 var result = await _apiClient.GetWithETagAsync<MeetingDTO>($"meetings/{id}");
                 ViewData["ETag"] = result.ETag;
                 ViewData["Attachments"] = await LoadAttachmentsAsync(id);
+                ViewData["Minutes"] = await LoadMinutesAsync(id);
+                ViewData["MeetingTasks"] = await LoadMeetingTasksAsync(id);
                 return View(result.Value);
             }
             catch (ApiException exception) when (exception.Status == StatusCodes.Status404NotFound)
@@ -143,6 +146,8 @@ namespace MeetingAndTaskManagement_Web.Controllers
                     ChairName = meeting.Chair.FullName,
                     SecretaryId = meeting.Secretary?.Id,
                     SecretaryName = meeting.Secretary?.FullName,
+                    ProjectId = meeting.ProjectId,
+                    ProjectName = meeting.ProjectName,
                     IsPrivate = meeting.IsPrivate,
                     GuestsCanInviteOthers = meeting.GuestsCanInviteOthers
                 };
@@ -409,6 +414,39 @@ namespace MeetingAndTaskManagement_Web.Controllers
         public Task<IActionResult> DeleteAgendaItem(int id, int itemId) =>
             RunAsync(id, () => _apiClient.DeleteAsync($"meetings/{id}/agenda-items/{itemId}"), "Đã xóa mục chương trình họp");
 
+        // FR-MIN-02: tạo công việc mới ngay trong cuộc họp (chủ trì, thư ký, khi Đang họp)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public Task<IActionResult> CreateMeetingTask(int id, string? title, int? assigneeId, DateOnly? dueDate, TaskPriority? priority, string? description) =>
+            RunAsync(id, () => _apiClient.PostAsync<MeetingTaskDTO>($"meetings/{id}/tasks", new CreateMeetingTaskRequestDTO
+            {
+                Title = title ?? string.Empty,
+                Description = description,
+                AssigneeId = assigneeId,
+                DueDate = dueDate,
+                Priority = priority ?? TaskPriority.Medium
+            }), "Đã tạo việc cần làm sau họp");
+
+        // FR-MIN-08: liên kết công việc có sẵn
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public Task<IActionResult> LinkTask(int id, int? taskId)
+        {
+            if (taskId == null)
+            {
+                TempData[AccountController.ErrorMessageKey] = "Vui lòng chọn công việc cần liên kết";
+                return Task.FromResult<IActionResult>(RedirectToAction(nameof(Details), new { id }));
+            }
+
+            return RunAsync(id, () => _apiClient.PostAsync<MeetingTaskDTO>($"meetings/{id}/linked-tasks", new LinkTaskRequestDTO { TaskId = taskId }),
+                "Đã liên kết công việc vào cuộc họp");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public Task<IActionResult> UnlinkTask(int id, int taskId) =>
+            RunAsync(id, () => _apiClient.DeleteAsync($"meetings/{id}/linked-tasks/{taskId}"), "Đã bỏ liên kết công việc");
+
         // ---------- hỗ trợ ----------
 
         private const int VietnamOffsetHours = 7;
@@ -487,6 +525,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             OnlineLink = LinkFor(model),
             ChairId = model.ChairId,
             SecretaryId = model.SecretaryId,
+            ProjectId = model.ProjectId,
             IsPrivate = model.IsPrivate,
             GuestsCanInviteOthers = model.GuestsCanInviteOthers,
             Participants = model.Participants.Select(p => new MeetingParticipantInputDTO { UserId = p.UserId, IsRequired = p.IsRequired }).ToList(),
@@ -507,6 +546,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             OnlineLink = LinkFor(model),
             ChairId = model.ChairId,
             SecretaryId = model.SecretaryId,
+            ProjectId = model.ProjectId,
             IsPrivate = model.IsPrivate,
             GuestsCanInviteOthers = model.GuestsCanInviteOthers,
             IgnoreWarnings = model.IgnoreWarnings
@@ -534,6 +574,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
         private static readonly Dictionary<string, string> FormFieldByCode = new()
         {
             [ErrorCodes.RoomInactive] = nameof(MeetingFormViewModel.RoomId),
+            [ErrorCodes.ProjectArchived] = nameof(MeetingFormViewModel.ProjectId),
             [ErrorCodes.UserInactive] = nameof(MeetingFormViewModel.ChairId),
             [ErrorCodes.TooManyParticipants] = nameof(MeetingFormViewModel.Participants)
         };
@@ -553,6 +594,14 @@ namespace MeetingAndTaskManagement_Web.Controllers
             var rooms = await _apiClient.GetAsync<PagedResultDTO<RoomDTO>>("rooms?isActive=true&pageSize=100&sortBy=name");
             model.RoomOptions = rooms.Items.Select(r => new RoomOption(r.Id, r.Name, r.Capacity)).ToList();
 
+            // Dự án tôi tham gia (API chỉ trả dự án người dùng xem được); dự án đã gắn từ trước nhưng bị lưu trữ vẫn hiện để không mất liên kết khi sửa
+            var projects = await _apiClient.GetAsync<PagedResultDTO<MeetingAndTaskManagement_Contracts.DTO.Projects.ProjectListItemDTO>>("projects?pageSize=100&sortBy=name");
+            model.ProjectOptions = projects.Items.Select(p => new ProjectOption(p.Id, p.Name)).ToList();
+            if (model.ProjectId is int currentProject && model.ProjectOptions.All(p => p.Id != currentProject))
+            {
+                model.ProjectOptions.Add(new ProjectOption(currentProject, model.ProjectName ?? $"Dự án #{currentProject}"));
+            }
+
             if (model.DepartmentIds.Count > 0)
             {
                 var tree = await _apiClient.GetAsync<List<DepartmentTreeNodeDTO>>("departments");
@@ -565,6 +614,31 @@ namespace MeetingAndTaskManagement_Web.Controllers
                     }
                 }
                 Collect(tree);
+            }
+        }
+
+        // FR-MIN-05, FR-MIN-08: biên bản và việc cần làm sau họp; lỗi khi đọc chỉ ẩn phần đó, không làm hỏng trang chi tiết
+        private async Task<MinutesDTO?> LoadMinutesAsync(int meetingId)
+        {
+            try
+            {
+                return await _apiClient.GetAsync<MinutesDTO>($"meetings/{meetingId}/minutes");
+            }
+            catch (ApiException exception) when (exception.Status >= StatusCodes.Status400BadRequest)
+            {
+                return null;
+            }
+        }
+
+        private async Task<List<MeetingTaskDTO>?> LoadMeetingTasksAsync(int meetingId)
+        {
+            try
+            {
+                return await _apiClient.GetAsync<List<MeetingTaskDTO>>($"meetings/{meetingId}/tasks");
+            }
+            catch (ApiException exception) when (exception.Status >= StatusCodes.Status400BadRequest)
+            {
+                return null;
             }
         }
 

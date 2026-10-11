@@ -173,6 +173,15 @@ namespace MeetingAndTaskManagement_Web.ApiClients
             return _httpClient.SendAsync(request);
         }
 
+        // Lần lưu đầu của tài nguyên chưa có ETag (biên bản): If-None-Match: * (SRS 8.1, 9.1)
+        public async Task<T> PutIfNoneMatchAsync<T>(string url, object? body)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Put, url) { Content = JsonContent.Create(body, options: JsonOptions) };
+            request.Headers.TryAddWithoutValidation("If-None-Match", "*");
+            using var response = await _httpClient.SendAsync(request);
+            return await ReadAsync<T>(response);
+        }
+
         public async Task DeleteAsync(string url, string eTag)
         {
             using var request = new HttpRequestMessage(HttpMethod.Delete, url);

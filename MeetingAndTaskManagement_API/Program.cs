@@ -7,6 +7,7 @@ using MeetingAndTaskManagement_API.Middlewares;
 using MeetingAndTaskManagement_API.Models.Domain;
 using MeetingAndTaskManagement_API.Options;
 using MeetingAndTaskManagement_API.Repositories.Attachments;
+using MeetingAndTaskManagement_API.BackgroundServices;
 using MeetingAndTaskManagement_API.Repositories.Calendar;
 using MeetingAndTaskManagement_API.Repositories.Minutes;
 using MeetingAndTaskManagement_API.Repositories.Auth;
@@ -59,7 +60,13 @@ builder.Services.AddIdentityCore<AppUser>(options =>
         options.Lockout.AllowedForNewUsers = true;
     })
     .AddRoles<AppRole>()
-    .AddEntityFrameworkStores<AppDbContext>();
+    .AddEntityFrameworkStores<AppDbContext>()
+    // Cần cho token đặt lại mật khẩu (FR-AUTH-04)
+    .AddDefaultTokenProviders();
+
+// FR-AUTH-04: liên kết đặt lại mật khẩu hết hạn sau 30 phút; đổi mật khẩu làm security stamp đổi nên token chỉ dùng được một lần
+builder.Services.Configure<DataProtectionTokenProviderOptions>(options =>
+    options.TokenLifespan = TimeSpan.FromMinutes(AuthService.ResetTokenLifetimeMinutes));
 
 // BR-AUTH-01: bỏ bộ kiểm tra mặc định (quy tắc thành phần, thông điệp tiếng Anh), chỉ dùng PasswordPolicyValidator
 builder.Services.RemoveAll<IPasswordValidator<AppUser>>();
@@ -147,6 +154,16 @@ builder.Services.AddScoped<IActivityLogRepository, SQLActivityLogRepository>();
 builder.Services.AddScoped<IActivityLogService, ActivityLogService>();
 builder.Services.AddScoped<INotificationRepository, SQLNotificationRepository>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
+builder.Services.AddScoped<IEmailOutboxRepository, SQLEmailOutboxRepository>();
+builder.Services.AddScoped<IReminderRepository, SQLReminderRepository>();
+builder.Services.AddScoped<ICleanupRepository, SQLCleanupRepository>();
+builder.Services.AddScoped<IEmailOutboxProcessor, EmailOutboxProcessor>();
+builder.Services.AddScoped<IReminderService, ReminderService>();
+builder.Services.AddScoped<ICleanupService, CleanupService>();
+// Tác vụ nền (SRS 2.2): chạy trong tiến trình API, giả định đúng 1 instance (A7)
+builder.Services.AddHostedService<ReminderWorker>();
+builder.Services.AddHostedService<EmailOutboxWorker>();
+builder.Services.AddHostedService<CleanupWorker>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IAvatarStorage, LocalAvatarStorage>();
 builder.Services.AddSingleton<IAttachmentStorage, LocalAttachmentStorage>();
@@ -166,6 +183,8 @@ builder.Services.AddScoped<ISessionRevocationService, SessionRevocationService>(
 // SMTP không bắt buộc khi khởi động: thiếu secrets thì chỉ bỏ qua việc gửi email
 builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection(SmtpOptions.SectionName));
 builder.Services.AddScoped<IEmailService, SmtpEmailService>();
+builder.Services.AddScoped<IEmailQueue, EmailQueue>();
+builder.Services.Configure<WebOptions>(builder.Configuration.GetSection(WebOptions.SectionName));
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<AppExceptionHandler>();

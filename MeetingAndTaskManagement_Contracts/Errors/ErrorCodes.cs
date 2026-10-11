@@ -8,6 +8,7 @@ namespace MeetingAndTaskManagement_Contracts.Errors
         public const string InvalidCurrentPassword = "INVALID_CURRENT_PASSWORD";
         public const string InvalidCredentials = "INVALID_CREDENTIALS";
         public const string InvalidRefreshToken = "INVALID_REFRESH_TOKEN";
+        public const string InvalidResetToken = "INVALID_RESET_TOKEN";
         public const string SessionExpired = "SESSION_EXPIRED";
         public const string TokenRevoked = "TOKEN_REVOKED";
         public const string Unauthorized = "UNAUTHORIZED";

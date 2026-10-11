@@ -2,6 +2,9 @@
 @using MeetingAndTaskManagement_Contracts.Enums
 @using MeetingAndTaskManagement_Web.Models
 @using MeetingAndTaskManagement_Web.Models.Meetings
+@using MeetingAndTaskManagement_Web.Models.Tasks
+@using MeetingAndTaskManagement_Contracts.DTO.Meetings
+@using MeetingAndTaskManagement_Contracts.DTO.Minutes
 @model MeetingAndTaskManagement_Contracts.DTO.Meetings.MeetingDTO
 @{
     ViewData["Title"] = Model.Title;
@@ -168,6 +171,11 @@
                 </dd>
             }
 
+            @if (Model.ProjectName != null)
+            {
+                <dt class="col-sm-3">Dự án</dt>
+                <dd class="col-sm-9"><a asp-controller="Projects" asp-action="Details" asp-route-id="@Model.ProjectId">@Model.ProjectName</a></dd>
+            }
             <dt class="col-sm-3">Người tổ chức</dt>
             <dd class="col-sm-9">@Model.Organizer.FullName</dd>
             <dt class="col-sm-3">Chủ trì</dt>
@@ -400,6 +408,137 @@
     }
 </div>
 
+@* Biên bản (FR-MIN-01, FR-MIN-05): nội dung đã được API làm sạch (BR-MIN-04) *@
+@if (ViewData["Minutes"] is MinutesDTO minutes)
+{
+    var hasMinutes = !string.IsNullOrWhiteSpace(minutes.Content) || !string.IsNullOrWhiteSpace(minutes.Conclusion);
+    <div class="card mb-3">
+        <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <span class="fw-semibold">Biên bản</span>
+            @if (Can(MeetingActions.EditMinutes))
+            {
+                <a class="btn btn-primary btn-sm" asp-controller="Minutes" asp-action="Edit" asp-route-meetingId="@Model.Id">@(hasMinutes ? "Sửa biên bản" : "Soạn biên bản")</a>
+            }
+        </div>
+        @if (!hasMinutes)
+        {
+            <div class="card-body text-muted">Chưa có biên bản.</div>
+        }
+        else
+        {
+            <div class="card-body">
+                @if (!string.IsNullOrWhiteSpace(minutes.Content))
+                {
+                    <div class="minutes-content">@Html.Raw(minutes.Content)</div>
+                }
+                @if (!string.IsNullOrWhiteSpace(minutes.Conclusion))
+                {
+                    <div class="@(string.IsNullOrWhiteSpace(minutes.Content) ? "" : "border-top pt-3 mt-3")">
+                        <div class="fw-semibold">Kết luận</div>
+                        <div class="text-break" style="white-space: pre-line">@minutes.Conclusion</div>
+                    </div>
+                }
+                @if (minutes.UpdatedAt is { } minutesUpdated)
+                {
+                    <div class="small text-muted mt-3">Cập nhật lần cuối: @VietnamTime.Time(minutesUpdated) @VietnamTime.Date(minutesUpdated)</div>
+                }
+            </div>
+        }
+    </div>
+}
+
+@* Việc cần làm sau họp (FR-MIN-02, FR-MIN-08, BR-MIN-05, BR-MIN-06) *@
+@if (ViewData["MeetingTasks"] is List<MeetingTaskDTO> meetingTasks)
+{
+    <div class="card mb-3">
+        <div class="card-header fw-semibold">Việc cần làm sau họp (@meetingTasks.Count)</div>
+        @if (meetingTasks.Count == 0)
+        {
+            <div class="card-body text-muted">Chưa có việc nào.</div>
+        }
+        else
+        {
+            <ul class="list-group list-group-flush">
+                @foreach (var item in meetingTasks)
+                {
+                    <li class="list-group-item">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <a asp-controller="Tasks" asp-action="Details" asp-route-id="@item.TaskId" class="text-break">@item.Title</a>
+                            <span class="badge @TaskLabels.StatusBadge(item.Status)">@TaskLabels.Status(item.Status)</span>
+                            @if (item.IsOverdue)
+                            {
+                                <span class="badge bg-danger">Quá hạn</span>
+                            }
+                            @if (!item.CreatedInMeeting)
+                            {
+                                <span class="badge bg-light text-dark border">Liên kết</span>
+                            }
+                            @if (Can(MeetingActions.ManageTasks))
+                            {
+                                <form asp-action="UnlinkTask" asp-route-id="@Model.Id" method="post" class="ms-auto"
+                                      onsubmit="return confirm(&quot;Bỏ liên kết công việc này khỏi cuộc họp? Công việc vẫn được giữ.&quot;);">
+                                    <input type="hidden" name="taskId" value="@item.TaskId" />
+                                    <button type="submit" class="btn btn-outline-secondary btn-sm">Bỏ liên kết</button>
+                                </form>
+                            }
+                        </div>
+                        <div class="small text-muted">Phụ trách: @item.AssigneeName · Hạn: @TaskLabels.Date(item.DueDate)</div>
+                    </li>
+                }
+            </ul>
+        }
+        @if (Can(MeetingActions.ManageTasks))
+        {
+            <div class="card-body border-top">
+                <div class="fw-semibold mb-2">Tạo việc mới</div>
+                <form asp-action="CreateMeetingTask" asp-route-id="@Model.Id" method="post" class="row g-2 mb-3">
+                    <div class="col-12 col-md-6">
+                        <label for="newTaskTitle" class="visually-hidden">Tiêu đề công việc</label>
+                        <input id="newTaskTitle" name="title" class="form-control" maxlength="200" placeholder="Tiêu đề công việc" required />
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="newTaskAssignee" class="visually-hidden">Người được giao</label>
+                        <select id="newTaskAssignee" name="assigneeId" class="form-select" required>
+                            <option value="">Chọn người được giao</option>
+                            @foreach (var person in Model.Participants.Where(p => p.Response != ParticipantResponse.Declined))
+                            {
+                                <option value="@person.UserId">@person.FullName</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-4">
+                        <label for="newTaskDue" class="form-label small mb-1">Hạn chót</label>
+                        <input id="newTaskDue" name="dueDate" type="date" class="form-control" />
+                    </div>
+                    <div class="col-6 col-md-4">
+                        <label for="newTaskPriority" class="form-label small mb-1">Độ ưu tiên</label>
+                        <select id="newTaskPriority" name="priority" class="form-select">
+                            @foreach (var priority in Enum.GetValues<TaskPriority>())
+                            {
+                                <option value="@priority" selected="@(priority == TaskPriority.Medium)">@TaskLabels.Priority(priority)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-4 d-grid align-items-end">
+                        <button type="submit" class="btn btn-primary">Tạo việc</button>
+                    </div>
+                    @if (Model.ProjectName != null)
+                    {
+                        <div class="col-12 form-text">Công việc thuộc dự án “@Model.ProjectName” của cuộc họp; người được giao phải là thành viên dự án.</div>
+                    }
+                </form>
+                <div class="fw-semibold mb-2">Liên kết công việc có sẵn</div>
+                <form asp-action="LinkTask" asp-route-id="@Model.Id" method="post">
+                    <div class="mb-2">
+                        <partial name="_UserPicker" model="@(new UserPickerViewModel { Source = "tasks", Field = "taskId", Placeholder = "Gõ tiêu đề công việc để tìm (ít nhất 2 ký tự)" })" />
+                    </div>
+                    <button type="submit" class="btn btn-outline-primary">Liên kết vào cuộc họp</button>
+                </form>
+            </div>
+        }
+    </div>
+}
+
 @if (ViewData["Attachments"] is MeetingAndTaskManagement_Web.Models.Attachments.AttachmentListViewModel attachments)
 {
     <div class="card mb-3">
@@ -410,7 +549,7 @@
 
 @section Scripts {
     <script src="~/js/attachments.js" asp-append-version="true"></script>
-    @if (Can(MeetingActions.AddParticipants))
+    @if (Can(MeetingActions.AddParticipants) || Can(MeetingActions.ManageTasks))
     {
         <script src="~/js/user-picker.js" asp-append-version="true"></script>
     }

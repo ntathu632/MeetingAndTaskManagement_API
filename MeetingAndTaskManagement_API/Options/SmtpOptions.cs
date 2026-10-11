@@ -9,7 +9,7 @@ namespace MeetingAndTaskManagement_API.Options
         public int Port { get; set; } = 587;
         public string Username { get; set; } = string.Empty;
         public string AppPassword { get; set; } = string.Empty;
-        public string FromName { get; set; } = "Cadence";
+        public string FromName { get; set; } = "MeetSpace";
 
         // Máy chưa có secrets thì hệ thống vẫn chạy, chỉ bỏ qua việc gửi email
         public bool IsConfigured => !string.IsNullOrWhiteSpace(Username) && !string.IsNullOrWhiteSpace(AppPassword);

@@ -1,6 +1,8 @@
 using MeetingAndTaskManagement_API.Exceptions;
 using MeetingAndTaskManagement_API.Models.Domain;
+using MeetingAndTaskManagement_API.Options;
 using MeetingAndTaskManagement_API.Repositories.Auth;
+using MeetingAndTaskManagement_API.Services.Email;
 using MeetingAndTaskManagement_API.Services.System;
 using MeetingAndTaskManagement_API.Services.Users;
 using MeetingAndTaskManagement_Contracts.DTO.Auth;
@@ -8,12 +10,16 @@ using MeetingAndTaskManagement_Contracts.Enums;
 using MeetingAndTaskManagement_Contracts.Errors;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace MeetingAndTaskManagement_API.Services.Auth
 {
     public class AuthService : IAuthService
     {
         private const string EntityType = "User";
+
+        // FR-AUTH-04: liên kết đặt lại mật khẩu hết hạn sau 30 phút
+        public const int ResetTokenLifetimeMinutes = 30;
 
         // BR-AUTH-03, BR-AUTH-08
         private static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromDays(7);
@@ -32,6 +38,9 @@ namespace MeetingAndTaskManagement_API.Services.Auth
         private readonly IUserAuthStateService _userAuthStateService;
         private readonly IDepartmentService _departmentService;
         private readonly IActivityLogService _activityLogService;
+        private readonly IEmailQueue _emailQueue;
+        private readonly ISessionRevocationService _sessionRevocationService;
+        private readonly WebOptions _webOptions;
 
         public AuthService(
             UserManager<AppUser> userManager,
@@ -40,7 +49,10 @@ namespace MeetingAndTaskManagement_API.Services.Auth
             ITokenService tokenService,
             IUserAuthStateService userAuthStateService,
             IDepartmentService departmentService,
-            IActivityLogService activityLogService)
+            IActivityLogService activityLogService,
+            IEmailQueue emailQueue,
+            ISessionRevocationService sessionRevocationService,
+            IOptions<WebOptions> webOptions)
         {
             _userManager = userManager;
             _passwordHasher = passwordHasher;
@@ -49,6 +61,9 @@ namespace MeetingAndTaskManagement_API.Services.Auth
             _userAuthStateService = userAuthStateService;
             _departmentService = departmentService;
             _activityLogService = activityLogService;
+            _emailQueue = emailQueue;
+            _sessionRevocationService = sessionRevocationService;
+            _webOptions = webOptions.Value;
         }
 
         public async Task<AuthTokenDTO> LoginAsync(LoginRequestDTO request, string? ipAddress)
@@ -212,6 +227,52 @@ namespace MeetingAndTaskManagement_API.Services.Auth
 
             _userAuthStateService.Invalidate(userId);
             await _activityLogService.LogAsync(ActivityActions.PasswordChanged, userId, EntityType, userId);
+        }
+
+        // FR-AUTH-04: không tiết lộ email có tồn tại hay không; tài khoản bị vô hiệu hoặc đã ẩn danh hóa không nhận email
+        public async Task ForgotPasswordAsync(ForgotPasswordRequestDTO request)
+        {
+            var user = await _userManager.FindByEmailAsync(request.Email);
+            if (user == null || user.IsAnonymized || !user.IsActive || string.IsNullOrWhiteSpace(user.Email))
+            {
+                return;
+            }
+
+            var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+            var link = $"{_webOptions.BaseUrl.TrimEnd('/')}/Account/ResetPassword?email={Uri.EscapeDataString(user.Email)}&token={Uri.EscapeDataString(token)}";
+            var (subject, body) = AccountEmailTemplates.PasswordResetLink(user.FullName, link, ResetTokenLifetimeMinutes);
+            await _emailQueue.EnqueueAsync(user.Email, subject, body);
+        }
+
+        // FR-AUTH-04: token hết hạn, đã dùng hoặc sai → INVALID_RESET_TOKEN; mật khẩu mới không đạt BR-AUTH-01 → WEAK_PASSWORD
+        public async Task ResetPasswordAsync(ResetPasswordRequestDTO request)
+        {
+            var user = await _userManager.FindByEmailAsync(request.Email);
+            if (user == null || user.IsAnonymized || !user.IsActive)
+            {
+                throw new AppException(ErrorCodes.InvalidResetToken);
+            }
+
+            var result = await _userManager.ResetPasswordAsync(user, request.Token, request.NewPassword);
+            if (!result.Succeeded)
+            {
+                var describer = new IdentityErrorDescriber();
+                if (result.Errors.Any(e => e.Code == describer.InvalidToken().Code))
+                {
+                    throw new AppException(ErrorCodes.InvalidResetToken);
+                }
+                throw new AppException(ErrorCodes.WeakPassword, string.Join("; ", result.Errors.Select(e => e.Description)));
+            }
+
+            // Người dùng tự chọn mật khẩu mới nên không còn bị buộc đổi; mở khóa nếu đang bị khóa do nhập sai
+            user.MustChangePassword = false;
+            await _userManager.UpdateAsync(user);
+            await _userManager.SetLockoutEndDateAsync(user, null);
+            await _userManager.ResetAccessFailedCountAsync(user);
+
+            await _sessionRevocationService.RevokeAllAsync(user);
+            _userAuthStateService.Invalidate(user.Id);
+            await _activityLogService.LogAsync(ActivityActions.PasswordReset, user.Id, EntityType, user.Id, "Tự đặt lại mật khẩu bằng email");
         }
 
         // Chỉ thêm refresh token mới vào context, nơi gọi lưu một lần cùng các thay đổi khác

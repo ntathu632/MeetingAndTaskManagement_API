@@ -12,6 +12,7 @@ namespace MeetingAndTaskManagement_API.Exceptions
             [ErrorCodes.InvalidCurrentPassword] = (StatusCodes.Status400BadRequest, "Mật khẩu hiện tại không đúng"),
             [ErrorCodes.InvalidCredentials] = (StatusCodes.Status401Unauthorized, "Email hoặc mật khẩu không đúng"),
             [ErrorCodes.InvalidRefreshToken] = (StatusCodes.Status401Unauthorized, "Phiên đăng nhập không hợp lệ"),
+            [ErrorCodes.InvalidResetToken] = (StatusCodes.Status400BadRequest, "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn"),
             [ErrorCodes.SessionExpired] = (StatusCodes.Status401Unauthorized, "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại"),
             [ErrorCodes.TokenRevoked] = (StatusCodes.Status401Unauthorized, "Phiên đăng nhập không còn hiệu lực"),
             [ErrorCodes.Unauthorized] = (StatusCodes.Status401Unauthorized, "Bạn cần đăng nhập"),

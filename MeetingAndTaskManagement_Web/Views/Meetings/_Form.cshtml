@@ -53,6 +53,18 @@
     <span asp-validation-for="Description" class="text-danger"></span>
 </div>
 
+<div class="mb-3">
+    <label asp-for="ProjectId" class="form-label"></label>
+    <select asp-for="ProjectId" class="form-select">
+        <option value="">Không thuộc dự án nào</option>
+        @foreach (var project in Model.ProjectOptions)
+        {
+            <option value="@project.Id" selected="@(Model.ProjectId == project.Id)">@project.Name</option>
+        }
+    </select>
+    <span asp-validation-for="ProjectId" class="text-danger"></span>
+    <div class="form-text">Thành viên dự án xem được cuộc họp này (trừ khi đặt riêng tư).</div>
+</div>
 <div class="row">
     <div class="col-12 col-sm-6 mb-3">
         <label asp-for="StartLocal" class="form-label"></label>

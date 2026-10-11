@@ -1,6 +1,6 @@
 // _UserPicker (SRS 9.1): chọn một hoặc nhiều người / phòng ban. Dữ liệu lấy từ /ajax/users/search và /ajax/departments.
 // Cấu hình qua thuộc tính data- của phần tử .user-picker:
-//   data-source="users|departments"   nguồn dữ liệu
+//   data-source="users|departments|tasks"   nguồn dữ liệu
 //   data-field="ChairId"              tên trường ẩn gửi lên
 //   data-multiple="true|false"        chọn nhiều hay một
 //   data-required-toggle="true"       mỗi người có ô "Bắt buộc"; trường gửi lên là Field[i].UserId / IsRequired / FullName
@@ -147,7 +147,7 @@
                 results.replaceChildren();
                 return;
             }
-            get('/ajax/users/search?keyword=' + encodeURIComponent(keyword)).then(showResults);
+            get((source === 'tasks' ? '/ajax/tasks/search?keyword=' : '/ajax/users/search?keyword=') + encodeURIComponent(keyword)).then(showResults);
         }, 250);
 
         input.addEventListener('input', search);

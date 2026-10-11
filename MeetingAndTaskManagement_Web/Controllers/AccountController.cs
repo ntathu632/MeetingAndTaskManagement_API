@@ -76,6 +76,76 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return RedirectAfterLogin(returnUrl);
         }
 
+        // SCR-02 (FR-AUTH-04): quên mật khẩu. Luôn báo như nhau dù email có tồn tại hay không
+        [HttpGet]
+        [AllowAnonymous]
+        public IActionResult ForgotPassword() => View(new ForgotPasswordRequestDTO());
+
+        [HttpPost]
+        [AllowAnonymous]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ForgotPassword(ForgotPasswordRequestDTO model)
+        {
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+            await _apiClient.PostAsync("auth/forgot-password", model);
+            ViewData["Sent"] = true;
+            return View(model);
+        }
+
+        [HttpGet]
+        [AllowAnonymous]
+        public IActionResult ResetPassword(string? email, string? token)
+        {
+            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(token))
+            {
+                ViewData["InvalidLink"] = true;
+                return View(new ResetPasswordViewModel());
+            }
+
+            return View(new ResetPasswordViewModel { Email = email, Token = token });
+        }
+
+        [HttpPost]
+        [AllowAnonymous]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model)
+        {
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+            try
+            {
+                await _apiClient.PostAsync("auth/reset-password", new ResetPasswordRequestDTO
+                {
+                    Email = model.Email,
+                    Token = model.Token,
+                    NewPassword = model.NewPassword
+                });
+            }
+            catch (ApiException exception) when (exception.Code == ErrorCodes.InvalidResetToken)
+            {
+                ViewData["InvalidLink"] = true;
+                return View(model);
+            }
+            catch (ApiException exception) when (exception.Code == ErrorCodes.WeakPassword)
+            {
+                // Detail của API nêu lý do cụ thể (quá ngắn, phổ biến, chứa thông tin cá nhân...)
+                ModelState.AddModelError(nameof(model.NewPassword), exception.Problem.Detail ?? exception.Problem.Title);
+                model.NewPassword = string.Empty;
+                model.ConfirmNewPassword = string.Empty;
+                return View(model);
+            }
+
+            TempData[SuccessMessageKey] = "Đã đặt lại mật khẩu. Vui lòng đăng nhập bằng mật khẩu mới.";
+            return RedirectToAction(nameof(Login));
+        }
+
         // SCR-03 (FR-AUTH-05, 06): đổi mật khẩu, kể cả lần đổi bắt buộc
         [HttpGet]
         [Authorize]

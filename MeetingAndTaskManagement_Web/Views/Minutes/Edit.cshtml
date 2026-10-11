@@ -1,0 +1,67 @@
+@using MeetingAndTaskManagement_Web.Models.Minutes
+@model MinutesEditViewModel
+@{
+    ViewData["Title"] = "Biên bản - " + Model.MeetingTitle;
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small mb-2">
+        <li class="breadcrumb-item"><a asp-controller="Meetings" asp-action="Index">Cuộc họp</a></li>
+        <li class="breadcrumb-item"><a asp-controller="Meetings" asp-action="Details" asp-route-id="@Model.MeetingId">@Model.MeetingTitle</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Biên bản</li>
+    </ol>
+</nav>
+<h1 class="h4 mb-3">Biên bản cuộc họp</h1>
+
+<form asp-action="Edit" asp-route-meetingId="@Model.MeetingId" method="post" id="minutesForm">
+    <div asp-validation-summary="ModelOnly" class="alert alert-warning"></div>
+    <input type="hidden" asp-for="ETag" />
+
+    <div class="mb-3">
+        <label asp-for="Content" class="form-label"></label>
+        <textarea asp-for="Content" id="minutesContent" class="form-control" rows="14"></textarea>
+        <span asp-validation-for="Content" class="text-danger"></span>
+        <div class="form-text">Chỉ giữ định dạng cơ bản: đoạn, in đậm, nghiêng, gạch chân, danh sách, trích dẫn, liên kết và bảng. Tối đa 200.000 ký tự.</div>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Conclusion" class="form-label"></label>
+        <textarea asp-for="Conclusion" class="form-control" rows="3" maxlength="4000"></textarea>
+        <span asp-validation-for="Conclusion" class="text-danger"></span>
+        <div class="form-text">Văn bản thường, tối đa 4.000 ký tự.</div>
+    </div>
+
+    <div class="d-flex flex-column flex-sm-row gap-2">
+        <button type="submit" class="btn btn-primary">Lưu biên bản</button>
+        <a class="btn btn-outline-secondary" asp-controller="Meetings" asp-action="Details" asp-route-id="@Model.MeetingId">Quay lại cuộc họp</a>
+    </div>
+</form>
+
+@if (Model.LatestFromServer != null)
+{
+    <div class="card mt-4 border-warning">
+        <div class="card-header fw-semibold">Bản mới nhất do người khác vừa lưu (chỉ để đối chiếu)</div>
+        <div class="card-body">
+            @if (string.IsNullOrWhiteSpace(Model.LatestFromServer.Content) && string.IsNullOrWhiteSpace(Model.LatestFromServer.Conclusion))
+            {
+                <p class="text-muted mb-0">Bản mới nhất đang để trống.</p>
+            }
+            else
+            {
+                @* Nội dung đã được làm sạch ở API (BR-MIN-04) *@
+                <div class="minutes-content">@Html.Raw(Model.LatestFromServer.Content)</div>
+                @if (!string.IsNullOrWhiteSpace(Model.LatestFromServer.Conclusion))
+                {
+                    <hr />
+                    <div class="fw-semibold">Kết luận</div>
+                    <div style="white-space: pre-line">@Model.LatestFromServer.Conclusion</div>
+                }
+            }
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/lib/tinymce/tinymce.min.js"></script>
+    <script src="~/js/minutes-editor.js" asp-append-version="true"></script>
+}

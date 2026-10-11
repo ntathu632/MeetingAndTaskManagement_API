@@ -15,8 +15,8 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         }
 
         [Theory]
-        [InlineData("Cadence2026Moi")]
-        [InlineData("CADENCE-lichhop")]
+        [InlineData("MeetSpace2026Moi")]
+        [InlineData("MEETSPACE-lichhop")]
         [InlineData("anhthu2026Moi")]
         [InlineData("NDTTHU-lichhop")]
         public async Task Rejects_PasswordsContainingTheSystemNameOrPersonalInfo(string password)

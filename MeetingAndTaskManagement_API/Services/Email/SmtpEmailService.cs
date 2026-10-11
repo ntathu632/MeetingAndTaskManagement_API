@@ -19,6 +19,8 @@ namespace MeetingAndTaskManagement_API.Services.Email
             _logger = logger;
         }
 
+        public bool IsConfigured => _options.IsConfigured;
+
         public async Task<bool> TrySendAsync(string toEmail, string subject, string htmlBody)
         {
             if (!_options.IsConfigured)

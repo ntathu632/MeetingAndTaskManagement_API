@@ -77,6 +77,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
                     OnlineLink = meeting.OnlineLink,
                     ChairId = meeting.Chair.Id,
                     SecretaryId = meeting.Secretary?.Id,
+                    ProjectId = meeting.ProjectId,
                     IsPrivate = meeting.IsPrivate,
                     GuestsCanInviteOthers = meeting.GuestsCanInviteOthers
                 }, current.ETag ?? string.Empty);

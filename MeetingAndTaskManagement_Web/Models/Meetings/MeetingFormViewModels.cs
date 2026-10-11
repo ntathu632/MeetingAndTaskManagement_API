@@ -60,6 +60,10 @@ namespace MeetingAndTaskManagement_Web.Models.Meetings
         [Display(Name = "Cho phép người tham dự mời thêm")]
         public bool GuestsCanInviteOthers { get; set; } = true;
 
+        [Display(Name = "Dự án")]
+        public int? ProjectId { get; set; }
+        public string? ProjectName { get; set; }
+
         public List<MeetingParticipantFormItem> Participants { get; set; } = new();
         public List<int> DepartmentIds { get; set; } = new();
         // Tên phòng ban để vẽ lại ô chọn khi form bị trả về do lỗi (không gửi lên)
@@ -72,12 +76,15 @@ namespace MeetingAndTaskManagement_Web.Models.Meetings
 
         // Dữ liệu hiển thị, không gửi lên
         public List<RoomOption> RoomOptions { get; set; } = new();
+        public List<ProjectOption> ProjectOptions { get; set; } = new();
         public List<MeetingWarningDTO> Warnings { get; set; } = new();
         public List<SuggestedRoomDTO> SuggestedRooms { get; set; } = new();
         public bool RoomConflict { get; set; }
     }
 
     public record RoomOption(int Id, string Name, int Capacity);
+
+    public record ProjectOption(int Id, string Name);
 
     // Trang xác nhận cảnh báo mềm (BR-MTG-04): liệt kê cảnh báo, "Vẫn gửi" gửi lại chính các trường này với ignoreWarnings = true
     public class MeetingWarningsViewModel

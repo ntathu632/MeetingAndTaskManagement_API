@@ -240,3 +240,30 @@ body {
     font-size: 1.4rem;
   }
 }
+
+/* Biên bản: nội dung HTML đã được API làm sạch, chỉ gồm các thẻ cơ bản */
+.minutes-content {
+  overflow-wrap: anywhere;
+}
+
+.minutes-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 1rem;
+  display: block;
+  overflow-x: auto;
+}
+
+.minutes-content th,
+.minutes-content td {
+  border: 1px solid #dee2e6;
+  padding: 0.4rem 0.6rem;
+  vertical-align: top;
+}
+
+.minutes-content blockquote {
+  border-left: 4px solid #dee2e6;
+  margin-left: 0;
+  padding-left: 1rem;
+  color: #495057;
+}
