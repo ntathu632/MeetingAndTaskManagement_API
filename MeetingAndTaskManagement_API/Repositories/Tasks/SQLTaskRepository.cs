@@ -25,6 +25,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
                 TaskListScope.Assigned => query.Where(t => t.AssignerId == criteria.UserId),
                 TaskListScope.Project => query.Where(t => t.ProjectId == criteria.ProjectId),
                 TaskListScope.Meeting => query.Where(t => t.MeetingId == criteria.MeetingId),
+                TaskListScope.Watching => query.Where(t => t.Watchers.Any(w => w.UserId == criteria.UserId)),
                 _ => query
             };
 
@@ -131,6 +132,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
             return query.Where(t => t.AssigneeId == userId
                 || t.AssignerId == userId
                 || (t.ProjectId != null && t.Project!.Members.Any(m => m.UserId == userId))
+                || t.Watchers.Any(w => w.UserId == userId)
                 || (t.MeetingId != null && _dbContext.MeetingParticipants.Any(p => p.MeetingId == t.MeetingId && p.UserId == userId))
                 || (t.Assignee.DepartmentId != null && managedIds.Contains(t.Assignee.DepartmentId.Value)));
         }
@@ -141,6 +143,8 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
                 .Include(t => t.Project).ThenInclude(p => p!.Members)
                 .Include(t => t.Assigner)
                 .Include(t => t.Assignee)
+                .Include(t => t.Watchers).ThenInclude(w => w.User)
+                .AsSplitQuery()
                 .FirstOrDefaultAsync(t => t.Id == id);
         }
 
@@ -150,7 +154,24 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
                 .Include(t => t.Project).ThenInclude(p => p!.Members)
                 .Include(t => t.Assigner)
                 .Include(t => t.Assignee)
+                .Include(t => t.Watchers).ThenInclude(w => w.User)
+                .AsSplitQuery()
                 .FirstOrDefaultAsync(t => t.Id == id);
+        }
+
+        public Task<TaskWatcher?> GetWatcherAsync(int taskId, int userId)
+        {
+            return _dbContext.TaskWatchers.FirstOrDefaultAsync(w => w.TaskId == taskId && w.UserId == userId);
+        }
+
+        public void AddWatcher(TaskWatcher watcher)
+        {
+            _dbContext.TaskWatchers.Add(watcher);
+        }
+
+        public void RemoveWatcher(TaskWatcher watcher)
+        {
+            _dbContext.TaskWatchers.Remove(watcher);
         }
 
         public async Task<(List<TaskHistory> Items, int TotalItems)> GetHistoriesAsync(int taskId, int page, int pageSize)

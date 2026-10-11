@@ -51,7 +51,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
         Task<double?> GetNextSortOrderAsync(WorkTaskStatus status, double sortOrder, int excludedTaskId);
         // Kèm người được giao và dự án
         Task<(List<WorkTask> Items, int TotalItems)> SearchAsync(TaskSearchCriteria criteria);
-        // Kèm dự án (và thành viên), người giao, người được giao
+        // Kèm dự án (và thành viên), người giao, người được giao, người theo dõi
         Task<WorkTask?> GetByIdAsync(int id);
         // Như GetByIdAsync nhưng có theo dõi thay đổi
         Task<WorkTask?> GetTrackedByIdAsync(int id);
@@ -60,6 +60,10 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
         Task<List<AppUser>> GetUsersAsync(IReadOnlyCollection<int> ids);
         // Kèm thành viên
         Task<List<Project>> GetProjectsAsync(IReadOnlyCollection<int> ids);
+        // Có theo dõi thay đổi; null khi người dùng không theo dõi công việc
+        Task<TaskWatcher?> GetWatcherAsync(int taskId, int userId);
+        void AddWatcher(TaskWatcher watcher);
+        void RemoveWatcher(TaskWatcher watcher);
         // Theo thứ tự hiển thị
         Task<List<ChecklistItem>> GetChecklistAsync(int taskId);
         // Có theo dõi thay đổi; null khi mục không thuộc công việc

@@ -43,6 +43,13 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Tasks
         public List<ChecklistItemDTO> Checklist { get; set; } = new();
         // Người giao, người được giao, Admin thêm, sửa, xóa, đánh dấu mục checklist (SRS 3B.3)
         public bool CanManageChecklist { get; set; }
+        public List<TaskWatcherDTO> Watchers { get; set; } = new();
+        // Người xem đang theo dõi công việc này
+        public bool IsWatching { get; set; }
+        // Mọi người xem được công việc tự theo dõi hoặc bỏ theo dõi (SRS 3B.3); false khi dự án đã lưu trữ
+        public bool CanWatch { get; set; }
+        // Người giao và Admin thêm, bớt người theo dõi khác (SRS 3B.3)
+        public bool CanManageWatchers { get; set; }
     }
 
     // Một dòng của GET /tasks

@@ -36,6 +36,7 @@ namespace MeetingAndTaskManagement_API.Data
         public DbSet<WorkTask> Tasks { get; set; }
         public DbSet<TaskHistory> TaskHistories { get; set; }
         public DbSet<ChecklistItem> ChecklistItems { get; set; }
+        public DbSet<TaskWatcher> TaskWatchers { get; set; }
         public DbSet<Notification> Notifications { get; set; }
         public DbSet<NotificationSetting> NotificationSettings { get; set; }
         public DbSet<ReminderLog> ReminderLogs { get; set; }

@@ -1,4 +1,5 @@
 using MeetingAndTaskManagement_Contracts.DTO;
+using MeetingAndTaskManagement_Contracts.DTO.Auth;
 using MeetingAndTaskManagement_Contracts.DTO.Projects;
 using MeetingAndTaskManagement_Contracts.DTO.Tasks;
 using MeetingAndTaskManagement_Contracts.DTO.Users;
@@ -82,10 +83,20 @@ namespace MeetingAndTaskManagement_Web.Controllers
 
             var history = await _apiClient.GetAsync<PagedResultDTO<TaskHistoryDTO>>(
                 $"tasks/{id}/history?page={Math.Max(historyPage, 1)}&pageSize={HistoryPageSize}");
+            // Danh sách chọn người theo dõi: người đang hoạt động chưa theo dõi và không phải người được giao; API vẫn kiểm tra phạm vi giao việc (BR-TSK-01)
+            var watcherOptions = new List<SelectListItem>();
+            if (result.Value.CanManageWatchers)
+            {
+                var users = await _apiClient.GetAsync<PagedResultDTO<UserDTO>>($"users?pageSize={OptionCount}&isActive=true&sortBy=fullName");
+                var taken = result.Value.Watchers.Select(w => w.UserId).Append(result.Value.Assignee.Id).ToHashSet();
+                watcherOptions = users.Items.Where(u => !taken.Contains(u.Id)).Select(u => new SelectListItem(u.FullName, u.Id.ToString())).ToList();
+            }
+
             return View(new TaskDetailsViewModel
             {
                 Task = result.Value,
                 ETag = result.ETag ?? string.Empty,
+                WatcherOptions = watcherOptions,
                 History = history.Items,
                 HistoryPagination = new PaginationViewModel(history.Page, history.TotalPages, history.TotalItems, page =>
                     Url.Action(nameof(Details), null, new { id, historyPage = page }, null, null, "lich-su")!)
@@ -296,6 +307,38 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 "Đã cập nhật tiến độ");
         }
 
+        // FR-TSK-12: userId bỏ trống là tự theo dõi
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public Task<IActionResult> AddWatcher(int id, int? userId)
+        {
+            var watcherId = userId ?? (HttpContext.Items[CurrentUserFilter.ItemKey] as CurrentUserDTO)?.Id;
+            if (watcherId == null)
+            {
+                return Task.FromResult<IActionResult>(RedirectToAction(nameof(Details), new { id }));
+            }
+
+            return RunAsync(id,
+                () => _apiClient.PostAsync<TaskWatcherDTO>($"tasks/{id}/watchers", new AddTaskWatcherRequestDTO { UserId = watcherId }),
+                userId == null ? "Bạn đang theo dõi công việc này" : "Đã thêm người theo dõi");
+        }
+
+        // FR-TSK-12: userId bỏ trống là bỏ theo dõi chính mình
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public Task<IActionResult> RemoveWatcher(int id, int? userId)
+        {
+            var watcherId = userId ?? (HttpContext.Items[CurrentUserFilter.ItemKey] as CurrentUserDTO)?.Id;
+            if (watcherId == null)
+            {
+                return Task.FromResult<IActionResult>(RedirectToAction(nameof(Details), new { id }));
+            }
+
+            return RunAsync(id,
+                () => _apiClient.DeleteAsync($"tasks/{id}/watchers/{watcherId}"),
+                userId == null ? "Bạn đã bỏ theo dõi công việc này" : "Đã bớt người theo dõi");
+        }
+
         // FR-TSK-10
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -437,11 +480,11 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 : firstError ?? exception.Problem.Detail ?? exception.Problem.Title;
         }
 
-        // 400, 409, 412 và 403 FORBIDDEN là lỗi nghiệp vụ; PASSWORD_CHANGE_REQUIRED và 401 để bộ lọc chung xử lý
+        // 400, 409, 412, 403 FORBIDDEN và 403 ASSIGNEE_OUT_OF_SCOPE là lỗi nghiệp vụ; PASSWORD_CHANGE_REQUIRED và 401 để bộ lọc chung xử lý
         private static bool IsBusinessError(ApiException exception)
         {
             return exception.Status is StatusCodes.Status400BadRequest or StatusCodes.Status409Conflict or StatusCodes.Status412PreconditionFailed
-                || exception.Code == ErrorCodes.Forbidden;
+                || exception.Code is ErrorCodes.Forbidden or ErrorCodes.AssigneeOutOfScope;
         }
 
         // Dự án không xem được cũng trả 404; trên form tạo/sửa thì báo tại ô dự án thay vì trang "Không tìm thấy"

@@ -83,6 +83,8 @@ namespace MeetingAndTaskManagement_Web.Models.Tasks
         // Một trang lịch sử thay đổi, mới nhất trước (FR-TSK-14)
         public List<TaskHistoryDTO> History { get; set; } = new();
         public PaginationViewModel HistoryPagination { get; set; } = null!;
+        // Người dùng có thể thêm làm người theo dõi; chỉ có khi người xem là người giao hoặc Admin (FR-TSK-12)
+        public List<SelectListItem> WatcherOptions { get; set; } = new();
     }
 
     // SCR-16: bảng Kanban theo dự án hoặc "việc của tôi"

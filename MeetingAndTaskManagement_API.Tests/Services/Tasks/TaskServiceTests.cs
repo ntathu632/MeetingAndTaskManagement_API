@@ -1288,6 +1288,22 @@ namespace MeetingAndTaskManagement_API.Tests.Services.Tasks
                 return Task.FromResult(_projects.Where(p => ids.Contains(p.Id)).ToList());
             }
 
+            public Task<TaskWatcher?> GetWatcherAsync(int taskId, int userId)
+            {
+                return Task.FromResult(Tasks.FirstOrDefault(t => t.Id == taskId)?.Watchers.FirstOrDefault(w => w.UserId == userId));
+            }
+
+            public void AddWatcher(TaskWatcher watcher)
+            {
+                watcher.User = _users.First(u => u.Id == watcher.UserId);
+                Tasks.First(t => t.Id == watcher.TaskId).Watchers.Add(watcher);
+            }
+
+            public void RemoveWatcher(TaskWatcher watcher)
+            {
+                Tasks.First(t => t.Id == watcher.TaskId).Watchers.Remove(watcher);
+            }
+
             public List<ChecklistItem> Checklist { get; } = new();
 
             public Task<List<ChecklistItem>> GetChecklistAsync(int taskId)

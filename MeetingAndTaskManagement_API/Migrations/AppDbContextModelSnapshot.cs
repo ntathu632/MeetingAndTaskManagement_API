@@ -1199,6 +1199,24 @@ namespace MeetingAndTaskManagement_API.Migrations
                     b.ToTable("TaskHistories");
                 });
 
+            modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.TaskWatcher", b =>
+                {
+                    b.Property<int>("TaskId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasColumnType("datetime2(0)");
+
+                    b.HasKey("TaskId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("TaskWatchers");
+                });
+
             modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.WorkTask", b =>
                 {
                     b.Property<int>("Id")
@@ -1835,6 +1853,25 @@ namespace MeetingAndTaskManagement_API.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.TaskWatcher", b =>
+                {
+                    b.HasOne("MeetingAndTaskManagement_API.Models.Domain.WorkTask", "Task")
+                        .WithMany("Watchers")
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("MeetingAndTaskManagement_API.Models.Domain.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Task");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("MeetingAndTaskManagement_API.Models.Domain.WorkTask", b =>
                 {
                     b.HasOne("MeetingAndTaskManagement_API.Models.Domain.AppUser", "Assignee")
@@ -1969,6 +2006,8 @@ namespace MeetingAndTaskManagement_API.Migrations
                     b.Navigation("ChecklistItems");
 
                     b.Navigation("Histories");
+
+                    b.Navigation("Watchers");
                 });
 #pragma warning restore 612, 618
         }

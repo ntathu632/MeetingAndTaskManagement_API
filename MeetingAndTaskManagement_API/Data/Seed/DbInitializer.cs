@@ -34,6 +34,7 @@ namespace MeetingAndTaskManagement_API.Data.Seed
             await SeedDemoProjectsAsync(context, admin.Id);
             await SeedDemoTasksAsync(context);
             await SeedDemoChecklistsAsync(context);
+            await SeedDemoWatchersAsync(context);
             await DemoMeetingSeed.SeedAsync(context, userManager, admin.Id);
         }
 
@@ -325,6 +326,42 @@ namespace MeetingAndTaskManagement_API.Data.Seed
                         CreatedBy = task.AssigneeId
                     });
                 }
+            }
+            await context.SaveChangesAsync();
+        }
+
+        // BR-SYS-02: người theo dõi demo; chỉ tạo khi chưa có người theo dõi nào
+        private static async Task SeedDemoWatchersAsync(AppDbContext context)
+        {
+            if (await context.TaskWatchers.AnyAsync())
+            {
+                return;
+            }
+
+            var users = await context.Users.ToDictionaryAsync(u => u.Email!, u => u.Id);
+            // Tiêu đề công việc không bắt buộc duy nhất nên lấy công việc tạo sớm nhất của mỗi tiêu đề
+            var tasks = (await context.Tasks.OrderBy(t => t.Id).ToListAsync())
+                .GroupBy(t => t.Title)
+                .ToDictionary(g => g.Key, g => g.First());
+            var now = DateTime.UtcNow;
+
+            (string TaskTitle, string Email)[] watchers =
+            [
+                ("Xây dựng chức năng đăng nhập một lần", "hung.dang@mtms.local"),
+                ("Xây dựng chức năng đăng nhập một lần", "ndtthu@gmail.com"),
+                ("Thiết kế giao diện trang chủ cổng thông tin", "hung.dang@mtms.local"),
+                ("Thiết kế giao diện trang chủ cổng thông tin", "bao.pham@mtms.local")
+            ];
+
+            foreach (var (taskTitle, email) in watchers)
+            {
+                // Máy đã đổi tên hoặc xóa công việc, tài khoản demo thì bỏ qua dòng đó
+                if (!tasks.TryGetValue(taskTitle, out var task) || !users.TryGetValue(email, out var userId))
+                {
+                    continue;
+                }
+
+                context.TaskWatchers.Add(new TaskWatcher { TaskId = task.Id, UserId = userId, AddedAt = now });
             }
             await context.SaveChangesAsync();
         }

@@ -96,6 +96,29 @@ namespace MeetingAndTaskManagement_API.Controllers
             return Ok(await _taskService.GetHistoryAsync(id, GetUserId(), IsAdmin(), page, pageSize));
         }
 
+        // FR-TSK-12
+        [HttpGet("{id:int}/watchers")]
+        public async Task<ActionResult<List<TaskWatcherDTO>>> GetWatchers(int id)
+        {
+            return Ok(await _taskService.GetWatchersAsync(id, GetUserId(), IsAdmin()));
+        }
+
+        // FR-TSK-12: 201 khi vừa thêm, 200 khi người đó đã theo dõi từ trước
+        [HttpPost("{id:int}/watchers")]
+        public async Task<ActionResult<TaskWatcherDTO>> AddWatcher(int id, AddTaskWatcherRequestDTO request)
+        {
+            var (watcher, created) = await _taskService.AddWatcherAsync(id, GetUserId(), IsAdmin(), request);
+            return created ? CreatedAtAction(nameof(GetWatchers), new { id }, watcher) : Ok(watcher);
+        }
+
+        // FR-TSK-12
+        [HttpDelete("{id:int}/watchers/{userId:int}")]
+        public async Task<IActionResult> RemoveWatcher(int id, int userId)
+        {
+            await _taskService.RemoveWatcherAsync(id, userId, GetUserId(), IsAdmin());
+            return NoContent();
+        }
+
         // FR-TSK-10
         [HttpGet("{id:int}/checklist")]
         public async Task<ActionResult<List<ChecklistItemDTO>>> GetChecklist(int id)

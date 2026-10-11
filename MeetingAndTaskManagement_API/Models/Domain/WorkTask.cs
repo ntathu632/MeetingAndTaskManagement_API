@@ -39,5 +39,6 @@ namespace MeetingAndTaskManagement_API.Models.Domain
         public AppUser Assigner { get; set; } = null!;
         public ICollection<TaskHistory> Histories { get; set; } = new List<TaskHistory>();
         public ICollection<ChecklistItem> ChecklistItems { get; set; } = new List<ChecklistItem>();
+        public ICollection<TaskWatcher> Watchers { get; set; } = new List<TaskWatcher>();
     }
 }

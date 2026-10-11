@@ -49,6 +49,7 @@ namespace MeetingAndTaskManagement_Web.Models.Tasks
             TaskListScope.Assigned => "Tôi giao",
             TaskListScope.Project => "Theo dự án",
             TaskListScope.Meeting => "Theo cuộc họp",
+            TaskListScope.Watching => "Tôi theo dõi",
             _ => scope.ToString()
         };
 

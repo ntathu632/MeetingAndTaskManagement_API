@@ -16,7 +16,7 @@
 
 @* Chọn dự án thì phạm vi chuyển sang "theo dự án", hai tab dưới đây chỉ dùng khi không chọn dự án *@
 <ul class="nav nav-pills meeting-tabs mb-3">
-    @foreach (var scope in new[] { TaskListScope.Mine, TaskListScope.Assigned })
+    @foreach (var scope in new[] { TaskListScope.Mine, TaskListScope.Assigned, TaskListScope.Watching })
     {
         <li class="nav-item">
             <a class="nav-link @(filter.ProjectId == null && scope == filter.Scope ? "active" : "")"

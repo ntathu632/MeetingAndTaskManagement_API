@@ -229,7 +229,8 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
             if (changedLabels.Count > 0)
             {
                 // Người được giao mới đã nhận TASK_ASSIGNED nên không báo thêm TASK_UPDATED
-                var recipients = assigneeChanged ? new[] { task.AssignerId } : new[] { task.AssignerId, task.AssigneeId };
+                var recipients = (assigneeChanged ? new[] { task.AssignerId } : new[] { task.AssignerId, task.AssigneeId })
+                    .Concat(WatcherIds(task));
                 await NotifyAsync(NotificationTypes.TaskUpdated, recipients, userId, task,
                     $"Công việc được cập nhật: {task.Title}",
                     $"Công việc \"{task.Title}\" vừa được cập nhật: {string.Join(", ", changedLabels)}.");
@@ -419,6 +420,94 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
         {
             return names != null && int.TryParse(value, out var id) && names.TryGetValue(id, out var name) ? name : null;
         }
+
+        // FR-TSK-12: người xem được công việc xem danh sách người theo dõi
+        public async Task<List<TaskWatcherDTO>> GetWatchersAsync(int taskId, int userId, bool isAdmin)
+        {
+            var task = await _taskRepository.GetByIdAsync(taskId);
+            if (task == null || !await CanViewAsync(task, userId, isAdmin))
+            {
+                throw new AppException(ErrorCodes.NotFound);
+            }
+
+            return task.Watchers.OrderBy(w => w.AddedAt).Select(ToWatcherDTO).ToList();
+        }
+
+        // FR-TSK-12: người xem được công việc tự theo dõi (theo dõi lại thì không đổi gì); người giao hoặc Admin thêm người khác,
+        // người được thêm phải đang hoạt động và thuộc phạm vi giao việc của người thêm (BR-TSK-01)
+        public async Task<(TaskWatcherDTO Watcher, bool Created)> AddWatcherAsync(int taskId, int userId, bool isAdmin, AddTaskWatcherRequestDTO request)
+        {
+            var task = await LoadForWriteAsync(taskId, userId, isAdmin);
+            var watcherUserId = request.UserId!.Value;
+
+            var existing = task.Watchers.FirstOrDefault(w => w.UserId == watcherUserId);
+            if (watcherUserId != userId && !(IsAssigner(task, userId) || isAdmin))
+            {
+                throw new AppException(ErrorCodes.Forbidden);
+            }
+            if (existing != null)
+            {
+                return (ToWatcherDTO(existing), false);
+            }
+
+            // BR-GEN-03: người theo dõi mới phải tồn tại và đang hoạt động
+            var watcherUser = await _taskRepository.GetUserAsync(watcherUserId);
+            if (watcherUser == null || watcherUser.IsAnonymized)
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Người theo dõi không tồn tại");
+            }
+            if (!watcherUser.IsActive)
+            {
+                throw new AppException(ErrorCodes.UserInactive, extensions: new Dictionary<string, object?> { ["userIds"] = new[] { watcherUser.Id } });
+            }
+            if (watcherUserId != userId)
+            {
+                await EnsureAssigneeInScopeAsync(userId, isAdmin, watcherUser, task.Project);
+            }
+
+            var adminOverride = IsAdminOverride(task, userId, isAdmin);
+            // Chỉ gán khóa ngoại: watcherUser đọc không theo dõi nên gán làm thuộc tính điều hướng sẽ bị EF chèn thành người dùng mới
+            var watcher = new TaskWatcher
+            {
+                TaskId = task.Id,
+                UserId = watcherUserId,
+                AddedAt = _timeProvider.GetUtcNow().UtcDateTime
+            };
+            _taskRepository.AddWatcher(watcher);
+            await SaveAsync();
+            await LogOverrideAsync(adminOverride, userId, task.Id, "Thêm người theo dõi công việc");
+
+            return (new TaskWatcherDTO { UserId = watcherUserId, FullName = DisplayName(watcherUser), AddedAt = watcher.AddedAt }, true);
+        }
+
+        // FR-TSK-12: ai cũng bỏ theo dõi chính mình; chỉ người giao hoặc Admin bớt người khác. Người không theo dõi thì không đổi gì
+        public async Task RemoveWatcherAsync(int taskId, int watcherUserId, int userId, bool isAdmin)
+        {
+            var task = await LoadForWriteAsync(taskId, userId, isAdmin);
+            if (watcherUserId != userId && !(IsAssigner(task, userId) || isAdmin))
+            {
+                throw new AppException(ErrorCodes.Forbidden);
+            }
+
+            var watcher = await _taskRepository.GetWatcherAsync(taskId, watcherUserId);
+            if (watcher == null)
+            {
+                return;
+            }
+
+            var adminOverride = IsAdminOverride(task, userId, isAdmin);
+            _taskRepository.RemoveWatcher(watcher);
+            await SaveAsync();
+            await LogOverrideAsync(adminOverride, userId, task.Id, "Bớt người theo dõi công việc");
+        }
+
+        private static TaskWatcherDTO ToWatcherDTO(TaskWatcher watcher)
+        {
+            return new TaskWatcherDTO { UserId = watcher.UserId, FullName = DisplayName(watcher.User), AddedAt = watcher.AddedAt };
+        }
+
+        // Người theo dõi nhận thông báo cùng người giao, người được giao (bảng 6.15)
+        private static IEnumerable<int> WatcherIds(WorkTask task) => task.Watchers.Select(w => w.UserId);
 
         // FR-TSK-10: người xem được công việc xem checklist
         public async Task<List<ChecklistItemDTO>> GetChecklistAsync(int taskId, int userId, bool isAdmin)
@@ -673,7 +762,8 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
         private async Task<bool> CanViewAsync(WorkTask task, int userId, bool isAdmin)
         {
             if (isAdmin || task.AssignerId == userId || task.AssigneeId == userId
-                || task.Project?.Members.Any(m => m.UserId == userId) == true)
+                || task.Project?.Members.Any(m => m.UserId == userId) == true
+                || task.Watchers.Any(w => w.UserId == userId))
             {
                 return true;
             }
@@ -754,12 +844,13 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
             return task.Project?.Members.Any(m => m.UserId == userId && m.ProjectRole == ProjectRole.Lead) == true;
         }
 
-        // BR-SYS-01: Admin không phải người giao, người được giao hay thành viên dự án thì thao tác ghi là "ngoài vai trò"
+        // BR-SYS-01: Admin không phải người giao, người được giao, người theo dõi hay thành viên dự án thì thao tác ghi là "ngoài vai trò"
         private static bool IsAdminOverride(WorkTask task, int userId, bool isAdmin)
         {
             return isAdmin
                 && task.AssignerId != userId
                 && task.AssigneeId != userId
+                && task.Watchers.All(w => w.UserId != userId)
                 && task.Project?.Members.Any(m => m.UserId == userId) != true;
         }
 
@@ -821,7 +912,7 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
             }
 
             var reasonText = reason == null ? string.Empty : $" Lý do: {reason}";
-            return NotifyAsync(NotificationTypes.TaskStatusChanged, new[] { task.AssignerId, task.AssigneeId }, actorId, task,
+            return NotifyAsync(NotificationTypes.TaskStatusChanged, new[] { task.AssignerId, task.AssigneeId }.Concat(WatcherIds(task)), actorId, task,
                 $"Công việc đổi trạng thái: {task.Title}",
                 $"Công việc \"{task.Title}\" chuyển từ {StatusLabel(oldStatus)} sang {StatusLabel(task.Status)}.{reasonText}");
         }
@@ -1013,7 +1104,11 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
                     && task.AssigneeId == userId
                     && task.Status is not (WorkTaskStatus.Done or WorkTaskStatus.Cancelled),
                 Checklist = checklist.Select(ToChecklistItemDTO).ToList(),
-                CanManageChecklist = !archived && CanManageChecklist(task, userId, isAdmin)
+                CanManageChecklist = !archived && CanManageChecklist(task, userId, isAdmin),
+                Watchers = task.Watchers.OrderBy(w => w.AddedAt).Select(ToWatcherDTO).ToList(),
+                IsWatching = task.Watchers.Any(w => w.UserId == userId),
+                CanWatch = !archived,
+                CanManageWatchers = !archived && (IsAssigner(task, userId) || isAdmin)
             };
         }
     }

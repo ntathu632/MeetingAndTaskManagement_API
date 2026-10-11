@@ -149,6 +149,68 @@
     </div>
 </div>
 
+<div class="card mb-3" id="nguoi-theo-doi">
+    <div class="card-header fw-semibold d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <span>Người theo dõi (@task.Watchers.Count)</span>
+        @if (task.CanWatch)
+        {
+            @if (task.IsWatching)
+            {
+                <form asp-action="RemoveWatcher" asp-route-id="@task.Id" method="post" class="mb-0">
+                    <button type="submit" class="btn btn-sm btn-outline-secondary">Bỏ theo dõi</button>
+                </form>
+            }
+            else
+            {
+                <form asp-action="AddWatcher" asp-route-id="@task.Id" method="post" class="mb-0">
+                    <button type="submit" class="btn btn-sm btn-outline-primary">Theo dõi công việc</button>
+                </form>
+            }
+        }
+    </div>
+    <div class="card-body">
+        @if (task.Watchers.Count == 0)
+        {
+            <p class="text-muted mb-0">Chưa có ai theo dõi công việc này.</p>
+        }
+        else
+        {
+            <ul class="list-unstyled mb-0">
+                @foreach (var watcher in task.Watchers)
+                {
+                    <li class="d-flex flex-wrap align-items-center justify-content-between gap-2 border-bottom py-2">
+                        <span class="text-break">@watcher.FullName</span>
+                        @if (task.CanManageWatchers)
+                        {
+                            <form asp-action="RemoveWatcher" asp-route-id="@task.Id" asp-route-userId="@watcher.UserId" method="post" class="mb-0">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Bớt @watcher.FullName khỏi danh sách theo dõi">Bớt</button>
+                            </form>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+        @if (task.CanManageWatchers && Model.WatcherOptions.Count > 0)
+        {
+            <form asp-action="AddWatcher" asp-route-id="@task.Id" method="post" class="row g-2 mt-2">
+                <div class="col-12 col-md-9">
+                    <label for="watcher-user" class="visually-hidden">Thêm người theo dõi</label>
+                    <select id="watcher-user" name="userId" class="form-select" required>
+                        <option value="">Chọn người cần thêm</option>
+                        @foreach (var option in Model.WatcherOptions)
+                        {
+                            <option value="@option.Value">@option.Text</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12 col-md-3 d-grid">
+                    <button type="submit" class="btn btn-outline-primary">Thêm</button>
+                </div>
+            </form>
+        }
+    </div>
+</div>
+
 @if (task.Checklist.Count > 0 || task.CanManageChecklist)
 {
     <div class="card mb-3" id="checklist">
