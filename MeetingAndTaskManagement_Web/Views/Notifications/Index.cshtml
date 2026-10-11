@@ -1,0 +1,51 @@
+@using MeetingAndTaskManagement_Web.Models.Meetings
+@using MeetingAndTaskManagement_Web.Models.Notifications
+@model NotificationListViewModel
+@{
+    ViewData["Title"] = "Thông báo";
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h4 mb-0">Thông báo</h1>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Settings">Cài đặt</a>
+        <form asp-action="MarkAllRead" method="post">
+            <input type="hidden" name="unreadOnly" value="@(Model.UnreadOnly ? "true" : "false")" />
+            <button type="submit" class="btn btn-outline-primary btn-sm">Đánh dấu tất cả đã đọc</button>
+        </form>
+    </div>
+</div>
+
+<ul class="nav nav-pills meeting-tabs mb-3">
+    <li class="nav-item">
+        <a class="nav-link @(!Model.UnreadOnly ? "active" : "")" asp-action="Index">Tất cả</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @(Model.UnreadOnly ? "active" : "")" asp-action="Index" asp-route-unreadOnly="true">Chưa đọc</a>
+    </li>
+</ul>
+
+@if (Model.Notifications.Count == 0)
+{
+    <p class="text-muted">@(Model.UnreadOnly ? "Không có thông báo chưa đọc." : "Chưa có thông báo nào.")</p>
+}
+else
+{
+    <ul class="list-group">
+        @foreach (var notification in Model.Notifications)
+        {
+            <li class="list-group-item @(notification.IsRead ? "" : "notification-unread")">
+                <form asp-action="Open" method="post">
+                    <input type="hidden" name="id" value="@notification.Id" />
+                    <input type="hidden" name="link" value="@notification.Link" />
+                    <button type="submit" class="notification-item btn btn-link text-start text-decoration-none p-0 w-100">
+                        <span class="d-block @(notification.IsRead ? "" : "fw-semibold") text-body">@notification.Title</span>
+                        <span class="d-block small text-body">@notification.Message</span>
+                        <span class="d-block small text-muted mt-1">@VietnamTime.Time(notification.CreatedAt) @VietnamTime.Date(notification.CreatedAt)</span>
+                    </button>
+                </form>
+            </li>
+        }
+    </ul>
+    <partial name="_Pagination" model="Model.Pagination" />
+}

@@ -1,0 +1,53 @@
+@using MeetingAndTaskManagement_Web.Models.Notifications
+@model NotificationSettingsViewModel
+@{
+    ViewData["Title"] = "Cài đặt thông báo";
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h4 mb-0">Cài đặt thông báo</h1>
+    <a class="btn btn-outline-secondary btn-sm" asp-action="Index">Về danh sách thông báo</a>
+</div>
+
+<form asp-action="Settings" method="post">
+    <div class="mb-3">
+        <label asp-for="MeetingReminderMinutes" class="form-label"></label>
+        <select asp-for="MeetingReminderMinutes" class="form-select w-auto">
+            @foreach (var minutes in NotificationSettingsViewModel.ReminderOptions)
+            {
+                <option value="@minutes" selected="@(minutes == Model.MeetingReminderMinutes)">@minutes phút</option>
+            }
+        </select>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>Loại thông báo</th>
+                    <th class="text-center">Trong ứng dụng</th>
+                    <th class="text-center">Email</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (var i = 0; i < Model.Items.Count; i++)
+                {
+                    <tr>
+                        <td>
+                            @NotificationLabels.Type(Model.Items[i].Type)
+                            <input type="hidden" asp-for="Items[i].Type" />
+                        </td>
+                        <td class="text-center">
+                            <input type="checkbox" class="form-check-input" asp-for="Items[i].InApp" aria-label="Trong ứng dụng: @NotificationLabels.Type(Model.Items[i].Type)" />
+                        </td>
+                        <td class="text-center">
+                            <input type="checkbox" class="form-check-input" asp-for="Items[i].Email" aria-label="Email: @NotificationLabels.Type(Model.Items[i].Type)" />
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Lưu</button>
+</form>

@@ -150,3 +150,18 @@ body {
 .task-board-busy .task-card {
   cursor: progress;
 }
+
+/* Chuông thông báo: dropdown vừa màn hình điện thoại 360 px */
+.notification-menu {
+  width: min(22rem, calc(100vw - 2rem));
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.notification-unread {
+  background-color: #eef4ff;
+}
+
+.notification-item {
+  white-space: normal;
+}
