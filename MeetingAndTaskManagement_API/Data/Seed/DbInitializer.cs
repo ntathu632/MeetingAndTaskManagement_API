@@ -13,7 +13,7 @@ namespace MeetingAndTaskManagement_API.Data.Seed
         private const string AdminFullName = "Quản trị viên";
 
         private const string TechnicalDepartmentCode = "KT";
-        private const string DemoPassword = "Lichhopmoituan2026";
+        internal const string DemoPassword = "Lichhopmoituan2026";
 
         public static async Task InitializeAsync(IServiceProvider services)
         {
@@ -34,6 +34,7 @@ namespace MeetingAndTaskManagement_API.Data.Seed
             await SeedDemoProjectsAsync(context, admin.Id);
             await SeedDemoTasksAsync(context);
             await SeedDemoChecklistsAsync(context);
+            await DemoMeetingSeed.SeedAsync(context, userManager, admin.Id);
         }
 
         private static async Task SeedRolesAsync(RoleManager<AppRole> roleManager)
@@ -328,7 +329,7 @@ namespace MeetingAndTaskManagement_API.Data.Seed
             await context.SaveChangesAsync();
         }
 
-        private static async Task SeedUserAsync(UserManager<AppUser> userManager, AppUser user, string password, Role role)
+        internal static async Task SeedUserAsync(UserManager<AppUser> userManager, AppUser user, string password, Role role)
         {
             if (await userManager.FindByEmailAsync(user.Email!) != null)
             {
