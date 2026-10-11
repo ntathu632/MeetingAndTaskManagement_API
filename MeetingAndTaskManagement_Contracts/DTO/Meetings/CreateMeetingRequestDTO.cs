@@ -62,7 +62,7 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Meetings
 
         public List<MeetingAgendaItemInputDTO> AgendaItems { get; set; } = new();
 
-        // Chưa hỗ trợ ở phiên bản này: gửi lên sẽ bị từ chối thay vì bị bỏ qua âm thầm
+        // FR-MTG-14: lặp lại theo BR-MTG-12; không kèm bản nháp
         public MeetingRecurrenceInputDTO? Recurrence { get; set; }
 
         // true → lưu Nháp: không giữ phòng, không gửi thông báo (FR-MTG-18)

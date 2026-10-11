@@ -26,6 +26,15 @@
     </div>
 }
 
+@if (Model.RoomConflict && Model.ConflictDates.Count > 0)
+{
+    <div class="alert alert-danger" role="alert">
+        <div class="fw-semibold mb-1">Phòng đã có cuộc họp khác vào @Model.ConflictDates.Count buổi của chuỗi</div>
+        <div>Các ngày trùng: @string.Join(", ", Model.ConflictDates.Select(d => DateTime.ParseExact(d, "yyyy-MM-dd", null).ToString("dd/MM/yyyy")))</div>
+        <div class="small mt-1">Không buổi nào được tạo. Hãy đổi phòng, đổi giờ hoặc rút ngắn chuỗi.</div>
+    </div>
+}
+
 @if (Model.RoomConflict && Model.SuggestedRooms.Count > 0)
 {
     <div class="alert alert-info" role="alert">
@@ -79,6 +88,66 @@
 </div>
 <div class="form-text mb-3 mt-n2">Giờ Việt Nam (UTC+7).</div>
 
+@if (isCreate)
+{
+    <div class="mb-3" id="recurrenceBlock">
+        <label class="form-label" for="recurrenceFreq">Lặp lại</label>
+        <select id="recurrenceFreq" class="form-select">
+            <option value="">Không lặp lại</option>
+            <option value="DAILY">Hằng ngày</option>
+            <option value="WEEKLY">Hằng tuần</option>
+            <option value="WORKDAYS">Mỗi ngày làm việc (Thứ Hai đến Thứ Sáu)</option>
+            <option value="MONTHLY_DAY">Hằng tháng, theo ngày trong tháng</option>
+            <option value="MONTHLY_NTH">Hằng tháng, theo thứ trong tháng</option>
+        </select>
+        <input type="hidden" asp-for="RecurrenceRule" id="recurrenceRule" />
+        <div class="card card-body mt-2 d-none" id="recurrenceDetail">
+            <div class="row g-2 align-items-center mb-2" id="recurrenceIntervalRow">
+                <div class="col-auto"><label class="col-form-label" for="recurrenceInterval">Lặp lại mỗi</label></div>
+                <div class="col-auto"><input type="number" id="recurrenceInterval" class="form-control" min="1" max="52" value="1" style="width: 5.5rem" /></div>
+                <div class="col-auto"><span id="recurrenceUnit">ngày</span></div>
+            </div>
+            <div class="mb-2 d-none" id="recurrenceWeekdays">
+                <div class="small text-muted mb-1">Vào các thứ (thứ của buổi đầu tiên luôn được chọn)</div>
+                <div class="d-flex flex-wrap gap-3">
+                    @foreach (var (code, label) in new[] { ("MO", "T2"), ("TU", "T3"), ("WE", "T4"), ("TH", "T5"), ("FR", "T6"), ("SA", "T7"), ("SU", "CN") })
+                    {
+                        <label class="form-check-label"><input type="checkbox" class="form-check-input me-1" data-weekday="@code" />@label</label>
+                    }
+                </div>
+            </div>
+            <div class="row g-2 align-items-center">
+                <div class="col-12 col-sm-auto">
+                    <select id="recurrenceEnd" class="form-select">
+                        <option value="COUNT">Kết thúc sau số buổi</option>
+                        <option value="UNTIL">Kết thúc vào ngày</option>
+                    </select>
+                </div>
+                <div class="col-12 col-sm-auto" id="recurrenceCountWrap"><input type="number" id="recurrenceCount" class="form-control" min="1" max="200" value="8" style="width: 6rem" /></div>
+                <div class="col-12 col-sm-auto d-none" id="recurrenceUntilWrap"><input type="date" id="recurrenceUntil" class="form-control" /></div>
+            </div>
+            <div class="small text-muted mt-2" id="recurrenceSummary" aria-live="polite"></div>
+        </div>
+        <div class="form-text">Tối đa 200 buổi, không lặp vô hạn. Mỗi buổi là một cuộc họp riêng; cuộc họp lặp lại không lưu nháp được.</div>
+    </div>
+}
+else if (Model.SeriesId != null)
+{
+    <input type="hidden" asp-for="SeriesId" />
+    <fieldset class="mb-3">
+        <legend class="form-label fs-6">Áp dụng thay đổi cho</legend>
+        <div class="form-check">
+            <input class="form-check-input" type="radio" name="Scope" id="scopeThis" value="This" checked="@(Model.Scope == SeriesScope.This)" />
+            <label class="form-check-label" for="scopeThis">Chỉ buổi họp này</label>
+        </div>
+        <div class="form-check">
+            <input class="form-check-input" type="radio" name="Scope" id="scopeFollowing" value="Following" checked="@(Model.Scope == SeriesScope.Following)" />
+            <label class="form-check-label" for="scopeFollowing">Buổi họp này và các buổi sau</label>
+        </div>
+        <div class="form-text">Đổi giờ cho các buổi sau sẽ dịch cùng một khoảng và dùng thời lượng mới. Một buổi vi phạm quy định thì không buổi nào thay đổi.</div>
+    </fieldset>
+}
+
 <div class="mb-3">
     <label asp-for="Type" class="form-label"></label>
     <select asp-for="Type" class="form-select" id="meetingType">
@@ -109,6 +178,10 @@
 <div class="mb-3">
     <button type="button" class="btn btn-outline-secondary btn-sm" id="checkMeeting" data-check-url="/ajax/meetings/check">Kiểm tra phòng và lịch của người tham dự</button>
     <div id="checkResult" class="mt-2" aria-live="polite"></div>
+</div>
+<div class="mb-3">
+    <button type="button" class="btn btn-outline-secondary btn-sm" id="showAvailability" data-availability-url="/ajax/availability">Xem lịch rảnh/bận của người tham dự</button>
+    <div id="availabilityResult" class="mt-2" aria-live="polite"></div>
 </div>
 
 <div class="mb-3">

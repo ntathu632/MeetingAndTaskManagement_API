@@ -173,6 +173,28 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
                 && start < m.EndTime);
         }
 
+        public Task<bool> HasRoomConflictAsync(int roomId, DateTime start, DateTime end, IReadOnlyCollection<int> excludeMeetingIds)
+        {
+            return _dbContext.Meetings.AsNoTracking().AnyAsync(m =>
+                m.RoomId == roomId
+                && !excludeMeetingIds.Contains(m.Id)
+                && RoomHoldingStatuses.Contains(m.Status)
+                && m.StartTime < end
+                && start < m.EndTime);
+        }
+
+        public Task<List<Meeting>> GetTrackedSeriesMeetingsAsync(int seriesId)
+        {
+            return _dbContext.Meetings
+                .Include(m => m.Series)
+                .Include(m => m.Room)
+                .Include(m => m.Participants)
+                .Include(m => m.AgendaItems)
+                .Where(m => m.SeriesId == seriesId)
+                .OrderBy(m => m.StartTime)
+                .ToListAsync();
+        }
+
         public async Task<List<BusyParticipant>> FindBusyParticipantsAsync(IReadOnlyCollection<int> userIds, DateTime start, DateTime end, int? excludeMeetingId)
         {
             if (userIds.Count == 0)

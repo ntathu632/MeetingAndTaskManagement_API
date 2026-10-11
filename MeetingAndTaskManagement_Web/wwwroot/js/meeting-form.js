@@ -54,7 +54,8 @@
     function showCheck(data) {
         checkResult.replaceChildren();
         if (data.roomConflict) {
-            checkResult.appendChild(line('alert alert-danger py-2 mb-2', 'Phòng đã có cuộc họp khác trong khoảng thời gian này.'));
+            var dates = data.conflictDates && data.conflictDates.length > 0 ? ' Các ngày trùng: ' + data.conflictDates.join(', ') + '.' : '';
+            checkResult.appendChild(line('alert alert-danger py-2 mb-2', 'Phòng đã có cuộc họp khác trong khoảng thời gian này.' + dates));
         }
         if (data.suggestedRooms && data.suggestedRooms.length > 0) {
             var wrap = document.createElement('div');
@@ -100,6 +101,64 @@
                 })
                 .catch(function () {
                     checkResult.replaceChildren(line('alert alert-danger py-2 mb-0', 'Không kiểm tra được, vui lòng thử lại.'));
+                });
+        });
+    }
+
+    // FR-MTG-17: lịch rảnh/bận trong ngày bắt đầu của những người đã chọn (chủ trì, thư ký, người tham dự); không hiện tiêu đề cuộc họp
+    var availabilityButton = document.getElementById('showAvailability');
+    var availabilityResult = document.getElementById('availabilityResult');
+    if (availabilityButton) {
+        availabilityButton.addEventListener('click', function () {
+            var people = {};
+            function add(id, name) { if (id) { people[id] = name || ('Người dùng #' + id); } }
+            form.querySelectorAll('[name$=".UserId"]').forEach(function (input) {
+                var prefix = input.name.slice(0, -'UserId'.length);
+                var nameInput = form.elements[prefix + 'FullName'];
+                add(input.value, nameInput ? nameInput.value : null);
+            });
+            add((form.elements['ChairId'] || {}).value, (form.elements['ChairName'] || {}).value);
+            add((form.elements['SecretaryId'] || {}).value, (form.elements['SecretaryName'] || {}).value);
+
+            var ids = Object.keys(people);
+            var start = form.elements['StartLocal'].value;
+            if (ids.length === 0) {
+                availabilityResult.replaceChildren(line('small text-muted', 'Chọn chủ trì, thư ký hoặc người tham dự để xem lịch.'));
+                return;
+            }
+            if (!start) {
+                availabilityResult.replaceChildren(line('small text-muted', 'Vui lòng nhập thời gian bắt đầu để biết ngày cần xem.'));
+                return;
+            }
+
+            availabilityResult.replaceChildren(line('small text-muted', 'Đang tải lịch...'));
+            var url = availabilityButton.dataset.availabilityUrl + '?userIds=' + ids.slice(0, 20).join(',') + '&date=' + start.slice(0, 10);
+            fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+                .then(function (response) {
+                    return response.json().then(function (data) { return { ok: response.ok, data: data }; });
+                })
+                .then(function (result) {
+                    if (!result.ok) {
+                        availabilityResult.replaceChildren(line('alert alert-danger py-2 mb-0', result.data.message || 'Không tải được lịch.'));
+                        return;
+                    }
+                    var table = document.createElement('div');
+                    table.className = 'list-group';
+                    result.data.forEach(function (user) {
+                        var row = document.createElement('div');
+                        row.className = 'list-group-item d-flex flex-column flex-sm-row gap-1 justify-content-between';
+                        row.appendChild(line('fw-semibold', people[user.userId]));
+                        var text = user.slots.length === 0
+                            ? 'Rảnh cả ngày'
+                            : user.slots.map(function (slot) { return slot.start + '–' + slot.end + (slot.tentative ? ' (chưa chắc)' : ' (bận)'); }).join(', ');
+                        row.appendChild(line(user.slots.length === 0 ? 'text-success' : 'text-danger', text));
+                        table.appendChild(row);
+                    });
+                    var heading = line('small text-muted mb-1', 'Ngày ' + start.slice(0, 10).split('-').reverse().join('/') + ' (giờ Việt Nam)');
+                    availabilityResult.replaceChildren(heading, table);
+                })
+                .catch(function () {
+                    availabilityResult.replaceChildren(line('alert alert-danger py-2 mb-0', 'Không tải được lịch, vui lòng thử lại.'));
                 });
         });
     }

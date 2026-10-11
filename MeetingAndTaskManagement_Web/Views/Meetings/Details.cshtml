@@ -40,7 +40,14 @@
         <span class="badge bg-light text-dark border">Riêng tư</span>
     }
 </div>
-<div class="text-muted mb-3">@VietnamTime.Range(Model.StartTime, Model.EndTime)</div>
+<div class="text-muted mb-3">
+    @VietnamTime.Range(Model.StartTime, Model.EndTime)
+    @if (Model.Status != MeetingStatus.Draft)
+    {
+        <span class="mx-1">·</span>
+        <a asp-action="Ics" asp-route-id="@Model.Id" title="Thêm vào Google Calendar hoặc Outlook">Tải file lịch (.ics)</a>
+    }
+</div>
 
 @if (Model.Status == MeetingStatus.Cancelled)
 {
@@ -116,6 +123,20 @@
                     <label for="cancelReason" class="form-label">Lý do hủy</label>
                     <textarea id="cancelReason" name="reason" class="form-control mb-2" rows="2" maxlength="500" required></textarea>
                     <div class="form-text mb-2">Mọi người tham dự sẽ nhận thông báo kèm lý do này.</div>
+                    @if (Model.SeriesId != null)
+                    {
+                        <fieldset class="mb-3">
+                            <legend class="form-label fs-6">Phạm vi hủy</legend>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="scope" id="cancelScopeThis" value="This" checked />
+                                <label class="form-check-label" for="cancelScopeThis">Chỉ buổi họp này</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="scope" id="cancelScopeFollowing" value="Following" />
+                                <label class="form-check-label" for="cancelScopeFollowing">Buổi họp này và các buổi sau</label>
+                            </div>
+                        </fieldset>
+                    }
                     <button type="submit" class="btn btn-danger">Xác nhận hủy cuộc họp</button>
                 </form>
             </div>

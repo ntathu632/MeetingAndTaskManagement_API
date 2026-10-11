@@ -36,10 +36,14 @@ namespace MeetingAndTaskManagement_API.Data.Seed
 
         private record NotificationSpec(string Recipient, string Type, string MeetingTitle, string Title, string Message, DateTime CreatedAt, bool IsRead);
 
+        private const string SyncTitle = "Họp đồng bộ tiến độ dự án Cổng thông tin";
+        private const string SyncRule = "FREQ=WEEKLY;BYDAY=TH;COUNT=6";
+
         public static async Task SeedAsync(AppDbContext context, UserManager<AppUser> userManager, int adminId)
         {
             await SeedStaffAsync(context, userManager, adminId);
             await SeedMeetingsAsync(context);
+            await DemoMeetingExtrasSeed.SeedAsync(context, SyncTitle);
         }
 
         private static async Task SeedStaffAsync(AppDbContext context, UserManager<AppUser> userManager, int adminId)
@@ -221,7 +225,28 @@ namespace MeetingAndTaskManagement_API.Data.Seed
             cancelled.CancelledAt = Vn(10, 7, 17, 30);
             cancelled.CancelledBy = users[Khoa];
 
-            return
+            // FR-MTG-14: họp đồng bộ tiến độ dự án mỗi thứ Năm, 6 buổi; mỗi buổi là một cuộc họp riêng thuộc cùng một chuỗi
+            var syncSeries = new MeetingSeries
+            {
+                RecurrenceRule = SyncRule,
+                SeriesStart = Vn(10, 15, 16, 30),
+                CreatedBy = users[Khoa],
+                CreatedAt = Vn(10, 9, 11)
+            };
+            (int Month, int Day)[] syncDates = [(10, 15), (10, 22), (10, 29), (11, 5), (11, 12), (11, 19)];
+            var syncMeetings = syncDates.Select(date =>
+            {
+                var meeting = Create(SyncTitle,
+                    "Cập nhật nhanh tiến độ các hạng mục của dự án Cổng thông tin nội bộ, vướng mắc và việc cần hỗ trợ trong tuần.",
+                    Vn(date.Month, date.Day, 16, 30), Vn(date.Month, date.Day, 17), "Phòng S1", Khoa, Khoa, Nhung, MeetingStatus.Scheduled,
+                    [new(Long), new(Tam), new(Vinh), new(MaiAnh), new(Thu)],
+                    [new("Tiến độ từng hạng mục"), new("Vướng mắc và việc cần hỗ trợ")]);
+                meeting.Series = syncSeries;
+                meeting.OriginalStartTime = meeting.StartTime;
+                return meeting;
+            }).ToList();
+
+            List<Meeting> all =
             [
                 Create("Khởi động dự án Cổng thông tin nội bộ",
                     "Thống nhất mục tiêu, phạm vi, phân công và các mốc bàn giao của dự án cổng thông tin nội bộ.",
@@ -299,6 +324,8 @@ namespace MeetingAndTaskManagement_API.Data.Seed
                     Vn(10, 22, 9), Vn(10, 22, 10), "Phòng M2", Khoa, Khoa, null, MeetingStatus.Draft,
                     [new(Vinh, true), new(Long)], [])
             ];
+            all.AddRange(syncMeetings);
+            return all;
         }
 
         private static List<NotificationSpec> BuildNotifications(Dictionary<string, string> names)

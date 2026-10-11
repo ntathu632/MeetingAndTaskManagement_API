@@ -1,3 +1,4 @@
+using MeetingAndTaskManagement_Contracts.Enums;
 using MeetingAndTaskManagement_Contracts.DTO;
 using MeetingAndTaskManagement_Contracts.DTO.Meetings;
 
@@ -27,7 +28,9 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
         Task<MeetingGetResult> CancelAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, CancelMeetingRequestDTO request);
         Task<MeetingGetResult> PublishAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, bool ignoreWarnings = false);
         Task DeleteDraftAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion);
-        Task<MeetingGetResult> UpdateAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, UpdateMeetingRequestDTO request);
+        Task<MeetingGetResult> UpdateAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, UpdateMeetingRequestDTO request, SeriesScope scope = SeriesScope.This);
         Task<PagedResultDTO<MeetingListItemDTO>> GetListAsync(int userId, bool isAdmin, MeetingQueryDTO query);
+        // FR-MTG-16: nội dung file .ics
+        Task<string> ExportIcsAsync(int id, int userId, bool isAdmin);
     }
 }

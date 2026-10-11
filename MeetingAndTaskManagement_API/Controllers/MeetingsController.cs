@@ -56,9 +56,9 @@ namespace MeetingAndTaskManagement_API.Controllers
 
         // FR-MTG-07, 21: bắt buộc If-Match (SRS 8.1); thiếu thì 428, không khớp thì 412
         [HttpPut("{id:int}")]
-        public async Task<ActionResult<MeetingDTO>> Update(int id, UpdateMeetingRequestDTO request)
+        public async Task<ActionResult<MeetingDTO>> Update(int id, UpdateMeetingRequestDTO request, [FromQuery] SeriesScope scope = SeriesScope.This)
         {
-            var result = await _meetingService.UpdateAsync(id, GetUserId(), User.IsInRole(nameof(Role.Admin)), GetExpectedRowVersion(), request);
+            var result = await _meetingService.UpdateAsync(id, GetUserId(), User.IsInRole(nameof(Role.Admin)), GetExpectedRowVersion(), request, scope);
             Response.Headers.ETag = result.ETag;
             return Ok(result.Meeting);
         }
@@ -166,6 +166,14 @@ namespace MeetingAndTaskManagement_API.Controllers
         {
             await _meetingService.DeleteDraftAsync(id, GetUserId(), User.IsInRole(nameof(Role.Admin)), GetExpectedRowVersion());
             return NoContent();
+        }
+
+        // FR-MTG-16: tải file .ics (endpoint 54); ai xem được cuộc họp thì tải được
+        [HttpGet("{id:int}/ics")]
+        public async Task<IActionResult> ExportIcs(int id)
+        {
+            var content = await _meetingService.ExportIcsAsync(id, GetUserId(), IsAdmin());
+            return File(System.Text.Encoding.UTF8.GetBytes(content), "text/calendar; charset=utf-8", $"meeting-{id}.ics");
         }
 
         private bool IsAdmin() => User.IsInRole(nameof(Role.Admin));

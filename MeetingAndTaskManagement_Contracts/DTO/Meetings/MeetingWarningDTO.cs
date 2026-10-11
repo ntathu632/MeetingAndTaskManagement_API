@@ -40,6 +40,8 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Meetings
         public bool RoomConflict { get; set; }
         public List<MeetingWarningDTO> Warnings { get; set; } = new();
         public List<SuggestedRoomDTO> SuggestedRooms { get; set; } = new();
+        // Ngày (yyyy-MM-dd, giờ Việt Nam) của các buổi trùng phòng khi kiểm tra chuỗi lặp
+        public List<string> ConflictDates { get; set; } = new();
     }
 
     // Thân (không bắt buộc) của POST /meetings/{id}/publish

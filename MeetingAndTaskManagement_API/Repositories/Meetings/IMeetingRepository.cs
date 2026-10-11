@@ -67,6 +67,10 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
         // BR-MTG-02: có cuộc họp khác giữ phòng trong khoảng thời gian này không
         // excludeMeetingId: bỏ qua chính cuộc họp đang sửa
         Task<bool> HasRoomConflictAsync(int roomId, DateTime start, DateTime end, int? excludeMeetingId = null);
+        // Như trên nhưng bỏ qua nhiều cuộc họp cùng lúc (các buổi của chuỗi đang được sửa cùng nhau)
+        Task<bool> HasRoomConflictAsync(int roomId, DateTime start, DateTime end, IReadOnlyCollection<int> excludeMeetingIds);
+        // BR-MTG-13: mọi buổi của chuỗi, có theo dõi thay đổi, kèm người tham dự và agenda, theo thứ tự thời gian
+        Task<List<Meeting>> GetTrackedSeriesMeetingsAsync(int seriesId);
         // BR-MTG-04a: người có cuộc họp khác ở trạng thái Scheduled/InProgress giao nhau (không xét phòng) mà phản hồi ≠ Declined
         Task<List<BusyParticipant>> FindBusyParticipantsAsync(IReadOnlyCollection<int> userIds, DateTime start, DateTime end, int? excludeMeetingId);
         // FR-ROOM-04: phòng đang hoạt động, không trùng lịch, sức chứa đủ, sắp xếp theo sức chứa tăng dần

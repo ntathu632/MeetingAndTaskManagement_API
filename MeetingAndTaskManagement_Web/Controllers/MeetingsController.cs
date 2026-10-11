@@ -105,7 +105,8 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 try
                 {
                     var created = await _apiClient.PostAsync<MeetingCreatedDTO>("meetings", ToCreateRequest(model));
-                    TempData[AccountController.SuccessMessageKey] = created.Status == MeetingStatus.Draft ? "Đã lưu nháp cuộc họp" : "Đã gửi lời mời họp";
+                    TempData[AccountController.SuccessMessageKey] = created.Status == MeetingStatus.Draft ? "Đã lưu nháp cuộc họp"
+                        : created.OccurrenceCount > 1 ? $"Đã tạo chuỗi {created.OccurrenceCount} cuộc họp và gửi lời mời" : "Đã gửi lời mời họp";
                     return RedirectToAction(nameof(Details), new { id = created.Id });
                 }
                 catch (ApiException exception) when (TryAddMeetingError(model, exception))
@@ -134,6 +135,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 var model = new MeetingFormViewModel
                 {
                     Id = meeting.Id,
+                    SeriesId = meeting.SeriesId,
                     ETag = result.ETag,
                     Title = meeting.Title,
                     Description = meeting.Description,
@@ -174,8 +176,8 @@ namespace MeetingAndTaskManagement_Web.Controllers
             {
                 try
                 {
-                    await _apiClient.PutAsync<MeetingDTO>($"meetings/{id}", ToUpdateRequest(model), model.ETag ?? string.Empty);
-                    TempData[AccountController.SuccessMessageKey] = "Đã cập nhật cuộc họp";
+                    await _apiClient.PutAsync<MeetingDTO>($"meetings/{id}?scope={(model.SeriesId != null ? model.Scope : SeriesScope.This)}", ToUpdateRequest(model), model.ETag ?? string.Empty);
+                    TempData[AccountController.SuccessMessageKey] = model.SeriesId != null && model.Scope == SeriesScope.Following ? "Đã cập nhật buổi họp này và các buổi sau" : "Đã cập nhật cuộc họp";
                     return RedirectToAction(nameof(Details), new { id });
                 }
                 catch (ApiException exception) when (exception.Code == ErrorCodes.ConcurrencyConflict)
@@ -219,6 +221,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 return Json(new
                 {
                     roomConflict = result.RoomConflict,
+                    conflictDates = result.ConflictDates.Select(d => DateTime.ParseExact(d, "yyyy-MM-dd", null).ToString("dd/MM/yyyy")),
                     warnings = result.Warnings.Select(w => MeetingLabels.Warning(w)),
                     suggestedRooms = result.SuggestedRooms.Select(r => new { id = r.Id, name = r.Name, capacity = r.Capacity })
                 });
@@ -278,9 +281,9 @@ namespace MeetingAndTaskManagement_Web.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public Task<IActionResult> Cancel(int id, string? eTag, string? reason) =>
-            RunAsync(id, () => _apiClient.PostAsync<MeetingDTO>($"meetings/{id}/cancel", new CancelMeetingRequestDTO { Reason = reason ?? string.Empty }, eTag ?? string.Empty),
-                "Đã hủy cuộc họp");
+        public Task<IActionResult> Cancel(int id, string? eTag, string? reason, SeriesScope scope = SeriesScope.This) =>
+            RunAsync(id, () => _apiClient.PostAsync<MeetingDTO>($"meetings/{id}/cancel", new CancelMeetingRequestDTO { Reason = reason ?? string.Empty, Scope = scope }, eTag ?? string.Empty),
+                scope == SeriesScope.Following ? "Đã hủy buổi họp này và các buổi sau" : "Đã hủy cuộc họp");
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -447,6 +450,58 @@ namespace MeetingAndTaskManagement_Web.Controllers
         public Task<IActionResult> UnlinkTask(int id, int taskId) =>
             RunAsync(id, () => _apiClient.DeleteAsync($"meetings/{id}/linked-tasks/{taskId}"), "Đã bỏ liên kết công việc");
 
+        // FR-MTG-16: tải file .ics (chuỗi lặp xuất kèm quy tắc lặp)
+        [HttpGet]
+        public async Task<IActionResult> Ics(int id)
+        {
+            try
+            {
+                var (content, contentType, fileName) = await _apiClient.DownloadFileAsync($"meetings/{id}/ics");
+                Response.Headers["X-Content-Type-Options"] = "nosniff";
+                return File(content, contentType, fileName);
+            }
+            catch (ApiException exception) when (exception.Status == StatusCodes.Status404NotFound)
+            {
+                return NotFound();
+            }
+        }
+
+        // FR-MTG-17, SRS 9.3: rảnh/bận của những người đã chọn trong một ngày (giờ Việt Nam), không kèm tiêu đề
+        [HttpGet("/ajax/availability")]
+        public async Task<IActionResult> AjaxAvailability(string? userIds, DateTime? date)
+        {
+            if (date == null || string.IsNullOrWhiteSpace(userIds))
+            {
+                return BadRequest(new { message = "Vui lòng chọn ngày và ít nhất một người" });
+            }
+
+            var fromUtc = DateTime.SpecifyKind(date.Value.Date.AddHours(-VietnamOffsetHours), DateTimeKind.Utc);
+            var url = Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString("availability", new Dictionary<string, string?>
+            {
+                ["userIds"] = userIds,
+                ["from"] = fromUtc.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+                ["to"] = fromUtc.AddDays(1).ToString("yyyy-MM-ddTHH:mm:ssZ")
+            });
+            try
+            {
+                var result = await _apiClient.GetAsync<List<MeetingAndTaskManagement_Contracts.DTO.Availability.UserAvailabilityDTO>>(url);
+                return Json(result.Select(u => new
+                {
+                    userId = u.UserId,
+                    slots = u.Slots.Select(s => new
+                    {
+                        start = VietnamTime.FromUtc(s.Start).ToString("HH:mm"),
+                        end = VietnamTime.FromUtc(s.End).ToString("HH:mm"),
+                        tentative = s.Status == AvailabilityStatus.Tentative
+                    })
+                }));
+            }
+            catch (ApiException exception) when (exception.Status == StatusCodes.Status400BadRequest)
+            {
+                return BadRequest(new { message = exception.Problem.Errors.SelectMany(e => e.Value).FirstOrDefault() ?? exception.Problem.Detail ?? exception.Problem.Title });
+            }
+        }
+
         // ---------- hỗ trợ ----------
 
         private const int VietnamOffsetHours = 7;
@@ -532,6 +587,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             DepartmentIds = model.DepartmentIds,
             AgendaItems = model.AgendaTitles.Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => new MeetingAgendaItemInputDTO { Title = t }).ToList(),
             SaveAsDraft = model.SubmitAction == "draft",
+            Recurrence = string.IsNullOrWhiteSpace(model.RecurrenceRule) ? null : new MeetingRecurrenceInputDTO { Rule = model.RecurrenceRule },
             IgnoreWarnings = model.IgnoreWarnings
         };
 
@@ -565,6 +621,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             {
                 model.RoomConflict = true;
                 model.SuggestedRooms = ReadExtension<List<SuggestedRoomDTO>>(exception, "suggestedRooms") ?? new();
+                model.ConflictDates = ReadExtension<List<string>>(exception, "conflictDates") ?? new();
                 ModelState.AddModelError(nameof(model.RoomId), "Phòng đã có cuộc họp khác trong khoảng thời gian này");
                 return true;
             }

@@ -172,6 +172,8 @@ builder.Services.AddScoped<IAttachmentService, AttachmentService>();
 builder.Services.AddScoped<IAttachmentTarget, MeetingAttachmentTarget>();
 builder.Services.AddScoped<ICalendarRepository, SQLCalendarRepository>();
 builder.Services.AddScoped<ICalendarService, CalendarService>();
+builder.Services.AddScoped<MeetingAndTaskManagement_API.Repositories.Availability.IAvailabilityRepository, MeetingAndTaskManagement_API.Repositories.Availability.SQLAvailabilityRepository>();
+builder.Services.AddScoped<MeetingAndTaskManagement_API.Services.Availability.IAvailabilityService, MeetingAndTaskManagement_API.Services.Availability.AvailabilityService>();
 builder.Services.AddScoped<IMinutesRepository, SQLMinutesRepository>();
 builder.Services.AddScoped<IMinutesHtmlSanitizer, MinutesHtmlSanitizer>();
 builder.Services.AddScoped<IMinutesService, MinutesService>();

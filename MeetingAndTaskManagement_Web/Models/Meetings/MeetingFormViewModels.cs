@@ -74,12 +74,21 @@ namespace MeetingAndTaskManagement_Web.Models.Meetings
         public string? SubmitAction { get; set; }
         public bool IgnoreWarnings { get; set; }
 
+        // FR-MTG-14: quy tắc lặp (RRULE) do bộ dựng ở trình duyệt tạo ra; trống = không lặp. Chỉ dùng khi tạo mới
+        public string? RecurrenceRule { get; set; }
+
+        // FR-MTG-15: khi sửa buổi thuộc chuỗi lặp, sửa buổi này hay cả các buổi sau
+        public int? SeriesId { get; set; }
+        public SeriesScope Scope { get; set; } = SeriesScope.This;
+
         // Dữ liệu hiển thị, không gửi lên
         public List<RoomOption> RoomOptions { get; set; } = new();
         public List<ProjectOption> ProjectOptions { get; set; } = new();
         public List<MeetingWarningDTO> Warnings { get; set; } = new();
         public List<SuggestedRoomDTO> SuggestedRooms { get; set; } = new();
         public bool RoomConflict { get; set; }
+        // Các ngày (yyyy-MM-dd) trùng phòng khi tạo chuỗi lặp
+        public List<string> ConflictDates { get; set; } = new();
     }
 
     public record RoomOption(int Id, string Name, int Capacity);

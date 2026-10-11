@@ -341,14 +341,79 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         }
 
         [Fact]
-        public async Task Create_RejectsRecurrenceInsteadOfIgnoringIt()
+        public async Task Create_RecurringMeeting_GeneratesOneScheduledMeetingPerSession_InOneSeries()
+        {
+            var notifications = new RecordingNotificationService();
+            var repository = NewRepository();
+            var service = NewService(repository, notifications);
+
+            // Start là thứ Ba 17:00 giờ Việt Nam
+            var result = await service.CreateAsync(OrganizerId, Request(r =>
+            {
+                r.Participants = new() { new() { UserId = 4 } };
+                r.AgendaItems = new() { new() { Title = "Báo cáo tuần" } };
+                r.Recurrence = new() { Rule = "FREQ=WEEKLY;BYDAY=TU;COUNT=3" };
+            }));
+
+            Assert.Equal(3, result.Meeting.OccurrenceCount);
+            Assert.NotNull(result.Meeting.SeriesId);
+            Assert.Equal(3, repository.Meetings.Count);
+            Assert.Equal(new[] { Start.UtcDateTime, Start.UtcDateTime.AddDays(7), Start.UtcDateTime.AddDays(14) }, repository.Meetings.Select(m => m.StartTime));
+            Assert.All(repository.Meetings, m =>
+            {
+                Assert.Equal(MeetingStatus.Scheduled, m.Status);
+                Assert.Equal(TimeSpan.FromHours(1), m.EndTime - m.StartTime);
+                Assert.Equal(m.StartTime, m.OriginalStartTime);
+                Assert.Same(repository.Meetings[0].Series, m.Series);
+                Assert.Equal(new[] { 1, 4 }, m.Participants.Select(p => p.UserId).OrderBy(id => id));
+                Assert.Single(m.AgendaItems);
+            });
+            Assert.Equal("FREQ=WEEKLY;BYDAY=TU;COUNT=3", repository.Meetings[0].Series!.RecurrenceRule);
+            // Một thông báo cho cả chuỗi, không phải mỗi buổi một thông báo
+            Assert.Single(notifications.Entries);
+        }
+
+        [Fact]
+        public async Task Create_RecurringMeeting_RejectsAFirstSessionThatMissesTheRule_AndDrafts()
         {
             var repository = NewRepository();
             var service = NewService(repository);
 
-            var exception = await Fail(service, Request(r => r.Recurrence = new() { Rule = "FREQ=WEEKLY;COUNT=3" }));
+            var offRule = await Fail(service, Request(r => r.Recurrence = new() { Rule = "FREQ=WEEKLY;BYDAY=MO;COUNT=3" }));
+            var draft = await Fail(service, Request(r => { r.SaveAsDraft = true; r.Recurrence = new() { Rule = "FREQ=WEEKLY;BYDAY=TU;COUNT=3" }; }));
 
-            Assert.Equal(ErrorCodes.ValidationError, exception.Code);
+            Assert.Equal(ErrorCodes.ValidationError, offRule.Code);
+            Assert.Equal(ErrorCodes.ValidationError, draft.Code);
+            Assert.Empty(repository.Meetings);
+        }
+
+        [Fact]
+        public async Task Create_RecurringMeeting_OneRoomConflictRejectsTheWholeSeries_AndListsConflictDates()
+        {
+            var repository = NewRepository();
+            repository.ConflictingRoomIds.Add(1);
+            repository.ConflictingStarts.Add(Start.UtcDateTime.AddDays(7));
+            var service = NewService(repository);
+
+            var exception = await Fail(service, Request(r => r.Recurrence = new() { Rule = "FREQ=WEEKLY;BYDAY=TU;COUNT=3" }));
+
+            Assert.Equal(ErrorCodes.RoomConflict, exception.Code);
+            Assert.Equal(new List<string> { "2026-10-20" }, exception.Extensions["conflictDates"]);
+            Assert.Empty(repository.Meetings);
+        }
+
+        [Fact]
+        public async Task Check_RecurringMeeting_ReportsConflictDatesWithoutSaving()
+        {
+            var repository = NewRepository();
+            repository.ConflictingRoomIds.Add(1);
+            repository.ConflictingStarts.Add(Start.UtcDateTime.AddDays(14));
+            var service = NewService(repository);
+
+            var result = await service.CheckAsync(OrganizerId, Request(r => r.Recurrence = new() { Rule = "FREQ=WEEKLY;BYDAY=TU;COUNT=3" }));
+
+            Assert.True(result.RoomConflict);
+            Assert.Equal(new List<string> { "2026-10-27" }, result.ConflictDates);
             Assert.Empty(repository.Meetings);
         }
 
@@ -3385,6 +3450,8 @@ namespace MeetingAndTaskManagement_API.Tests.Services
             public List<AppUser> Users { get; }
             public List<Meeting> Meetings { get; } = new();
             public HashSet<int> ConflictingRoomIds { get; } = new();
+            // Nếu có giá trị, chỉ báo trùng phòng với các buổi bắt đầu đúng vào các thời điểm này
+            public HashSet<DateTime> ConflictingStarts { get; } = new();
             public int? LockedRoomId { get; set; }
             public List<Room> Rooms => _rooms;
             public int? LastConflictExcludeId { get; private set; }
@@ -3451,11 +3518,17 @@ namespace MeetingAndTaskManagement_API.Tests.Services
 
             public Task<Meeting?> GetTrackedByIdAsync(int id) => Task.FromResult(Meetings.FirstOrDefault(m => m.Id == id));
 
+            public Task<bool> HasRoomConflictAsync(int roomId, DateTime start, DateTime end, IReadOnlyCollection<int> excludeMeetingIds) =>
+                HasRoomConflictAsync(roomId, start, end, (int?)null);
+
+            public Task<List<Meeting>> GetTrackedSeriesMeetingsAsync(int seriesId) =>
+                Task.FromResult(Meetings.Where(m => m.SeriesId == seriesId || (m.Series != null && m.Series.Id == seriesId)).OrderBy(m => m.StartTime).ToList());
+
             public Task<bool> HasRoomConflictAsync(int roomId, DateTime start, DateTime end, int? excludeMeetingId = null)
             {
                 ConflictChecks++;
                 LastConflictExcludeId = excludeMeetingId;
-                return Task.FromResult(ConflictingRoomIds.Contains(roomId));
+                return Task.FromResult(ConflictingRoomIds.Contains(roomId) && (ConflictingStarts.Count == 0 || ConflictingStarts.Contains(start)));
             }
 
             public Task<List<Room>> FindAvailableRoomsAsync(DateTime start, DateTime end, int minCapacity, int limit)

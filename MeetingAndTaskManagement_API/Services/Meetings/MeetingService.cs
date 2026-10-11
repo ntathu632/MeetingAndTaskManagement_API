@@ -21,6 +21,9 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
 
         private readonly IMeetingRepository _meetingRepository;
         private readonly TimeProvider _timeProvider;
+        // BR-GEN-01: ngày tính theo giờ Việt Nam (UTC+7)
+        private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
+
         private readonly INotificationService _notificationService;
 
         public MeetingService(IMeetingRepository meetingRepository, TimeProvider timeProvider, INotificationService notificationService)
@@ -30,10 +33,15 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
             _notificationService = notificationService;
         }
 
-        // FR-MTG-01, 02, 03, 04, 18, 20, 21. Chưa làm: lặp lại, gắn dự án
+        // FR-MTG-01, 02, 03, 04, 14, 18, 20, 21, 23
         public async Task<MeetingCreateResult> CreateAsync(int organizerId, CreateMeetingRequestDTO request, bool isAdmin = false)
         {
             var prepared = await PrepareNewMeetingAsync(organizerId, request, isAdmin);
+            if (prepared.Series != null)
+            {
+                return await CreateSeriesAsync(organizerId, request, prepared.Meeting, prepared.Series);
+            }
+
             var meeting = prepared.Meeting;
 
             // BR-MTG-02: Nháp không giữ phòng nên không kiểm tra và không khóa
@@ -66,34 +74,179 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
                 ToETag(meeting.RowVersion));
         }
 
+        // FR-MTG-14, BR-MTG-12: sinh sẵn mọi buổi thành bản ghi riêng ở trạng thái Đã lên lịch. Một buổi trùng phòng → không buổi nào được tạo
+        private async Task<MeetingCreateResult> CreateSeriesAsync(int organizerId, CreateMeetingRequestDTO request, Meeting first, PreparedSeries series)
+        {
+            var occurrences = BuildOccurrences(first, series);
+            await _meetingRepository.RunWithRoomLockAsync(first.RoomId, async () =>
+            {
+                await EnsureSeriesHasNoRoomConflictAsync(occurrences, first.Participants.Count);
+
+                if (!request.IgnoreWarnings)
+                {
+                    var warnings = await BuildSeriesWarningsAsync(occurrences);
+                    if (warnings.Count > 0)
+                    {
+                        throw new AppException(ErrorCodes.MeetingWarnings, extensions: new Dictionary<string, object?> { ["warnings"] = warnings });
+                    }
+                }
+
+                foreach (var occurrence in occurrences)
+                {
+                    _meetingRepository.Add(occurrence);
+                }
+                await _meetingRepository.SaveChangesAsync();
+                return first.Id;
+            });
+
+            await NotifyInvitedAsync(first, first.Participants.Select(p => p.UserId), organizerId, occurrences.Count);
+            return new MeetingCreateResult(
+                new MeetingCreatedDTO { Id = first.Id, SeriesId = first.SeriesId ?? first.Series?.Id, OccurrenceCount = occurrences.Count, Status = first.Status },
+                ToETag(first.RowVersion));
+        }
+
+        // Buổi đầu là chính cuộc họp mẫu; các buổi sau sao chép thông tin, người tham dự (phản hồi Pending) và agenda
+        private static List<Meeting> BuildOccurrences(Meeting first, PreparedSeries series)
+        {
+            var duration = first.EndTime - first.StartTime;
+            var seriesEntity = new MeetingSeries
+            {
+                RecurrenceRule = series.Rule,
+                SeriesStart = first.StartTime,
+                CreatedBy = first.OrganizerId,
+                CreatedAt = series.CreatedAt
+            };
+
+            var result = new List<Meeting>();
+            for (var index = 0; index < series.Starts.Count; index++)
+            {
+                var start = series.Starts[index];
+                var meeting = index == 0 ? first : CloneForOccurrence(first);
+                meeting.StartTime = start;
+                meeting.EndTime = start + duration;
+                meeting.OriginalStartTime = start;
+                meeting.Series = seriesEntity;
+                result.Add(meeting);
+            }
+            return result;
+        }
+
+        private static Meeting CloneForOccurrence(Meeting template) => new()
+        {
+            Title = template.Title,
+            Description = template.Description,
+            Type = template.Type,
+            RoomId = template.RoomId,
+            OnlineLink = template.OnlineLink,
+            OrganizerId = template.OrganizerId,
+            ChairId = template.ChairId,
+            SecretaryId = template.SecretaryId,
+            ProjectId = template.ProjectId,
+            IsPrivate = template.IsPrivate,
+            GuestsCanInviteOthers = template.GuestsCanInviteOthers,
+            Status = template.Status,
+            CreatedBy = template.CreatedBy,
+            Participants = template.Participants.Select(p => new MeetingParticipant
+            {
+                UserId = p.UserId,
+                IsRequired = p.IsRequired,
+                Response = p.Response,
+                ResponseComment = p.ResponseComment,
+                RespondedAt = p.RespondedAt,
+                Attendance = p.Attendance,
+                InvitedBy = p.InvitedBy,
+                InvitedAt = p.InvitedAt
+            }).ToList(),
+            AgendaItems = template.AgendaItems.Select(a => new MeetingAgendaItem
+            {
+                Title = a.Title,
+                PresenterId = a.PresenterId,
+                SortOrder = a.SortOrder,
+                CreatedBy = a.CreatedBy
+            }).ToList()
+        };
+
+        // BR-MTG-02, FR-MTG-14: 409 ROOM_CONFLICT kèm danh sách ngày trùng (theo ngày Việt Nam) và phòng trống thay thế cho buổi trùng đầu tiên
+        private async Task EnsureSeriesHasNoRoomConflictAsync(IReadOnlyList<Meeting> occurrences, int participantCount)
+        {
+            if (occurrences[0].RoomId is not int roomId)
+            {
+                return;
+            }
+
+            var conflicts = new List<Meeting>();
+            foreach (var occurrence in occurrences)
+            {
+                if (await _meetingRepository.HasRoomConflictAsync(roomId, occurrence.StartTime, occurrence.EndTime))
+                {
+                    conflicts.Add(occurrence);
+                }
+            }
+            if (conflicts.Count == 0)
+            {
+                return;
+            }
+
+            var exception = await BuildRoomConflictAsync(conflicts[0].StartTime, conflicts[0].EndTime, participantCount);
+            exception.Extensions["conflictDates"] = conflicts.Select(m => (m.StartTime + VietnamOffset).ToString("yyyy-MM-dd")).ToList();
+            throw exception;
+        }
+
+        // BR-MTG-04 cho cả chuỗi: mỗi người chỉ được nêu một lần (buổi trùng sớm nhất), sức chứa nêu một lần
+        private async Task<List<MeetingWarningDTO>> BuildSeriesWarningsAsync(IReadOnlyList<Meeting> occurrences)
+        {
+            var merged = new List<MeetingWarningDTO>();
+            foreach (var occurrence in occurrences)
+            {
+                foreach (var warning in await BuildWarningsAsync(occurrence, excludeMeetingId: null))
+                {
+                    if (!merged.Any(w => w.Code == warning.Code && w.UserId == warning.UserId))
+                    {
+                        merged.Add(warning);
+                    }
+                }
+            }
+            return merged;
+        }
+
         // FR-MTG-05: kiểm tra trước, không lưu và không khóa. Dữ liệu sai vẫn trả 400 như khi tạo.
         // Nháp không giữ phòng và không bị cảnh báo
         public async Task<MeetingCheckResultDTO> CheckAsync(int organizerId, CreateMeetingRequestDTO request, bool isAdmin = false)
         {
-            var meeting = (await PrepareNewMeetingAsync(organizerId, request, isAdmin)).Meeting;
+            var prepared = await PrepareNewMeetingAsync(organizerId, request, isAdmin);
+            var meeting = prepared.Meeting;
             var result = new MeetingCheckResultDTO();
             if (meeting.Status != MeetingStatus.Scheduled)
             {
                 return result;
             }
 
-            if (meeting.RoomId is int roomId && await _meetingRepository.HasRoomConflictAsync(roomId, meeting.StartTime, meeting.EndTime))
+            var occurrences = prepared.Series == null ? new List<Meeting> { meeting } : BuildOccurrences(meeting, prepared.Series);
+            if (meeting.RoomId is int roomId)
             {
-                result.RoomConflict = true;
-                result.SuggestedRooms = await FindSuggestedRoomsAsync(meeting.StartTime, meeting.EndTime, meeting.Participants.Count);
+                foreach (var occurrence in occurrences)
+                {
+                    if (await _meetingRepository.HasRoomConflictAsync(roomId, occurrence.StartTime, occurrence.EndTime))
+                    {
+                        result.RoomConflict = true;
+                        result.ConflictDates.Add((occurrence.StartTime + VietnamOffset).ToString("yyyy-MM-dd"));
+                    }
+                }
+                if (result.RoomConflict)
+                {
+                    var firstConflict = occurrences.First(o => result.ConflictDates.Contains((o.StartTime + VietnamOffset).ToString("yyyy-MM-dd")));
+                    result.SuggestedRooms = await FindSuggestedRoomsAsync(firstConflict.StartTime, firstConflict.EndTime, meeting.Participants.Count);
+                }
             }
-            result.Warnings = await BuildWarningsAsync(meeting, excludeMeetingId: null);
+            result.Warnings = prepared.Series == null
+                ? await BuildWarningsAsync(meeting, excludeMeetingId: null)
+                : await BuildSeriesWarningsAsync(occurrences);
             return result;
         }
 
         // Kiểm tra dữ liệu và dựng cuộc họp mới (BR-MTG-01, 03, 07, 08, 15, 20) mà chưa lưu
         private async Task<PreparedMeeting> PrepareNewMeetingAsync(int organizerId, CreateMeetingRequestDTO request, bool isAdmin)
         {
-            if (request.Recurrence != null)
-            {
-                throw new AppException(ErrorCodes.ValidationError, "Tạo cuộc họp lặp lại chưa được hỗ trợ");
-            }
-
             var now = _timeProvider.GetUtcNow().UtcDateTime;
             var start = request.StartTime!.Value.UtcDateTime;
             var end = request.EndTime!.Value.UtcDateTime;
@@ -102,6 +255,22 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
 
             ValidateTime(start, end, now, checkWindow: status == MeetingStatus.Scheduled);
             ValidateTypeAndLink(type, request.RoomId, request.OnlineLink);
+
+            PreparedSeries? series = null;
+            if (request.Recurrence != null)
+            {
+                // BR-MTG-12: chuỗi lặp không có Nháp, mọi buổi đều ở trạng thái Đã lên lịch
+                if (request.SaveAsDraft)
+                {
+                    throw new AppException(ErrorCodes.ValidationError, "Cuộc họp lặp lại không lưu nháp được");
+                }
+
+                var rule = MeetingRecurrence.Normalize(request.Recurrence.Rule);
+                var starts = MeetingRecurrence.Expand(rule, start);
+                // BR-MTG-01: mọi buổi phải nằm trong cửa sổ 180 ngày, chỉ cần kiểm tra buổi cuối
+                ValidateTime(starts[^1], starts[^1] + (end - start), now, checkWindow: true);
+                series = new PreparedSeries(rule, starts, now);
+            }
 
             var chairId = request.ChairId ?? organizerId;
             var participants = await BuildParticipantsAsync(organizerId, chairId, request, now);
@@ -138,10 +307,12 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
                     .ToList()
             };
 
-            return new PreparedMeeting(meeting);
+            return new PreparedMeeting(meeting, series);
         }
 
-        private sealed record PreparedMeeting(Meeting Meeting);
+        private sealed record PreparedMeeting(Meeting Meeting, PreparedSeries? Series = null);
+
+        private sealed record PreparedSeries(string Rule, List<DateTime> Starts, DateTime CreatedAt);
 
         // BR-MTG-04: ném 409 MEETING_WARNINGS kèm danh sách nếu có cảnh báo.
         // busyScope: chỉ kiểm tra "đang bận" cho những người này (thêm người); bỏ trống = mọi người tham dự
@@ -194,8 +365,8 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
             return warnings;
         }
 
-        // FR-MTG-07, 21. Chỉ phạm vi "buổi này" (chưa có chuỗi lặp). Chưa làm: gắn dự án
-        public async Task<MeetingGetResult> UpdateAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, UpdateMeetingRequestDTO request)
+        // FR-MTG-07, 15, 21. scope (BR-MTG-13): This chỉ sửa buổi được chọn, Following sửa cả các buổi sau của chuỗi
+        public async Task<MeetingGetResult> UpdateAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, UpdateMeetingRequestDTO request, SeriesScope scope = SeriesScope.This)
         {
             var meeting = await LoadForManageAsync(id, userId, isAdmin, organizerOnly: false);
             // BR-MTG-05
@@ -204,6 +375,10 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
                 throw new AppException(ErrorCodes.MeetingNotEditable);
             }
             EnsureRowVersion(meeting, expectedRowVersion);
+            if (scope == SeriesScope.Following && meeting.SeriesId != null)
+            {
+                return await UpdateFollowingAsync(meeting, userId, isAdmin, request);
+            }
 
             var now = _timeProvider.GetUtcNow().UtcDateTime;
             var start = request.StartTime!.Value.UtcDateTime;
@@ -309,6 +484,240 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
                         $"Cuộc họp \"{meeting.Title}\" vừa được cập nhật. Thời gian: {FormatTime(meeting.StartTime)}.");
                 }
             }
+
+            return await GetAsync(id, userId, isAdmin);
+        }
+
+        // FR-MTG-16: ai xem được cuộc họp thì tải được .ics. Cuộc họp thuộc chuỗi thì xuất cả chuỗi (RRULE, EXDATE, ngoại lệ)
+        public async Task<string> ExportIcsAsync(int id, int userId, bool isAdmin)
+        {
+            var meeting = await _meetingRepository.GetByIdAsync(id);
+            if (meeting == null || !CanView(meeting, userId, isAdmin))
+            {
+                throw new AppException(ErrorCodes.NotFound);
+            }
+
+            if (meeting.SeriesId is int seriesId)
+            {
+                var all = await _meetingRepository.GetTrackedSeriesMeetingsAsync(seriesId);
+                meeting.Series ??= all.FirstOrDefault()?.Series;
+                return MeetingIcs.Build(meeting, all);
+            }
+            return MeetingIcs.Build(meeting, Array.Empty<Meeting>());
+        }
+
+        // BR-MTG-13: buổi được chọn và các buổi sau nó còn ở trạng thái Đã lên lịch
+        private async Task<List<Meeting>> GetFollowingOccurrencesAsync(Meeting selected)
+        {
+            if (selected.SeriesId == null)
+            {
+                return new List<Meeting> { selected };
+            }
+
+            var all = await _meetingRepository.GetTrackedSeriesMeetingsAsync(selected.SeriesId.Value);
+            return all
+                .Where(m => m.Id == selected.Id || (m.StartTime > selected.StartTime && m.Status == MeetingStatus.Scheduled))
+                .OrderBy(m => m.StartTime)
+                .ToList();
+        }
+
+        // FR-MTG-15, BR-MTG-13: sửa buổi được chọn và các buổi sau. Đổi giờ thì mỗi buổi dịch cùng một độ lệch giờ bắt đầu và dùng thời lượng mới.
+        // Mọi kiểm tra chạy xong trước khi gán giá trị nên một buổi vi phạm thì không buổi nào thay đổi
+        private async Task<MeetingGetResult> UpdateFollowingAsync(Meeting selected, int userId, bool isAdmin, UpdateMeetingRequestDTO request)
+        {
+            if (selected.Status != MeetingStatus.Scheduled)
+            {
+                throw new AppException(ErrorCodes.MeetingNotEditable);
+            }
+
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            var start = request.StartTime!.Value.UtcDateTime;
+            var end = request.EndTime!.Value.UtcDateTime;
+            var type = request.Type!.Value;
+            var chairId = request.ChairId!.Value;
+            var delta = start - selected.StartTime;
+            var duration = end - start;
+            var timeChanged = delta != TimeSpan.Zero || duration != selected.EndTime - selected.StartTime;
+            var roomChanged = request.RoomId != selected.RoomId;
+            var detailsChanged = timeChanged || roomChanged
+                || selected.Title != request.Title
+                || selected.Description != request.Description
+                || selected.Type != type
+                || selected.OnlineLink != request.OnlineLink
+                || selected.ChairId != chairId
+                || selected.SecretaryId != request.SecretaryId
+                || selected.ProjectId != request.ProjectId
+                || selected.IsPrivate != request.IsPrivate
+                || selected.GuestsCanInviteOthers != request.GuestsCanInviteOthers;
+            var previousParticipantIds = selected.Participants.Select(p => p.UserId).ToHashSet();
+
+            var targets = await GetFollowingOccurrencesAsync(selected);
+            var newTimes = targets.ToDictionary(m => m.Id, m => m.Id == selected.Id ? (start, end) : (m.StartTime + delta, m.StartTime + delta + duration));
+            foreach (var target in targets)
+            {
+                var (targetStart, targetEnd) = newTimes[target.Id];
+                ValidateTime(targetStart, targetEnd, now, checkWindow: timeChanged);
+            }
+            // Thời lượng mới dài hơn khoảng cách giữa hai buổi thì các buổi chồng lên nhau
+            for (var index = 1; index < targets.Count; index++)
+            {
+                if (newTimes[targets[index - 1].Id].Item2 > newTimes[targets[index].Id].Item1)
+                {
+                    throw new AppException(ErrorCodes.ValidationError, "Thời lượng mới làm các buổi của chuỗi chồng lên nhau");
+                }
+            }
+            ValidateTypeAndLink(type, request.RoomId, request.OnlineLink);
+            if (roomChanged || timeChanged)
+            {
+                await ValidateRoomAsync(request.RoomId);
+            }
+            if (request.ProjectId != selected.ProjectId)
+            {
+                await ValidateProjectAsync(request.ProjectId, userId, isAdmin);
+            }
+            foreach (var target in targets)
+            {
+                await ApplyKeyPeopleAsync(target, chairId, request.SecretaryId, userId, now);
+                if (target.Participants.Count > MaxParticipants)
+                {
+                    throw new AppException(ErrorCodes.TooManyParticipants);
+                }
+            }
+
+            var roomToLock = roomChanged || timeChanged ? request.RoomId : null;
+            var addedIds = selected.Participants.Select(p => p.UserId).Where(p => !previousParticipantIds.Contains(p)).ToList();
+            var checkWarnings = !request.IgnoreWarnings && (timeChanged || roomChanged || addedIds.Count > 0);
+            try
+            {
+                await _meetingRepository.RunWithRoomLockAsync(roomToLock, async () =>
+                {
+                    if (roomToLock is int roomId)
+                    {
+                        var excluded = targets.Select(m => m.Id).ToList();
+                        var conflicts = new List<DateTime>();
+                        foreach (var target in targets)
+                        {
+                            var (targetStart, targetEnd) = newTimes[target.Id];
+                            if (await _meetingRepository.HasRoomConflictAsync(roomId, targetStart, targetEnd, excluded))
+                            {
+                                conflicts.Add(targetStart);
+                            }
+                        }
+                        if (conflicts.Count > 0)
+                        {
+                            var conflictException = await BuildRoomConflictAsync(conflicts[0], conflicts[0] + duration, selected.Participants.Count);
+                            conflictException.Extensions["conflictDates"] = conflicts.Select(c => (c + VietnamOffset).ToString("yyyy-MM-dd")).ToList();
+                            throw conflictException;
+                        }
+                    }
+
+                    if (checkWarnings)
+                    {
+                        var warnings = new List<MeetingWarningDTO>();
+                        foreach (var target in targets)
+                        {
+                            // Cảnh báo tính theo giờ mới của từng buổi
+                            var (targetStart, targetEnd) = newTimes[target.Id];
+                            var probe = new Meeting
+                            {
+                                Id = target.Id,
+                                StartTime = targetStart,
+                                EndTime = targetEnd,
+                                RoomId = request.RoomId,
+                                Participants = target.Participants
+                            };
+                            foreach (var warning in await BuildWarningsAsync(probe, target.Id, timeChanged ? null : addedIds))
+                            {
+                                if (!warnings.Any(w => w.Code == warning.Code && w.UserId == warning.UserId))
+                                {
+                                    warnings.Add(warning);
+                                }
+                            }
+                        }
+                        if (warnings.Count > 0)
+                        {
+                            throw new AppException(ErrorCodes.MeetingWarnings, extensions: new Dictionary<string, object?> { ["warnings"] = warnings });
+                        }
+                    }
+
+                    foreach (var target in targets)
+                    {
+                        var (targetStart, targetEnd) = newTimes[target.Id];
+                        if (timeChanged)
+                        {
+                            foreach (var participant in target.Participants.Where(p => p.UserId != target.OrganizerId))
+                            {
+                                participant.Response = ParticipantResponse.Pending;
+                                participant.ResponseComment = null;
+                                participant.RespondedAt = null;
+                            }
+                        }
+                        target.Title = request.Title;
+                        target.Description = request.Description;
+                        target.StartTime = targetStart;
+                        target.EndTime = targetEnd;
+                        target.Type = type;
+                        target.RoomId = request.RoomId;
+                        target.OnlineLink = request.OnlineLink;
+                        target.ProjectId = request.ProjectId;
+                        target.IsPrivate = request.IsPrivate;
+                        target.GuestsCanInviteOthers = request.GuestsCanInviteOthers;
+                    }
+                    await _meetingRepository.SaveChangesAsync();
+                    return selected.Id;
+                });
+            }
+            catch (ConcurrencyConflictException)
+            {
+                throw new AppException(ErrorCodes.ConcurrencyConflict);
+            }
+
+            // Một thông báo cho cả chuỗi, không phải mỗi buổi một thông báo
+            var participantIds = selected.Participants.Select(p => p.UserId).ToList();
+            await NotifyInvitedAsync(selected, participantIds.Where(p => !previousParticipantIds.Contains(p)), userId);
+            if (detailsChanged)
+            {
+                await NotifyAsync(NotificationTypes.MeetingUpdated, participantIds.Where(previousParticipantIds.Contains), userId, selected,
+                    $"Chuỗi cuộc họp được cập nhật: {selected.Title}",
+                    $"{targets.Count} buổi của \"{selected.Title}\" từ {FormatTime(selected.StartTime)} vừa được cập nhật.");
+            }
+
+            return await GetAsync(selected.Id, userId, isAdmin);
+        }
+
+        // FR-MTG-15, BR-MTG-13: hủy buổi được chọn và các buổi sau; trả phòng cho tất cả
+        private async Task<MeetingGetResult> CancelFollowingAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, CancelMeetingRequestDTO request)
+        {
+            var selected = await LoadForManageAsync(id, userId, isAdmin, organizerOnly: false);
+            if (selected.Status != MeetingStatus.Scheduled)
+            {
+                throw InvalidTransition(selected.Status, MeetingStatus.Cancelled);
+            }
+            EnsureRowVersion(selected, expectedRowVersion);
+
+            var targets = await GetFollowingOccurrencesAsync(selected);
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            foreach (var target in targets)
+            {
+                target.Status = MeetingStatus.Cancelled;
+                target.CancelReason = request.Reason;
+                target.CancelledAt = now;
+                target.CancelledBy = userId;
+            }
+            try
+            {
+                await _meetingRepository.SaveChangesAsync();
+            }
+            catch (ConcurrencyConflictException)
+            {
+                throw new AppException(ErrorCodes.ConcurrencyConflict);
+            }
+
+            var reason = string.IsNullOrWhiteSpace(request.Reason) ? string.Empty : $" Lý do: {request.Reason}";
+            var recipients = targets.SelectMany(m => m.Participants.Select(p => p.UserId)).Distinct();
+            await NotifyAsync(NotificationTypes.MeetingCancelled, recipients, userId, selected,
+                $"Chuỗi cuộc họp bị hủy: {selected.Title}",
+                $"{targets.Count} buổi của \"{selected.Title}\" từ {FormatTime(selected.StartTime)} đã bị hủy.{reason}");
 
             return await GetAsync(id, userId, isAdmin);
         }
@@ -686,6 +1095,11 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
         // FR-MTG-08, BR-MTG-14: Scheduled → Cancelled, bắt buộc lý do; Cancelled là trạng thái cuối và trả phòng lại
         public Task<MeetingGetResult> CancelAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, CancelMeetingRequestDTO request)
         {
+            if (request.Scope == SeriesScope.Following)
+            {
+                return CancelFollowingAsync(id, userId, isAdmin, expectedRowVersion, request);
+            }
+
             return TransitionAsync(id, userId, isAdmin, expectedRowVersion, MeetingStatus.Scheduled, MeetingStatus.Cancelled,
                 (meeting, now) =>
                 {
@@ -1277,8 +1691,16 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
             await _notificationService.NotifyAsync(type, ids, actorId, title, message, "Meeting", meeting.Id, MeetingLink(meeting.Id));
         }
 
-        private Task NotifyInvitedAsync(Meeting meeting, IEnumerable<int> recipientIds, int actorId)
+        private Task NotifyInvitedAsync(Meeting meeting, IEnumerable<int> recipientIds, int actorId, int occurrenceCount = 1)
         {
+            if (occurrenceCount > 1)
+            {
+                // Một thông báo cho cả chuỗi, trỏ tới buổi đầu tiên, thay vì một thông báo cho từng buổi
+                return NotifyAsync(NotificationTypes.MeetingInvited, recipientIds, actorId, meeting,
+                    $"Lời mời họp định kỳ: {meeting.Title}",
+                    $"Bạn được mời tham dự chuỗi {occurrenceCount} cuộc họp \"{meeting.Title}\", buổi đầu lúc {FormatTime(meeting.StartTime)}.");
+            }
+
             return NotifyAsync(NotificationTypes.MeetingInvited, recipientIds, actorId, meeting,
                 $"Lời mời họp: {meeting.Title}",
                 $"Bạn được mời tham dự cuộc họp \"{meeting.Title}\" lúc {FormatTime(meeting.StartTime)}.");
