@@ -15,7 +15,8 @@ namespace MeetingAndTaskManagement_API.Data.Configurations
             builder.Property(t => t.Description).HasMaxLength(4000);
             builder.Property(t => t.StartDate).HasColumnType("date");
             builder.Property(t => t.DueDate).HasColumnType("date");
-            builder.Property(t => t.Priority).HasDefaultValue(TaskPriority.Medium);
+            // ValueGeneratedNever: luôn ghi giá trị của thực thể, nếu không thì Low (giá trị 0 của enum) bị coi là chưa gán và CSDL điền Medium
+            builder.Property(t => t.Priority).HasDefaultValue(TaskPriority.Medium).ValueGeneratedNever();
             builder.Property(t => t.Status).HasDefaultValue(WorkTaskStatus.Todo);
             builder.Property(t => t.Progress).HasDefaultValue((byte)0);
             builder.Property(t => t.RequireApproval).HasDefaultValue(false);
