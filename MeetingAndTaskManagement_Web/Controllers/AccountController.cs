@@ -151,7 +151,15 @@ namespace MeetingAndTaskManagement_Web.Controllers
         [Authorize]
         public IActionResult ChangePassword()
         {
-            return View(new ChangePasswordViewModel());
+            return ChangePasswordView(new ChangePasswordViewModel());
+        }
+
+        // Admin có khu quản trị riêng nên trang đổi mật khẩu dùng bản giao diện trong khu quản trị; các vai trò khác dùng giao diện người dùng
+        private IActionResult ChangePasswordView(ChangePasswordViewModel model)
+        {
+            return User.IsInRole("Admin")
+                ? View("~/Areas/Admin/Views/Account/ChangePassword.cshtml", model)
+                : View(model);
         }
 
         [HttpPost]
@@ -161,7 +169,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
         {
             if (!ModelState.IsValid)
             {
-                return View(model);
+                return ChangePasswordView(model);
             }
 
             try
@@ -175,13 +183,13 @@ namespace MeetingAndTaskManagement_Web.Controllers
             catch (ApiException exception) when (exception.Code == ErrorCodes.InvalidCurrentPassword)
             {
                 ModelState.AddModelError(nameof(model.CurrentPassword), exception.Problem.Title);
-                return View(model);
+                return ChangePasswordView(model);
             }
             catch (ApiException exception) when (exception.Code == ErrorCodes.WeakPassword)
             {
                 // Detail của API nêu lý do cụ thể (quá ngắn, phổ biến, chứa thông tin cá nhân...)
                 ModelState.AddModelError(nameof(model.NewPassword), exception.Problem.Detail ?? exception.Problem.Title);
-                return View(model);
+                return ChangePasswordView(model);
             }
 
             TempData[SuccessMessageKey] = "Đổi mật khẩu thành công";
@@ -213,7 +221,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
         [HttpGet]
         public async Task<IActionResult> Profile()
         {
-            return View(ToProfileViewModel(await _apiClient.GetAsync<UserDTO>("profile")));
+            return ProfileView(ToProfileViewModel(await _apiClient.GetAsync<UserDTO>("profile")));
         }
 
         [HttpPost]
@@ -246,7 +254,15 @@ namespace MeetingAndTaskManagement_Web.Controllers
             model.DepartmentName = current.DepartmentName;
             model.RoleName = current.RoleName;
             model.HasAvatar = current.HasAvatar;
-            return View(model);
+            return ProfileView(model);
+        }
+
+        // Admin có khu quản trị riêng nên trang hồ sơ dùng bản giao diện trong khu quản trị; các vai trò khác dùng giao diện người dùng
+        private IActionResult ProfileView(ProfileViewModel model)
+        {
+            return User.IsInRole("Admin")
+                ? View("~/Areas/Admin/Views/Account/Profile.cshtml", model)
+                : View(model);
         }
 
         // BR-FILE-02: png/jpg, tối đa 2 MB. API kiểm tra lại đuôi tệp, MIME và chữ ký tệp

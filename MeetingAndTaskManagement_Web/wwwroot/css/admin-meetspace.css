@@ -240,3 +240,4 @@ html, body { height: 100%; }
   .sidebar.toggled { width: 6.5rem !important; }
   .sidebar.toggled .nav-item .nav-link { width: auto; }
 }
+.temp-password { font-family: SFMono-Regular, Consolas, monospace; font-size: 1.3rem; letter-spacing: 0.05em; color: var(--ms-brown); background-color: var(--ms-cream); }

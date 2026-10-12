@@ -1,97 +1,202 @@
 @model UserTransferViewModel
 @using MeetingAndTaskManagement_Contracts.DTO.Users
+@using MeetingAndTaskManagement_Contracts.Enums
+@using MeetingAndTaskManagement_Web.Models.Meetings
+@using MeetingAndTaskManagement_Web.Models.Tasks
 @{
     ViewData["Title"] = "Chuyển giao công việc";
+    var items = Model.Items;
+    var total = items.Tasks.Count + items.Meetings.Count + items.Projects.Count;
+    var scheduled = items.Meetings.Count(m => m.Status == MeetingStatus.Scheduled);
+    var cancelling = Model.Form.MeetingAction == MeetingTransferAction.Cancel;
 }
 
-<h1 class="h4 mb-3">Chuyển giao khi vô hiệu hóa</h1>
-<p>Tài khoản: <strong>@Model.UserName</strong></p>
+<div class="d-flex flex-wrap align-items-center justify-content-between mb-4">
+    <div>
+        <h1 class="h3 mb-1">Chuyển giao khi vô hiệu hóa</h1>
+        <p class="text-muted mb-0">Tài khoản: <strong>@Model.UserName</strong> · chọn người nhận rồi chuyển công việc, cuộc họp và dự án sang người đó.</p>
+    </div>
+    <a class="btn btn-outline-secondary mt-3 mt-sm-0" asp-action="Details" asp-route-id="@Model.UserId"><i class="fas fa-arrow-left fa-sm mr-1"></i>Quay lại tài khoản</a>
+</div>
 
 <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
 
-<h2 class="h6">Công việc còn tồn (@Model.Items.Tasks.Count)</h2>
-@if (Model.Items.Tasks.Count == 0)
-{
-    <p class="text-muted">Không có.</p>
-}
-else
-{
-    <div class="table-responsive">
-        <table class="table table-sm">
-            <thead><tr><th>Công việc</th><th>Dự án</th><th>Hạn</th><th>Vai trò</th></tr></thead>
-            <tbody>
-            @foreach (var task in Model.Items.Tasks)
+<div class="row">
+    <div class="col-xl-7 mb-4">
+        <div class="row">
+            <div class="col-4 mb-4">
+                <div class="card ms-stat-card h-100 py-2"><div class="card-body text-center">
+                    <div class="ms-stat-value">@items.Tasks.Count</div>
+                    <div class="small text-muted">Công việc đang mở</div>
+                </div></div>
+            </div>
+            <div class="col-4 mb-4">
+                <div class="card ms-stat-card sage h-100 py-2"><div class="card-body text-center">
+                    <div class="ms-stat-value">@items.Meetings.Count</div>
+                    <div class="small text-muted">Cuộc họp chưa diễn ra</div>
+                </div></div>
+            </div>
+            <div class="col-4 mb-4">
+                <div class="card ms-stat-card caramel h-100 py-2"><div class="card-body text-center">
+                    <div class="ms-stat-value">@items.Projects.Count</div>
+                    <div class="small text-muted">Dự án chỉ người này làm trưởng</div>
+                </div></div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header py-3"><i class="fas fa-tasks mr-2 text-primary"></i>Công việc (@items.Tasks.Count)</div>
+            @if (items.Tasks.Count == 0)
             {
-                <tr>
-                    <td>@task.Title</td>
-                    <td>@task.ProjectName</td>
-                    <td>@task.DueDate?.ToString("dd/MM/yyyy")</td>
-                    <td>@(task.IsAssignee ? "Người được giao" : "")@(task.IsAssignee && task.IsAssigner ? ", " : "")@(task.IsAssigner ? "Người giao" : "")</td>
-                </tr>
+                <div class="card-body text-muted small">Không có công việc nào cần chuyển.</div>
             }
-            </tbody>
-        </table>
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0 small">
+                        <thead>
+                            <tr>
+                                <th>Công việc</th>
+                                <th class="d-none d-md-table-cell">Dự án</th>
+                                <th>Hạn</th>
+                                <th>Vai trò</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var task in items.Tasks)
+                            {
+                                <tr>
+                                    <td class="text-break">
+                                        <div class="font-weight-bold">@task.Title</div>
+                                        <span class="badge badge-light border">@TaskLabels.Status(task.Status)</span>
+                                    </td>
+                                    <td class="d-none d-md-table-cell text-break">@(task.ProjectName ?? "—")</td>
+                                    <td class="text-nowrap">@(task.DueDate?.ToString("dd/MM/yyyy") ?? "—")</td>
+                                    <td>
+                                        @if (task.IsAssignee)
+                                        {
+                                            <span class="badge badge-primary">Người được giao</span>
+                                        }
+                                        @if (task.IsAssigner)
+                                        {
+                                            <span class="badge badge-secondary">Người giao</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header py-3"><i class="fas fa-calendar-alt mr-2 text-primary"></i>Cuộc họp do người này tổ chức (@items.Meetings.Count)</div>
+            @if (items.Meetings.Count == 0)
+            {
+                <div class="card-body text-muted small">Không có cuộc họp nào cần chuyển.</div>
+            }
+            else
+            {
+                <ul class="list-group list-group-flush small">
+                    @foreach (var meeting in items.Meetings)
+                    {
+                        <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center">
+                            <div class="mr-3 text-break">
+                                <div class="font-weight-bold">@meeting.Title</div>
+                                <div class="text-muted">@VietnamTime.Date(meeting.StartTime) @VietnamTime.Time(meeting.StartTime)</div>
+                            </div>
+                            <span class="badge @(meeting.Status == MeetingStatus.Draft ? "badge-secondary" : "badge-success")">@(meeting.Status == MeetingStatus.Draft ? "Nháp" : "Đã lên lịch")</span>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+
+        <div class="card">
+            <div class="card-header py-3"><i class="fas fa-project-diagram mr-2 text-primary"></i>Dự án chỉ người này làm trưởng (@items.Projects.Count)</div>
+            @if (items.Projects.Count == 0)
+            {
+                <div class="card-body text-muted small">Không có dự án nào cần chuyển trưởng dự án.</div>
+            }
+            else
+            {
+                <ul class="list-group list-group-flush small">
+                    @foreach (var project in items.Projects)
+                    {
+                        <li class="list-group-item font-weight-bold">@project.Name</li>
+                    }
+                </ul>
+            }
+        </div>
     </div>
-}
 
-<h2 class="h6">Cuộc họp còn tồn (@Model.Items.Meetings.Count)</h2>
-@if (Model.Items.Meetings.Count == 0)
-{
-    <p class="text-muted">Không có.</p>
-}
-else
-{
-    <ul>
-        @foreach (var meeting in Model.Items.Meetings)
-        {
-            <li>@meeting.Title - @meeting.StartTime.ToString("dd/MM/yyyy HH:mm") (@(meeting.Status == MeetingAndTaskManagement_Contracts.Enums.MeetingStatus.Draft ? "Nháp" : "Đã lên lịch"))</li>
-        }
-    </ul>
-}
+    <div class="col-xl-5 mb-4">
+        <div class="card border-primary">
+            <div class="card-header py-3"><i class="fas fa-user-check mr-2 text-primary"></i>Người nhận</div>
+            <div class="card-body">
+                @if (total == 0)
+                {
+                    <p class="text-muted">Người này không còn gì cần chuyển giao. Bạn có thể vô hiệu hóa tài khoản ngay.</p>
+                    <a class="btn btn-outline-danger" asp-action="ConfirmDeactivate" asp-route-id="@Model.UserId"><i class="fas fa-user-slash fa-sm mr-1"></i>Vô hiệu hóa tài khoản</a>
+                }
+                else
+                {
+                    <form asp-action="Transfer" asp-route-id="@Model.UserId" method="post">
+                        <div class="mb-3">
+                            <label asp-for="Form.ToUserId" class="form-label">Chuyển cho</label>
+                            <select asp-for="Form.ToUserId" asp-items="Model.Recipients" class="custom-select">
+                                <option value="">— Chọn người nhận —</option>
+                            </select>
+                            <span asp-validation-for="Form.ToUserId" class="text-danger"></span>
+                        </div>
 
-<h2 class="h6">Dự án chỉ có người này làm trưởng dự án (@Model.Items.Projects.Count)</h2>
-@if (Model.Items.Projects.Count == 0)
-{
-    <p class="text-muted">Không có.</p>
-}
-else
-{
-    <ul>
-        @foreach (var project in Model.Items.Projects)
-        {
-            <li>@project.Name</li>
-        }
-    </ul>
-}
+                        @if (items.Meetings.Count > 0)
+                        {
+                            <div class="mb-3">
+                                <div class="form-label">Cuộc họp còn tồn</div>
+                                <div class="custom-control custom-radio mb-1">
+                                    <input class="custom-control-input" type="radio" name="Form.MeetingAction" id="meetingTransfer" value="@MeetingTransferAction.Transfer" checked="@(!cancelling)" />
+                                    <label class="custom-control-label" for="meetingTransfer">Người nhận trở thành người tổ chức (giữ nguyên cuộc họp)</label>
+                                </div>
+                                <div class="custom-control custom-radio">
+                                    <input class="custom-control-input" type="radio" name="Form.MeetingAction" id="meetingCancel" value="@MeetingTransferAction.Cancel" checked="@cancelling" />
+                                    <label class="custom-control-label" for="meetingCancel">Hủy cuộc họp đã lên lịch, xóa bản nháp (báo cho người tham dự)</label>
+                                </div>
+                            </div>
+                            <div class="mb-3" id="cancel-reason-group" @(cancelling ? "" : "hidden")>
+                                <label asp-for="Form.CancelReason" class="form-label">Lý do hủy@(scheduled > 0 ? " (bắt buộc)" : "")</label>
+                                <textarea asp-for="Form.CancelReason" class="form-control" rows="2" maxlength="500"></textarea>
+                                <span asp-validation-for="Form.CancelReason" class="text-danger"></span>
+                            </div>
+                        }
 
-<form asp-action="Transfer" asp-route-id="@Model.UserId" method="post" class="row">
-    <div class="col-lg-6">
-        <div class="mb-3">
-            <label asp-for="Form.ToUserId" class="form-label">Người nhận</label>
-            <select asp-for="Form.ToUserId" asp-items="Model.Recipients" class="custom-select">
-                <option value="">-- Chọn người nhận --</option>
-            </select>
-            <span asp-validation-for="Form.ToUserId" class="text-danger"></span>
-        </div>
-        <div class="mb-3">
-            <label class="form-label">Cuộc họp còn tồn</label>
-            <div class="form-check">
-                <input class="form-check-input" type="radio" name="Form.MeetingAction" id="meetingTransfer" value="@MeetingTransferAction.Transfer" checked="@(Model.Form.MeetingAction == MeetingTransferAction.Transfer)" />
-                <label class="form-check-label" for="meetingTransfer">Người nhận trở thành người tổ chức</label>
+                        <div class="alert alert-warning small">
+                            Thao tác này đổi người được giao và người giao của công việc, người tổ chức của cuộc họp và trưởng dự án. Người nhận sẽ được thông báo. Không hoàn tác được bằng một thao tác.
+                        </div>
+
+                        <div class="d-flex flex-column flex-sm-row gap-2">
+                            <button type="submit" class="btn btn-primary"><i class="fas fa-exchange-alt fa-sm mr-1"></i>Chuyển giao</button>
+                            <a class="btn btn-outline-secondary" asp-action="Details" asp-route-id="@Model.UserId">Hủy</a>
+                        </div>
+                    </form>
+                }
             </div>
-            <div class="form-check">
-                <input class="form-check-input" type="radio" name="Form.MeetingAction" id="meetingCancel" value="@MeetingTransferAction.Cancel" checked="@(Model.Form.MeetingAction == MeetingTransferAction.Cancel)" />
-                <label class="form-check-label" for="meetingCancel">Hủy cuộc họp đã lên lịch, xóa bản nháp</label>
-            </div>
-        </div>
-        <div class="mb-3">
-            <label asp-for="Form.CancelReason" class="form-label">Lý do hủy (khi chọn hủy cuộc họp)</label>
-            <textarea asp-for="Form.CancelReason" class="form-control" rows="2" maxlength="500"></textarea>
-            <span asp-validation-for="Form.CancelReason" class="text-danger"></span>
-        </div>
-        <div class="d-flex flex-column flex-sm-row gap-2">
-            <button type="submit" class="btn btn-primary">Chuyển giao</button>
-            <a class="btn btn-outline-secondary" asp-action="Details" asp-route-id="@Model.UserId">Quay lại</a>
         </div>
     </div>
-</form>
+</div>
+
+@section Scripts {
+    <script>
+        // Ô lý do hủy chỉ hiện khi chọn hủy cuộc họp
+        (function () {
+            var group = document.getElementById('cancel-reason-group');
+            if (!group) { return; }
+            document.querySelectorAll('input[name="Form.MeetingAction"]').forEach(function (radio) {
+                radio.addEventListener('change', function () {
+                    group.hidden = document.getElementById('meetingCancel').checked === false;
+                });
+            });
+        })();
+    </script>
+}
