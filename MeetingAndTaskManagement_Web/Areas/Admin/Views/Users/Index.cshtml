@@ -1,73 +1,133 @@
 @model UserListViewModel
 @{
     ViewData["Title"] = "Quản lý người dùng";
+    var filter = Model.Filter;
+
+    // Liên kết sắp xếp theo cột: bấm lần đầu tăng dần, bấm lại đảo chiều; giữ nguyên bộ lọc
+    string SortUrl(string column) => Url.Action("Index", new
+    {
+        filter.Keyword, filter.DepartmentId, filter.Role, filter.Status,
+        SortBy = column,
+        SortDir = filter.SortBy == column && filter.SortDir == "asc" ? "desc" : "asc"
+    })!;
+    string SortIcon(string column) => filter.SortBy != column ? "fa-sort text-gray-400" : filter.SortDir == "asc" ? "fa-sort-up" : "fa-sort-down";
+    string Initial(string name) => name.Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault()?[..1].ToUpperInvariant() ?? "?";
 }
 
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-    <h1 class="h4 mb-0">Người dùng</h1>
-    <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-outline-secondary" asp-action="Import">Import Excel</a>
-        <a class="btn btn-primary" asp-action="Create">Thêm người dùng</a>
+<div class="d-sm-flex align-items-center justify-content-between mb-4">
+    <div>
+        <h1 class="h3 mb-1">Người dùng</h1>
+        <p class="text-muted mb-0">@Model.TotalItems tài khoản khớp bộ lọc</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2 mt-3 mt-sm-0">
+        <a class="btn btn-outline-secondary" asp-action="Import"><i class="fas fa-file-excel fa-sm mr-1"></i>Import Excel</a>
+        <a class="btn btn-primary" asp-action="Create"><i class="fas fa-user-plus fa-sm mr-1"></i>Thêm người dùng</a>
     </div>
 </div>
 
-<form method="get" asp-action="Index" class="row g-2 mb-3">
-    <div class="col-12 col-lg-4">
-        <label for="Keyword" class="sr-only">Từ khóa</label>
-        <input id="Keyword" name="Keyword" value="@Model.Filter.Keyword" class="form-control" placeholder="Tìm theo họ tên hoặc email" />
+<div class="card mb-4">
+    <div class="card-body py-3">
+        <form method="get" asp-action="Index" class="row g-2">
+            <input type="hidden" name="SortBy" value="@filter.SortBy" />
+            <input type="hidden" name="SortDir" value="@filter.SortDir" />
+            <div class="col-12 col-lg-4">
+                <label for="Keyword" class="sr-only">Từ khóa</label>
+                <input id="Keyword" name="Keyword" value="@filter.Keyword" class="form-control" placeholder="Tìm theo họ tên hoặc email" />
+            </div>
+            <div class="col-6 col-lg-3">
+                <label for="DepartmentId" class="sr-only">Phòng ban</label>
+                <select id="DepartmentId" name="DepartmentId" class="custom-select" asp-items="@(new SelectList(Model.DepartmentOptions, "Value", "Text", filter.DepartmentId))">
+                    <option value="">Mọi phòng ban</option>
+                </select>
+            </div>
+            <div class="col-6 col-lg-2">
+                <label for="Role" class="sr-only">Vai trò</label>
+                <select id="Role" name="Role" class="custom-select" asp-items="@(new SelectList(Model.RoleOptions, "Value", "Text", filter.Role))">
+                    <option value="">Mọi vai trò</option>
+                </select>
+            </div>
+            <div class="col-6 col-lg-2">
+                <label for="Status" class="sr-only">Trạng thái</label>
+                <select id="Status" name="Status" class="custom-select">
+                    <option value="" selected="@(string.IsNullOrEmpty(filter.Status))">Mọi trạng thái</option>
+                    <option value="active" selected="@(filter.Status == "active")">Đang hoạt động</option>
+                    <option value="inactive" selected="@(filter.Status == "inactive")">Đã vô hiệu</option>
+                </select>
+            </div>
+            <div class="col-6 col-lg-1 d-grid">
+                <button type="submit" class="btn btn-outline-primary" aria-label="Lọc"><i class="fas fa-filter"></i></button>
+            </div>
+        </form>
     </div>
-    <div class="col-6 col-lg-3">
-        <label for="DepartmentId" class="sr-only">Phòng ban</label>
-        <select id="DepartmentId" name="DepartmentId" class="custom-select" asp-items="@(new SelectList(Model.DepartmentOptions, "Value", "Text", Model.Filter.DepartmentId))">
-            <option value="">Mọi phòng ban</option>
-        </select>
-    </div>
-    <div class="col-6 col-lg-2">
-        <label for="Role" class="sr-only">Vai trò</label>
-        <select id="Role" name="Role" class="custom-select" asp-items="@(new SelectList(Model.RoleOptions, "Value", "Text", Model.Filter.Role))">
-            <option value="">Mọi vai trò</option>
-        </select>
-    </div>
-    <div class="col-6 col-lg-2">
-        <label for="Status" class="sr-only">Trạng thái</label>
-        <select id="Status" name="Status" class="custom-select">
-            <option value="" selected="@(string.IsNullOrEmpty(Model.Filter.Status))">Mọi trạng thái</option>
-            <option value="active" selected="@(Model.Filter.Status == "active")">Đang hoạt động</option>
-            <option value="inactive" selected="@(Model.Filter.Status == "inactive")">Đã vô hiệu</option>
-        </select>
-    </div>
-    <div class="col-6 col-lg-1 d-grid">
-        <button type="submit" class="btn btn-outline-primary">Lọc</button>
-    </div>
-</form>
+</div>
 
 @if (Model.Users.Count == 0)
 {
-    <p class="text-muted">Không có người dùng nào khớp bộ lọc.</p>
+    <div class="card"><div class="card-body text-center text-muted py-5">Không có người dùng nào khớp bộ lọc.</div></div>
 }
 else
 {
-    <ul class="list-group">
-        @foreach (var user in Model.Users)
-        {
-            <li class="list-group-item">
-                <div class="d-flex flex-wrap align-items-center gap-2">
-                    <a class="fw-semibold text-decoration-none" asp-action="Details" asp-route-id="@user.Id">@user.FullName</a>
-                    <span class="badge badge-light border">@MenuBuilder.RoleDisplayName(user.Role ?? "")</span>
-                    @if (user.IsAnonymized == true)
+    <div class="card mb-3">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+                <thead>
+                    <tr>
+                        <th><a class="text-reset text-decoration-none" href="@SortUrl("fullName")">Người dùng <i class="fas fa-sm @SortIcon("fullName")"></i></a></th>
+                        <th class="d-none d-lg-table-cell">Phòng ban, chức danh</th>
+                        <th>Vai trò</th>
+                        <th>Trạng thái</th>
+                        <th class="d-none d-md-table-cell"><a class="text-reset text-decoration-none" href="@SortUrl("createdAt")">Ngày tạo <i class="fas fa-sm @SortIcon("createdAt")"></i></a></th>
+                        <th class="text-right">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var user in Model.Users)
                     {
-                        <span class="badge badge-secondary">Đã ẩn danh</span>
+                        <tr>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <span class="ms-avatar mr-3 flex-shrink-0">@Initial(user.FullName)</span>
+                                    <div class="min-w-0">
+                                        <a class="font-weight-bold text-decoration-none" asp-action="Details" asp-route-id="@user.Id">@user.FullName</a>
+                                        <div class="small text-muted text-break">@user.Email</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="d-none d-lg-table-cell small">
+                                @(user.DepartmentName ?? "—")
+                                @if (user.Position != null)
+                                {
+                                    <div class="text-muted">@user.Position</div>
+                                }
+                            </td>
+                            <td><span class="badge badge-light border">@MenuBuilder.RoleDisplayName(user.Role ?? "")</span></td>
+                            <td>
+                                @if (user.IsAnonymized == true)
+                                {
+                                    <span class="badge badge-secondary">Đã ẩn danh</span>
+                                }
+                                else if (user.IsActive == false)
+                                {
+                                    <span class="badge badge-warning">Đã vô hiệu</span>
+                                }
+                                else
+                                {
+                                    <span class="badge badge-success">Hoạt động</span>
+                                }
+                            </td>
+                            <td class="d-none d-md-table-cell small text-muted">@(user.CreatedAt?.ToLocalTime().ToString("dd/MM/yyyy") ?? "—")</td>
+                            <td class="text-right text-nowrap">
+                                <a class="btn btn-outline-secondary btn-sm" asp-action="Details" asp-route-id="@user.Id" title="Chi tiết"><i class="fas fa-eye"></i></a>
+                                @if (user.IsAnonymized != true)
+                                {
+                                    <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@user.Id" title="Sửa thông tin"><i class="fas fa-pen"></i></a>
+                                }
+                            </td>
+                        </tr>
                     }
-                    else if (user.IsActive == false)
-                    {
-                        <span class="badge badge-warning">Đã vô hiệu</span>
-                    }
-                </div>
-                <div class="small text-muted">
-                    @user.Email@(user.DepartmentName != null ? " · " + user.DepartmentName : "")@(user.Position != null ? " · " + user.Position : "")
-                </div>
-            </li>
-        }
-    </ul>
+                </tbody>
+            </table>
+        </div>
+    </div>
     <partial name="_Pagination" model="Model.Pagination" />
 }

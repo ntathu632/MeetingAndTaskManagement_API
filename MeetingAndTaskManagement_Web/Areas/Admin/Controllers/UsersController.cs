@@ -38,6 +38,9 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
 
         public async Task<IActionResult> Index([FromQuery] UserFilterViewModel filter)
         {
+            // Chỉ nhận cột và chiều sắp xếp API hỗ trợ, giá trị lạ thì dùng mặc định
+            filter.SortBy = filter.SortBy is "email" or "createdAt" ? filter.SortBy : "fullName";
+            filter.SortDir = filter.SortDir == "desc" ? "desc" : "asc";
             var query = new Dictionary<string, string?>
             {
                 ["keyword"] = filter.Keyword,
@@ -46,7 +49,8 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
                 ["isActive"] = filter.Status switch { "active" => "true", "inactive" => "false", _ => null },
                 ["page"] = Math.Max(filter.Page, 1).ToString(),
                 ["pageSize"] = PageSize.ToString(),
-                ["sortBy"] = "fullName"
+                ["sortBy"] = filter.SortBy,
+                ["sortDir"] = filter.SortDir
             };
             var url = QueryHelpers.AddQueryString("users", query.Where(p => !string.IsNullOrWhiteSpace(p.Value)).ToDictionary(p => p.Key, p => p.Value));
             var result = await _apiClient.GetAsync<PagedResultDTO<UserDTO>>(url);
@@ -56,8 +60,9 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             {
                 Filter = filter,
                 Users = result.Items,
+                TotalItems = result.TotalItems,
                 Pagination = new PaginationViewModel(result.Page, result.TotalPages, result.TotalItems, page =>
-                    Url.Action(nameof(Index), new { filter.Keyword, filter.DepartmentId, filter.Role, filter.Status, page })!),
+                    Url.Action(nameof(Index), new { filter.Keyword, filter.DepartmentId, filter.Role, filter.Status, filter.SortBy, filter.SortDir, page })!),
                 DepartmentOptions = DepartmentSelectList.FromTree(tree),
                 RoleOptions = RoleOptions()
             });
@@ -72,6 +77,18 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             }
 
             ViewBag.RoleOptions = RoleOptions();
+            // Việc người này đang nắm giữ (chỉ với tài khoản đang hoạt động); không có thì thôi, không chặn trang chi tiết
+            if (user.IsActive == true && user.IsAnonymized != true)
+            {
+                try
+                {
+                    ViewBag.OpenItems = await _apiClient.GetAsync<UserOpenItemsDTO>($"users/{id}/open-items");
+                }
+                catch (ApiException)
+                {
+                    ViewBag.OpenItems = null;
+                }
+            }
             return View(user);
         }
 
@@ -184,6 +201,36 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
         public Task<IActionResult> Activate(int id)
         {
             return RunActionAsync(id, () => _apiClient.PostAsync($"users/{id}/activate"), "Đã kích hoạt tài khoản");
+        }
+
+        // FR-USR-04: xác nhận trước khi đổi vai trò vì người này bị đăng xuất khỏi mọi thiết bị
+        [HttpGet]
+        public async Task<IActionResult> ConfirmChangeRole(int id, string? role)
+        {
+            var user = await GetUserOrNullAsync(id);
+            if (user == null || user.IsAnonymized == true)
+            {
+                return NotFound();
+            }
+
+            var options = RoleOptions();
+            if (string.IsNullOrWhiteSpace(role) || options.All(o => o.Value != role))
+            {
+                return RedirectToAction(nameof(Details), new { id });
+            }
+            if (role == user.Role)
+            {
+                TempData[AccountController.SuccessMessageKey] = "Người này đã có vai trò đó";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            return View("ConfirmRole", new UserRoleConfirmViewModel
+            {
+                UserId = id,
+                UserName = user.FullName,
+                CurrentRole = user.Role ?? string.Empty,
+                NewRole = role
+            });
         }
 
         [HttpPost]

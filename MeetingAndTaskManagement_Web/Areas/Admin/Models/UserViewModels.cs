@@ -14,6 +14,10 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Models
 
         // "true" | "false" | rỗng = tất cả
         public string? Status { get; set; }
+        // fullName | email | createdAt
+        public string SortBy { get; set; } = "fullName";
+        // asc | desc
+        public string SortDir { get; set; } = "asc";
         public int Page { get; set; } = 1;
     }
 
@@ -24,6 +28,8 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Models
         public PaginationViewModel Pagination { get; set; } = null!;
         public List<SelectListItem> DepartmentOptions { get; set; } = new();
         public List<SelectListItem> RoleOptions { get; set; } = new();
+        // Tổng số kết quả khớp bộ lọc
+        public int TotalItems { get; set; }
     }
 
     // SCR-23: form tạo / sửa tài khoản. Quy tắc kiểm tra giống API (BR-GEN-04); API vẫn kiểm tra lại
@@ -84,6 +90,15 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Models
         public string ButtonText { get; set; } = string.Empty;
         public string ButtonClass { get; set; } = "btn-danger";
         public string PostAction { get; set; } = string.Empty;
+    }
+
+    // Xác nhận đổi vai trò (SCR-23, FR-USR-04)
+    public class UserRoleConfirmViewModel
+    {
+        public int UserId { get; set; }
+        public string UserName { get; set; } = string.Empty;
+        public string CurrentRole { get; set; } = string.Empty;
+        public string NewRole { get; set; } = string.Empty;
     }
 
     // Import tài khoản từ Excel (SCR-23, FR-USR-08); Result có sau khi gửi tệp
