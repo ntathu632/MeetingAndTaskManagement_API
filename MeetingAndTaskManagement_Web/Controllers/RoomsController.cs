@@ -166,15 +166,25 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return View(model);
         }
 
+        // Nút "Đặt phòng" trên thẻ phòng mở thẳng trang form đặt phòng (không còn hiện danh sách phòng)
         [HttpGet]
-        public IActionResult Book(int roomId, DateTime? start, DateTime? end, int? capacity, string? equipmentIds)
+        public async Task<IActionResult> Book(int roomId, DateTime? start, DateTime? end, int? capacity, string? equipmentIds)
         {
-            var query = new List<KeyValuePair<string, string?>> {
-                new("RoomId", roomId.ToString()), new("Start", start?.ToString("yyyy-MM-ddTHH:mm")),
-                new("End", end?.ToString("yyyy-MM-ddTHH:mm")), new("Capacity", capacity?.ToString())
-            }.Concat((equipmentIds ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
-                .Select(value => new KeyValuePair<string, string?>("EquipmentIds", value)));
-            return Redirect(QueryHelpers.AddQueryString(Url.Action(nameof(Index))!, query));
+            var model = new RoomBookingFormViewModel { RoomId = roomId, ExpectedAttendees = capacity };
+            try
+            {
+                await FillBookingRoomAsync(model);
+            }
+            catch (ApiException exception) when (exception.Status == StatusCodes.Status404NotFound)
+            {
+                return NotFound();
+            }
+            var from = start ?? NextHalfHour(DateTime.UtcNow + VietnamOffset);
+            model.StartLocal = from;
+            model.EndLocal = end ?? from.AddHours(1);
+            model.EquipmentIds = (equipmentIds ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
+                .Select(value => int.TryParse(value, out var id) ? id : 0).Where(id => id > 0).ToList();
+            return View(model);
         }
 
         [HttpPost]
@@ -204,17 +214,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 catch (ApiException exception) when (AddBookingError(model, exception)) { }
             }
             await FillBookingRoomAsync(model);
-            var workspace = await Index(new RoomAvailabilityFormViewModel
-            {
-                RoomId = model.RoomId, Start = model.StartLocal, End = model.EndLocal,
-                Capacity = model.ExpectedAttendees, EquipmentIds = model.EquipmentIds
-            });
-            if (workspace is ViewResult { Model: RoomAvailabilityViewModel roomModel } result)
-            {
-                roomModel.Booking = model;
-                result.ViewName = "Index";
-            }
-            return workspace;
+            return View(model);
         }
 
         [HttpGet]

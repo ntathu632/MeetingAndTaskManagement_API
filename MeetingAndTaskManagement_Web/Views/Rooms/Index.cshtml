@@ -30,7 +30,7 @@
                     new("End", form.End?.ToString("yyyy-MM-ddTHH:mm")), new("Capacity", form.Capacity?.ToString()),
                     new("Location", form.Location), new("page", form.Page.ToString())
                 }.Concat(form.EquipmentIds.Select(id => new KeyValuePair<string, string?>("EquipmentIds", id.ToString())));
-                var bookUrl = Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(Url.Action("Index")!, roomQuery);
+                var bookUrl = Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(Url.Action("Book")!, roomQuery);
                     <article class="ms-room-card">
                         @if (!string.IsNullOrEmpty(room.ImageFile))
                         {
@@ -51,7 +51,7 @@
                                 </div>
                             }
                         <div class="ms-room-actions">
-                            <a class="btn btn-primary btn-sm" href="@(bookUrl + "#roomBooking")">Đặt phòng</a>
+                            <a class="btn btn-primary btn-sm" href="@bookUrl">Đặt phòng</a>
                             <a class="btn ms-btn-info btn-sm" asp-action="Schedule" asp-route-id="@room.Id" asp-route-date="@form.Start?.ToString("yyyy-MM-dd")">Xem chi tiết</a>
                         </div>
                         </div>

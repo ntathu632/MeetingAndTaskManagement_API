@@ -22,10 +22,8 @@ namespace MeetingAndTaskManagement_API.Repositories.Calendar
                 .Include(m => m.Room)
                 .Include(m => m.Participants.Where(p => p.UserId == userId))
                 .Where(m => m.StartTime < toUtc && fromUtc < m.EndTime
-                    && ((ScheduleStatuses.Contains(m.Status)
-                            && m.Participants.Any(p => p.UserId == userId && p.Response != ParticipantResponse.Declined))
-                        || (m.Status == MeetingStatus.Draft
-                            && (m.OrganizerId == userId || m.ChairId == userId || m.SecretaryId == userId))))
+                    && ScheduleStatuses.Contains(m.Status)
+                    && m.Participants.Any(p => p.UserId == userId && p.Response != ParticipantResponse.Declined))
                 .OrderBy(m => m.StartTime).ThenBy(m => m.Id)
                 .ToListAsync();
         }

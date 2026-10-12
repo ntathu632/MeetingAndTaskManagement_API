@@ -110,12 +110,11 @@ namespace MeetingAndTaskManagement_API.Tests.Services.Calendar
         }
 
         [Fact]
-        public async Task CanMove_ForTheOrganizer_NotForOrdinaryParticipants_AndDraftsShowForTheirOrganizer()
+        public async Task CanMove_ForTheOrganizer_NotForOrdinaryParticipants()
         {
             var repository = new FakeCalendarRepository();
             repository.Meetings.Add(NewMeeting(1, "Do tôi tổ chức", Vn(13, 9), Vn(13, 10), organizerId: UserId));
             repository.Meetings.Add(NewMeeting(2, "Tôi được mời", Vn(13, 11), Vn(13, 12)));
-            repository.Meetings.Add(NewMeeting(3, "Bản nháp", Vn(13, 14), Vn(13, 15), MeetingStatus.Draft, organizerId: UserId, response: null));
             repository.Meetings.Add(NewMeeting(4, "Đã kết thúc", Vn(13, 16), Vn(13, 17), MeetingStatus.Closed, organizerId: UserId));
             var service = NewService(repository);
 
@@ -123,8 +122,6 @@ namespace MeetingAndTaskManagement_API.Tests.Services.Calendar
 
             Assert.True(events.Single(e => e.Id == "m-1").CanMove);
             Assert.False(events.Single(e => e.Id == "m-2").CanMove);
-            Assert.True(events.Single(e => e.Id == "m-3").CanMove);
-            Assert.Equal(MeetingStatus.Draft, events.Single(e => e.Id == "m-3").MeetingStatus);
             Assert.False(events.Single(e => e.Id == "m-4").CanMove);
         }
 
