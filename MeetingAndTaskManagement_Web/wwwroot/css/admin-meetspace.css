@@ -203,3 +203,14 @@ input[type="date"].form-control { min-width: 10.5rem; }
 .text-warning { color: #B07A33 !important; }
 .text-success { color: #5E7E60 !important; }
 .text-danger { color: #B5473A !important; }
+
+/* ---------- Phòng họp ---------- */
+.room-card { overflow: hidden; }
+.room-card-off { opacity: 0.85; }
+.room-card-photo { width: 100%; height: 11rem; object-fit: cover; display: block; background-color: var(--ms-soft-blue); }
+.room-card-nophoto { display: flex; align-items: center; justify-content: center; color: var(--ms-dusty-blue); font-size: 2.2rem; }
+.room-pick-box { display: flex; align-items: center; justify-content: center; flex-direction: column; height: 6.5rem; border: 2px solid var(--ms-line); border-radius: var(--ms-radius-sm); overflow: hidden; cursor: pointer; background-color: var(--ms-surface); color: var(--ms-muted); }
+.room-pick-box img { width: 100%; height: 100%; object-fit: cover; }
+.room-pick:hover .room-pick-box { border-color: var(--ms-caramel); }
+.room-pick input:checked + .room-pick-box { border-color: var(--ms-primary); box-shadow: 0 0 0 0.2rem rgba(113, 152, 184, 0.35); }
+.room-pick input:focus + .room-pick-box { border-color: var(--ms-dusty-blue); }

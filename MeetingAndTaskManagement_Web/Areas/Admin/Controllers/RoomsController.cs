@@ -25,10 +25,12 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
         };
 
         private readonly ApiClient _apiClient;
+        private readonly IWebHostEnvironment _environment;
 
-        public RoomsController(ApiClient apiClient)
+        public RoomsController(ApiClient apiClient, IWebHostEnvironment environment)
         {
             _apiClient = apiClient;
+            _environment = environment;
         }
 
         public async Task<IActionResult> Index([FromQuery] RoomFilterViewModel filter)
@@ -48,6 +50,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             {
                 Filter = filter,
                 Rooms = result.Items,
+                TotalItems = result.TotalItems,
                 Pagination = new PaginationViewModel(result.Page, result.TotalPages, result.TotalItems, page =>
                     Url.Action(nameof(Index), new { filter.Keyword, filter.Status, page })!)
             });
@@ -98,6 +101,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
                 Name = room.Name,
                 Location = room.Location,
                 Capacity = room.Capacity,
+                ImageFile = room.ImageFile,
                 SelectedEquipmentIds = room.Equipment.Select(e => e.Id).ToList()
             };
             await FillEquipmentOptionsAsync(model);
@@ -233,6 +237,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
                 Name = model.Name,
                 Location = model.Location,
                 Capacity = model.Capacity ?? 0,
+                ImageFile = model.ImageFile,
                 EquipmentIds = model.SelectedEquipmentIds
             };
         }
@@ -245,6 +250,17 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
                 .Where(e => e.IsActive || model.SelectedEquipmentIds.Contains(e.Id))
                 .Select(e => new EquipmentOption { Id = e.Id, Name = e.Name, IsActive = e.IsActive })
                 .ToList();
+            // Ảnh có sẵn trong thư mục images/rooms của Web; nếu phòng đang dùng ảnh đã bị xóa khỏi thư mục thì vẫn giữ trong danh sách để không mất lựa chọn
+            var imageFolder = Path.Combine(_environment.WebRootPath, "images", "rooms");
+            model.ImageOptions = Directory.Exists(imageFolder)
+                ? Directory.EnumerateFiles(imageFolder).Select(Path.GetFileName).OfType<string>()
+                    .Where(name => new[] { ".webp", ".png", ".jpg", ".jpeg" }.Contains(Path.GetExtension(name).ToLowerInvariant()))
+                    .OrderBy(name => name).ToList()
+                : new List<string>();
+            if (!string.IsNullOrEmpty(model.ImageFile) && !model.ImageOptions.Contains(model.ImageFile))
+            {
+                model.ImageOptions.Add(model.ImageFile);
+            }
         }
     }
 }

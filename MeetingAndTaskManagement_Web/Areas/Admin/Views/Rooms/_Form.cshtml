@@ -7,27 +7,53 @@
     <input asp-for="Name" class="form-control" maxlength="100" autocomplete="off" />
     <span asp-validation-for="Name" class="text-danger"></span>
 </div>
-<div class="mb-3">
-    <label asp-for="Location" class="form-label"></label>
-    <input asp-for="Location" class="form-control" maxlength="200" autocomplete="off" />
-    <span asp-validation-for="Location" class="text-danger"></span>
-    <div class="form-text">Ví dụ: Tầng 2, khu B.</div>
+<div class="row">
+    <div class="col-md-8 mb-3">
+        <label asp-for="Location" class="form-label"></label>
+        <input asp-for="Location" class="form-control" maxlength="200" autocomplete="off" />
+        <span asp-validation-for="Location" class="text-danger"></span>
+        <div class="form-text">Ví dụ: Tầng 2, khu B.</div>
+    </div>
+    <div class="col-md-4 mb-3">
+        <label asp-for="Capacity" class="form-label"></label>
+        <input asp-for="Capacity" type="number" inputmode="numeric" min="1" max="500" class="form-control" />
+        <span asp-validation-for="Capacity" class="text-danger"></span>
+        <div class="form-text">Từ 1 đến 500 người.</div>
+    </div>
 </div>
-<div class="mb-3">
-    <label asp-for="Capacity" class="form-label"></label>
-    <input asp-for="Capacity" type="number" inputmode="numeric" min="1" max="500" class="form-control" />
-    <span asp-validation-for="Capacity" class="text-danger"></span>
-    <div class="form-text">Từ 1 đến 500 người.</div>
-</div>
+
 <fieldset class="mb-3">
-    <legend class="form-label fs-6">Thiết bị</legend>
+    <legend class="form-label h6">Ảnh phòng</legend>
+    <div class="row">
+        <div class="col-6 col-md-4 mb-2">
+            <label class="room-pick d-block mb-0">
+                <input type="radio" name="ImageFile" value="" class="sr-only" checked="@string.IsNullOrEmpty(Model.ImageFile)" />
+                <span class="room-pick-box room-pick-none"><i class="fas fa-ban"></i><span class="small">Không có ảnh</span></span>
+            </label>
+        </div>
+        @foreach (var image in Model.ImageOptions)
+        {
+            <div class="col-6 col-md-4 mb-2">
+                <label class="room-pick d-block mb-0">
+                    <input type="radio" name="ImageFile" value="@image" class="sr-only" checked="@(Model.ImageFile == image)" />
+                    <span class="room-pick-box"><img src="~/images/rooms/@image" alt="@image" loading="lazy" /></span>
+                </label>
+            </div>
+        }
+    </div>
+    <span asp-validation-for="ImageFile" class="text-danger"></span>
+    <div class="form-text">Ảnh hiện ở trang chủ và danh sách phòng. Thêm ảnh mới bằng cách chép tệp vào thư mục <code>wwwroot/images/rooms</code>.</div>
+</fieldset>
+
+<fieldset class="mb-4">
+    <legend class="form-label h6">Thiết bị</legend>
     @if (Model.EquipmentOptions.Count == 0)
     {
         <p class="small text-muted mb-0">Chưa có thiết bị nào trong danh mục.</p>
     }
     else
     {
-        <div class="row g-2">
+        <div class="row">
             @foreach (var option in Model.EquipmentOptions)
             {
                 <div class="col-12 col-sm-6">
@@ -47,6 +73,7 @@
         </div>
     }
 </fieldset>
+
 <div class="d-flex flex-column flex-sm-row gap-2">
     <button type="submit" class="btn btn-primary">Lưu</button>
     <a class="btn btn-outline-secondary" asp-action="Index">Hủy</a>

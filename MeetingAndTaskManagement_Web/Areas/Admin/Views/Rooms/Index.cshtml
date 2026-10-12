@@ -3,76 +3,102 @@
     ViewData["Title"] = "Quản lý phòng họp";
 }
 
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-    <h1 class="h4 mb-0">Phòng họp</h1>
-    <a class="btn btn-primary" asp-action="Create">Thêm phòng họp</a>
+<div class="d-sm-flex align-items-center justify-content-between mb-4">
+    <div>
+        <h1 class="h3 mb-1">Phòng họp</h1>
+        <p class="text-muted mb-0">@Model.TotalItems phòng khớp bộ lọc</p>
+    </div>
+    <a class="btn btn-primary mt-3 mt-sm-0" asp-action="Create"><i class="fas fa-plus fa-sm mr-1"></i>Thêm phòng họp</a>
 </div>
 
-<form method="get" asp-action="Index" class="row g-2 mb-3">
-    <div class="col-12 col-md-6">
-        <label for="Keyword" class="sr-only">Từ khóa</label>
-        <input id="Keyword" name="Keyword" value="@Model.Filter.Keyword" class="form-control" placeholder="Tìm theo tên hoặc vị trí" />
+<div class="card mb-4">
+    <div class="card-body py-3">
+        <form method="get" asp-action="Index" class="row g-2">
+            <div class="col-12 col-md-6">
+                <label for="Keyword" class="sr-only">Từ khóa</label>
+                <input id="Keyword" name="Keyword" value="@Model.Filter.Keyword" class="form-control" placeholder="Tìm theo tên hoặc vị trí" />
+            </div>
+            <div class="col-8 col-md-4">
+                <label for="Status" class="sr-only">Trạng thái</label>
+                <select id="Status" name="Status" class="custom-select">
+                    <option value="" selected="@(string.IsNullOrEmpty(Model.Filter.Status))">Mọi trạng thái</option>
+                    <option value="active" selected="@(Model.Filter.Status == "active")">Đang hoạt động</option>
+                    <option value="inactive" selected="@(Model.Filter.Status == "inactive")">Ngừng hoạt động</option>
+                </select>
+            </div>
+            <div class="col-4 col-md-2 d-grid">
+                <button type="submit" class="btn btn-outline-primary" aria-label="Lọc"><i class="fas fa-filter"></i></button>
+            </div>
+        </form>
     </div>
-    <div class="col-6 col-md-4">
-        <label for="Status" class="sr-only">Trạng thái</label>
-        <select id="Status" name="Status" class="custom-select">
-            <option value="" selected="@(string.IsNullOrEmpty(Model.Filter.Status))">Mọi trạng thái</option>
-            <option value="active" selected="@(Model.Filter.Status == "active")">Đang hoạt động</option>
-            <option value="inactive" selected="@(Model.Filter.Status == "inactive")">Ngừng hoạt động</option>
-        </select>
-    </div>
-    <div class="col-6 col-md-2 d-grid">
-        <button type="submit" class="btn btn-outline-primary">Lọc</button>
-    </div>
-</form>
+</div>
 
 @if (Model.Rooms.Count == 0)
 {
-    <p class="text-muted">Không có phòng họp nào khớp bộ lọc.</p>
+    <div class="card"><div class="card-body text-center text-muted py-5">Không có phòng họp nào khớp bộ lọc.</div></div>
 }
 else
 {
-    <ul class="list-group">
+    <div class="row">
         @foreach (var room in Model.Rooms)
         {
-            <li class="list-group-item">
-                <div class="d-flex flex-wrap align-items-center gap-2">
-                    <span class="fw-semibold">@room.Name</span>
-                    <span class="badge badge-light border">@room.Capacity chỗ</span>
-                    @if (!room.IsActive)
+            <div class="col-md-6 col-xl-4 mb-4">
+                <div class="card h-100 room-card @(room.IsActive ? "" : "room-card-off")">
+                    @if (!string.IsNullOrEmpty(room.ImageFile))
                     {
-                        <span class="badge badge-warning">Ngừng hoạt động</span>
-                    }
-                </div>
-                @if (!string.IsNullOrEmpty(room.Location))
-                {
-                    <div class="small text-muted">@room.Location</div>
-                }
-                @if (room.Equipment.Count > 0)
-                {
-                    <div class="d-flex flex-wrap gap-1 mt-2">
-                        @foreach (var item in room.Equipment)
-                        {
-                            <span class="badge @(item.IsActive ? "badge-secondary" : "badge-light text-muted border")">@item.Name</span>
-                        }
-                    </div>
-                }
-                <div class="d-flex flex-wrap gap-2 mt-2">
-                    <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@room.Id">Sửa</a>
-                    @if (room.IsActive)
-                    {
-                        <a class="btn btn-outline-warning btn-sm" asp-action="ConfirmDeactivate" asp-route-id="@room.Id">Ngừng hoạt động</a>
+                        <img class="room-card-photo" src="~/images/rooms/@room.ImageFile" alt="Phòng họp @room.Name" loading="lazy" />
                     }
                     else
                     {
-                        <form asp-action="Activate" asp-route-id="@room.Id" method="post" class="d-inline">
-                            <button type="submit" class="btn btn-outline-success btn-sm">Kích hoạt</button>
-                        </form>
+                        <div class="room-card-photo room-card-nophoto"><i class="fas fa-door-open"></i></div>
                     }
-                    <a class="btn btn-outline-danger btn-sm" asp-action="Delete" asp-route-id="@room.Id">Xóa</a>
+                    <div class="card-body">
+                        <div class="d-flex align-items-start justify-content-between">
+                            <h2 class="h5 mb-1">@room.Name</h2>
+                            @if (room.IsActive)
+                            {
+                                <span class="badge badge-success">Hoạt động</span>
+                            }
+                            else
+                            {
+                                <span class="badge badge-warning">Ngừng hoạt động</span>
+                            }
+                        </div>
+                        <div class="small text-muted mb-2">
+                            <i class="fas fa-map-marker-alt fa-fw mr-1"></i>@(string.IsNullOrEmpty(room.Location) ? "Chưa có vị trí" : room.Location)
+                            <span class="ml-2"><i class="fas fa-users fa-fw mr-1"></i>@room.Capacity chỗ</span>
+                        </div>
+                        @if (room.Equipment.Count > 0)
+                        {
+                            <div>
+                                @foreach (var item in room.Equipment)
+                                {
+                                    <span class="badge @(item.IsActive ? "badge-light border" : "badge-light text-muted border") mr-1 mb-1">@item.Name</span>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="small text-muted">Chưa gán thiết bị</div>
+                        }
+                    </div>
+                    <div class="card-footer bg-transparent d-flex flex-wrap" style="gap: .5rem">
+                        <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@room.Id"><i class="fas fa-pen fa-sm mr-1"></i>Sửa</a>
+                        @if (room.IsActive)
+                        {
+                            <a class="btn btn-outline-warning btn-sm" asp-action="ConfirmDeactivate" asp-route-id="@room.Id"><i class="fas fa-pause fa-sm mr-1"></i>Ngừng hoạt động</a>
+                        }
+                        else
+                        {
+                            <form asp-action="Activate" asp-route-id="@room.Id" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-outline-success btn-sm"><i class="fas fa-play fa-sm mr-1"></i>Kích hoạt</button>
+                            </form>
+                        }
+                        <a class="btn btn-outline-danger btn-sm ml-auto" asp-action="Delete" asp-route-id="@room.Id" title="Xóa phòng"><i class="fas fa-trash"></i></a>
+                    </div>
                 </div>
-            </li>
+            </div>
         }
-    </ul>
+    </div>
     <partial name="_Pagination" model="Model.Pagination" />
 }

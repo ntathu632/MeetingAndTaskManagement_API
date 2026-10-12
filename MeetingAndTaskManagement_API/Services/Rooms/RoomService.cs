@@ -158,6 +158,7 @@ namespace MeetingAndTaskManagement_API.Services.Rooms
                 Name = request.Name,
                 Location = request.Location,
                 Capacity = request.Capacity,
+                ImageFile = request.ImageFile,
                 RoomEquipments = equipmentIds.Select(id => new RoomEquipment { EquipmentId = id }).ToList()
             };
             _roomRepository.Add(room);
@@ -180,6 +181,7 @@ namespace MeetingAndTaskManagement_API.Services.Rooms
             room.Name = request.Name;
             room.Location = request.Location;
             room.Capacity = request.Capacity;
+            room.ImageFile = request.ImageFile;
 
             foreach (var removed in room.RoomEquipments.Where(re => !equipmentIds.Contains(re.EquipmentId)).ToList())
             {

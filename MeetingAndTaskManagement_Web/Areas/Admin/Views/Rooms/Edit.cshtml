@@ -3,13 +3,17 @@
     ViewData["Title"] = "Sửa phòng họp";
 }
 
-<h1 class="h4 mb-3">Sửa phòng họp</h1>
+<h1 class="h3 mb-4">Sửa phòng họp</h1>
 
 <div class="row">
-    <div class="col-lg-6">
-        <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
-            <partial name="_Form" model="Model" />
-        </form>
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-body">
+                <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+                    <partial name="_Form" model="Model" />
+                </form>
+            </div>
+        </div>
     </div>
 </div>
 

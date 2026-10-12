@@ -3,16 +3,20 @@
     ViewData["Title"] = Model.Heading;
 }
 
-<h1 class="h4 mb-3">@Model.Heading</h1>
+<h1 class="h3 mb-4">@Model.Heading</h1>
 
 <div class="row">
     <div class="col-lg-6">
-        <p>Phòng họp: <strong>@Model.RoomName</strong></p>
-        <p class="text-muted">@Model.Message</p>
+        <div class="card">
+            <div class="card-body">
+                <p class="mb-2">Phòng họp: <strong>@Model.RoomName</strong></p>
+                <p class="text-muted">@Model.Message</p>
 
-        <form asp-action="@Model.PostAction" asp-route-id="@Model.RoomId" method="post" class="d-flex flex-column flex-sm-row gap-2">
-            <button type="submit" class="btn @Model.ButtonClass">@Model.ButtonText</button>
-            <a class="btn btn-outline-secondary" asp-action="Index">Hủy</a>
-        </form>
+                <form asp-action="@Model.PostAction" asp-route-id="@Model.RoomId" method="post" class="d-flex flex-column flex-sm-row gap-2">
+                    <button type="submit" class="btn @Model.ButtonClass">@Model.ButtonText</button>
+                    <a class="btn btn-outline-secondary" asp-action="Index">Hủy</a>
+                </form>
+            </div>
+        </div>
     </div>
 </div>

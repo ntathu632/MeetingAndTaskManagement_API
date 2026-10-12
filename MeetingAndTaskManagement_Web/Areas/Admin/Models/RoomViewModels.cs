@@ -18,6 +18,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Models
         public RoomFilterViewModel Filter { get; set; } = new();
         public List<RoomDTO> Rooms { get; set; } = new();
         public PaginationViewModel Pagination { get; set; } = null!;
+        public int TotalItems { get; set; }
     }
 
     // Một ô tick thiết bị trên form; IsActive = false chỉ xuất hiện khi phòng đã được gán thiết bị đó từ trước (BR-ROOM-03)
@@ -47,10 +48,16 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Models
         [Display(Name = "Sức chứa (người)")]
         public int? Capacity { get; set; }
 
+        // Tên tệp ảnh trong images/rooms; bỏ trống là phòng không có ảnh
+        [Display(Name = "Ảnh phòng")]
+        public string? ImageFile { get; set; }
+
         public List<int> SelectedEquipmentIds { get; set; } = new();
 
         // Dữ liệu cho các ô tick, không đến từ form
         public List<EquipmentOption> EquipmentOptions { get; set; } = new();
+        // Các tệp ảnh có sẵn trong images/rooms
+        public List<string> ImageOptions { get; set; } = new();
     }
 
     public class RoomActionConfirmViewModel
