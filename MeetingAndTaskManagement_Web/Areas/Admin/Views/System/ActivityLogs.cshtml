@@ -3,82 +3,157 @@
 @{
     ViewData["Title"] = "Nhật ký hoạt động";
     var filter = Model.Filter;
+    var hasFilter = filter.UserId != null || !string.IsNullOrEmpty(filter.Action) || !string.IsNullOrEmpty(filter.AdminOverride) || filter.From != null || filter.To != null;
+
+    // Màu nhãn theo loại hành động: tạo, kích hoạt → xanh lá; xóa, vô hiệu, hủy, thất bại → đỏ; Admin ngoài vai trò → vàng; còn lại trung tính
+    string ActionBadge(string action)
+    {
+        if (action == "ADMIN_OVERRIDE") return "badge-warning";
+        if (action.EndsWith("_FAILED") || action.EndsWith("_DELETED") || action.EndsWith("_DEACTIVATED") || action.EndsWith("_CANCELLED") || action.EndsWith("_ANONYMIZED")) return "badge-danger";
+        if (action.EndsWith("_CREATED") || action.EndsWith("_ACTIVATED") || action.EndsWith("_PUBLISHED") || action == "LOGIN") return "badge-success";
+        return "badge-secondary";
+    }
+
+    // Liên kết tới đối tượng trong khu quản trị (chỉ các loại có trang quản trị)
+    string? EntityUrl(string? type, int? id) => (type, id) switch
+    {
+        ("User", not null) => Url.Action("Details", "Users", new { area = "Admin", id }),
+        ("Department", not null) => Url.Action("Details", "Departments", new { area = "Admin", id }),
+        ("Room", not null) => Url.Action("Edit", "Rooms", new { area = "Admin", id }),
+        _ => null
+    };
 }
 
-<h1 class="h4 mb-3">Nhật ký hoạt động</h1>
+<div class="d-sm-flex align-items-center justify-content-between mb-4">
+    <div>
+        <h1 class="h3 mb-1">Nhật ký hoạt động</h1>
+        <p class="text-muted mb-0">@Model.Pagination.TotalItems bản ghi@(hasFilter ? " khớp bộ lọc" : "") · chỉ xem, không sửa hoặc xóa được</p>
+    </div>
+    @if (hasFilter)
+    {
+        <a class="btn btn-outline-secondary mt-3 mt-sm-0" asp-action="ActivityLogs"><i class="fas fa-times fa-sm mr-1"></i>Xóa bộ lọc</a>
+    }
+</div>
 
-<form method="get" asp-action="ActivityLogs" class="row g-2 mb-3">
-    <div class="col-12 col-md-6 col-lg-3">
-        <label for="UserId" class="sr-only">Người thực hiện</label>
-        <select id="UserId" name="UserId" class="custom-select">
-            <option value="">Mọi người dùng</option>
-            @foreach (var option in Model.UserOptions)
-            {
-                <option value="@option.Value" selected="@(filter.UserId?.ToString() == option.Value)">@option.Text</option>
-            }
-        </select>
+<div class="card mb-4">
+    <div class="card-body py-3">
+        <form method="get" asp-action="ActivityLogs" class="row g-2">
+            <div class="col-12 col-md-6 col-lg-3">
+                <label for="UserId" class="sr-only">Người thực hiện</label>
+                <select id="UserId" name="UserId" class="custom-select">
+                    <option value="">Mọi người dùng</option>
+                    @foreach (var option in Model.UserOptions)
+                    {
+                        <option value="@option.Value" selected="@(filter.UserId?.ToString() == option.Value)">@option.Text</option>
+                    }
+                </select>
+            </div>
+            <div class="col-12 col-md-6 col-lg-3">
+                <label for="Action" class="sr-only">Hành động</label>
+                <select id="Action" name="Action" class="custom-select">
+                    <option value="">Mọi hành động</option>
+                    @foreach (var option in Model.ActionOptions)
+                    {
+                        <option value="@option.Value" selected="@(filter.Action == option.Value)">@option.Text</option>
+                    }
+                </select>
+            </div>
+            <div class="col-12 col-md-6 col-lg-3">
+                <label for="AdminOverride" class="sr-only">Thao tác ngoài vai trò</label>
+                <select id="AdminOverride" name="AdminOverride" class="custom-select">
+                    <option value="" selected="@(string.IsNullOrEmpty(filter.AdminOverride))">Mọi thao tác</option>
+                    <option value="true" selected="@(filter.AdminOverride == "true")">Chỉ Admin thao tác ngoài vai trò</option>
+                    <option value="false" selected="@(filter.AdminOverride == "false")">Không gồm Admin ngoài vai trò</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-3 col-lg-3">
+                <div class="input-group">
+                    <label for="From" class="sr-only">Từ ngày</label>
+                    <input id="From" name="From" type="date" value="@filter.From?.ToString("yyyy-MM-dd")" class="form-control" aria-label="Từ ngày" title="Từ ngày" />
+                </div>
+            </div>
+            <div class="col-6 col-md-3 col-lg-3">
+                <label for="To" class="sr-only">Đến ngày</label>
+                <input id="To" name="To" type="date" value="@filter.To?.ToString("yyyy-MM-dd")" class="form-control" aria-label="Đến ngày" title="Đến ngày" />
+            </div>
+            <div class="col-12 col-lg-2 d-grid">
+                <button type="submit" class="btn btn-outline-primary"><i class="fas fa-filter fa-sm mr-1"></i>Lọc</button>
+            </div>
+        </form>
     </div>
-    <div class="col-12 col-md-6 col-lg-3">
-        <label for="Action" class="sr-only">Hành động</label>
-        <select id="Action" name="Action" class="custom-select">
-            <option value="">Mọi hành động</option>
-            @foreach (var option in Model.ActionOptions)
-            {
-                <option value="@option.Value" selected="@(filter.Action == option.Value)">@option.Text</option>
-            }
-        </select>
-    </div>
-    <div class="col-12 col-md-6 col-lg-3">
-        <label for="AdminOverride" class="sr-only">Thao tác ngoài vai trò</label>
-        <select id="AdminOverride" name="AdminOverride" class="custom-select">
-            <option value="" selected="@(string.IsNullOrEmpty(filter.AdminOverride))">Mọi thao tác</option>
-            <option value="true" selected="@(filter.AdminOverride == "true")">Chỉ Admin thao tác ngoài vai trò</option>
-            <option value="false" selected="@(filter.AdminOverride == "false")">Không gồm Admin ngoài vai trò</option>
-        </select>
-    </div>
-    <div class="col-6 col-md-3 col-lg-1">
-        <label for="From" class="sr-only">Từ ngày</label>
-        <input id="From" name="From" type="date" value="@filter.From?.ToString("yyyy-MM-dd")" class="form-control" aria-label="Từ ngày" />
-    </div>
-    <div class="col-6 col-md-3 col-lg-1">
-        <label for="To" class="sr-only">Đến ngày</label>
-        <input id="To" name="To" type="date" value="@filter.To?.ToString("yyyy-MM-dd")" class="form-control" aria-label="Đến ngày" />
-    </div>
-    <div class="col-12 col-lg-1 d-grid">
-        <button type="submit" class="btn btn-outline-primary">Lọc</button>
-    </div>
-</form>
+</div>
 
 @if (Model.Logs.Count == 0)
 {
-    <p class="text-muted">Không có bản ghi nào khớp bộ lọc.</p>
+    <div class="card"><div class="card-body text-center text-muted py-5">Không có bản ghi nào khớp bộ lọc.</div></div>
 }
 else
 {
-    <ul class="list-group">
-        @foreach (var log in Model.Logs)
-        {
-            <li class="list-group-item">
-                <div class="d-flex flex-wrap align-items-center gap-2">
-                    <span class="fw-semibold">@ActivityLabels.Action(log.Action)</span>
-                    @if (log.IsAdminOverride)
+    <div class="card mb-3">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 small">
+                <thead>
+                    <tr>
+                        <th class="text-nowrap">Thời gian</th>
+                        <th>Người thực hiện</th>
+                        <th>Hành động</th>
+                        <th class="d-none d-md-table-cell">Đối tượng</th>
+                        <th class="d-none d-lg-table-cell">Chi tiết</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var log in Model.Logs)
                     {
-                        <span class="badge badge-warning">Admin ngoài vai trò</span>
+                        var entityUrl = EntityUrl(log.EntityType, log.EntityId);
+                        <tr>
+                            <td class="text-nowrap">
+                                <div class="font-weight-bold">@VietnamTime.Time(log.CreatedAt)</div>
+                                <div class="text-muted">@VietnamTime.Date(log.CreatedAt)</div>
+                            </td>
+                            <td>
+                                @if (log.UserId != null)
+                                {
+                                    <a asp-controller="System" asp-action="ActivityLogs" asp-route-UserId="@log.UserId" title="Lọc nhật ký theo người này">@(log.UserName ?? "Không xác định")</a>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">@(log.UserName ?? "Không xác định")</span>
+                                }
+                                @if (!string.IsNullOrEmpty(log.IpAddress))
+                                {
+                                    <div class="text-muted">@log.IpAddress</div>
+                                }
+                            </td>
+                            <td>
+                                <span class="badge @ActionBadge(log.Action)">@ActivityLabels.Action(log.Action)</span>
+                                @if (log.IsAdminOverride)
+                                {
+                                    <div class="mt-1"><span class="badge badge-warning">Admin ngoài vai trò</span></div>
+                                }
+                            </td>
+                            <td class="d-none d-md-table-cell">
+                                @if (log.EntityType != null)
+                                {
+                                    @if (entityUrl != null)
+                                    {
+                                        <a href="@entityUrl">@ActivityLabels.Entity(log.EntityType) #@log.EntityId</a>
+                                    }
+                                    else
+                                    {
+                                        <span>@ActivityLabels.Entity(log.EntityType)@(log.EntityId != null ? " #" + log.EntityId : "")</span>
+                                    }
+                                }
+                                else
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                            </td>
+                            <td class="d-none d-lg-table-cell text-break">@(string.IsNullOrWhiteSpace(log.Detail) ? "—" : log.Detail)</td>
+                        </tr>
                     }
-                </div>
-                <div class="small text-muted mt-1">
-                    @VietnamTime.Date(log.CreatedAt) @VietnamTime.Time(log.CreatedAt) · @(log.UserName ?? "Không xác định")@(string.IsNullOrEmpty(log.IpAddress) ? "" : " · " + log.IpAddress)
-                </div>
-                @if (log.EntityType != null)
-                {
-                    <div class="small text-muted">@ActivityLabels.Entity(log.EntityType) @(log.EntityId != null ? "#" + log.EntityId : "")</div>
-                }
-                @if (!string.IsNullOrWhiteSpace(log.Detail))
-                {
-                    <div class="small text-break mt-1">@log.Detail</div>
-                }
-            </li>
-        }
-    </ul>
+                </tbody>
+            </table>
+        </div>
+    </div>
     <partial name="_Pagination" model="Model.Pagination" />
 }
