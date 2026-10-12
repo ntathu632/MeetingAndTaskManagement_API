@@ -104,6 +104,11 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Models
     // Import tài khoản từ Excel (SCR-23, FR-USR-08); Result có sau khi gửi tệp
     public class UserImportViewModel
     {
+        // Bước 1: danh sách xem trước, tệp đang chờ xác nhận được giữ trong bộ nhớ máy chủ theo PreviewToken
+        public UserImportPreviewDTO? Preview { get; set; }
+        public string? PreviewToken { get; set; }
+        public string? FileName { get; set; }
+        // Bước 2: kết quả sau khi xác nhận
         public UserImportResultDTO? Result { get; set; }
     }
 

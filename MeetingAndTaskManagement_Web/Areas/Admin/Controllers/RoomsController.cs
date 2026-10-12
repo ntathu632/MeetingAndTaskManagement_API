@@ -16,7 +16,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
     [Authorize(Roles = "Admin")]
     public class RoomsController : Controller
     {
-        private const int PageSize = 20;
+        private const int PageSize = 10;
 
         // Mã lỗi nghiệp vụ -> trường trên form
         private static readonly Dictionary<string, string> FormFieldByCode = new()

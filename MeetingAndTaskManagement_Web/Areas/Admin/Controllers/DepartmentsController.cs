@@ -1,6 +1,7 @@
 using MeetingAndTaskManagement_Contracts.DTO;
 using MeetingAndTaskManagement_Contracts.DTO.Users;
 using MeetingAndTaskManagement_Contracts.Errors;
+using MeetingAndTaskManagement_Web.Models;
 using MeetingAndTaskManagement_Web.ApiClients;
 using MeetingAndTaskManagement_Web.Areas.Admin.Models;
 using MeetingAndTaskManagement_Web.Controllers;
@@ -35,15 +36,18 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             var tree = await _apiClient.GetAsync<List<DepartmentTreeNodeDTO>>("departments");
             // Số người đang hoạt động của từng phòng ban (thành viên trực tiếp), đếm bằng lọc theo phòng ban của API
             var counts = new Dictionary<int, int>();
-            foreach (var node in Flatten(tree))
+            var totalDepartments = Flatten(tree).Count;
+            var (roots, pagination) = ListPaging.Slice(tree, Request);
+            foreach (var node in Flatten(roots))
             {
                 var result = await _apiClient.GetAsync<PagedResultDTO<UserDTO>>($"users?pageSize=1&isActive=true&departmentId={node.Id}");
                 counts[node.Id] = result.TotalItems;
             }
 
             ViewBag.MemberCounts = counts;
-            ViewBag.TotalDepartments = counts.Count;
-            return View(tree);
+            ViewBag.TotalDepartments = totalDepartments;
+            ViewBag.Pagination = pagination;
+            return View(roots);
         }
 
         public async Task<IActionResult> Details(int id)
@@ -54,7 +58,11 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
                 return NotFound();
             }
 
-            ViewBag.Members = await _apiClient.GetAsync<List<DepartmentMemberDTO>>($"departments/{id}/members");
+            var members = await _apiClient.GetAsync<List<DepartmentMemberDTO>>($"departments/{id}/members");
+            ViewBag.Members = members;
+            var (pagedMembers, memberPagination) = ListPaging.Slice(members, Request, "memberPage");
+            ViewBag.PagedMembers = pagedMembers;
+            ViewBag.MemberPagination = memberPagination;
             ViewBag.Children = FindNode(await _apiClient.GetAsync<List<DepartmentTreeNodeDTO>>("departments"), id)?.Children ?? new List<DepartmentTreeNodeDTO>();
             return View(department);
         }

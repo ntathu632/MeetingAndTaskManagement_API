@@ -18,9 +18,9 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
     [Authorize(Roles = "Admin")]
     public class SystemController : Controller
     {
-        private const int PageSize = 20;
+        private const int PageSize = 10;
         // API tối đa 100 người dùng một trang; đủ cho danh sách chọn người thực hiện của nhóm nhỏ
-        private const int UserOptionCount = 100;
+
 
         private readonly ApiClient _apiClient;
 
@@ -58,11 +58,46 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return View(model);
         }
 
+        // Đường dẫn tới một trang của nhật ký, giữ mọi bộ lọc. Không dùng Url.Action với "Action" vì trùng khóa định tuyến "action"
+        private string ActivityLogsUrl(ActivityLogFilterViewModel filter, int page)
+        {
+            var query = new Dictionary<string, string?>
+            {
+                ["UserId"] = filter.UserId?.ToString(),
+                ["Search"] = filter.Search,
+                ["DepartmentId"] = filter.DepartmentId?.ToString(),
+                ["Action"] = filter.Action,
+                ["AdminOverride"] = filter.AdminOverride,
+                ["From"] = filter.From?.ToString("yyyy-MM-dd"),
+                ["To"] = filter.To?.ToString("yyyy-MM-dd"),
+                ["page"] = page.ToString()
+            };
+            return QueryHelpers.AddQueryString(Url.Action(nameof(ActivityLogs))!,
+                query.Where(p => !string.IsNullOrWhiteSpace(p.Value)).ToDictionary(p => p.Key, p => p.Value));
+        }
+
+        // Gợi ý người dùng khi gõ ở ô tìm kiếm của nhật ký (tối đa 8 người, kèm phòng ban để phân biệt)
+        [HttpGet]
+        public async Task<IActionResult> UserSuggestions(string? term)
+        {
+            term = term?.Trim();
+            if (string.IsNullOrEmpty(term) || term.Length > 100)
+            {
+                return Json(Array.Empty<object>());
+            }
+
+            var url = QueryHelpers.AddQueryString("users", new Dictionary<string, string?> { ["keyword"] = term, ["pageSize"] = "8", ["sortBy"] = "fullName" });
+            var result = await _apiClient.GetAsync<PagedResultDTO<UserDTO>>(url);
+            return Json(result.Items.Select(u => new { id = u.Id, name = u.FullName, department = u.DepartmentName, email = u.Email }));
+        }
+
         public async Task<IActionResult> ActivityLogs([FromQuery] ActivityLogFilterViewModel filter)
         {
             var query = new Dictionary<string, string?>
             {
                 ["userId"] = filter.UserId?.ToString(),
+                ["search"] = filter.Search?.Trim(),
+                ["departmentId"] = filter.DepartmentId?.ToString(),
                 ["action"] = filter.Action,
                 ["adminOverride"] = filter.AdminOverride,
                 ["from"] = filter.From?.ToString("yyyy-MM-dd"),
@@ -74,16 +109,29 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
                 query.Where(p => !string.IsNullOrWhiteSpace(p.Value)).ToDictionary(p => p.Key, p => p.Value));
             var result = await _apiClient.GetAsync<PagedResultDTO<ActivityLogDTO>>(url);
 
-            var users = await _apiClient.GetAsync<PagedResultDTO<UserDTO>>($"users?pageSize={UserOptionCount}&sortBy=fullName");
+            UserDTO? selectedUser = null;
+            if (filter.UserId != null)
+            {
+                try
+                {
+                    selectedUser = await _apiClient.GetAsync<UserDTO>($"users/{filter.UserId}");
+                }
+                catch (ApiException exception) when (exception.Status == StatusCodes.Status404NotFound)
+                {
+                    // Người đã bị xóa khỏi hệ thống: vẫn lọc theo mã, chỉ không có tên để hiển thị
+                }
+            }
+
+            var departments = await _apiClient.GetAsync<List<DepartmentTreeNodeDTO>>("departments");
 
             return View(new ActivityLogListViewModel
             {
                 Filter = filter,
+                DepartmentOptions = DepartmentSelectList.FromTree(departments),
                 Logs = result.Items,
-                UserOptions = users.Items.Select(u => new SelectListItem(u.FullName, u.Id.ToString())).ToList(),
+                SelectedUser = selectedUser,
                 ActionOptions = ActivityActions.All.Select(a => new SelectListItem(ActivityLabels.Action(a), a)).ToList(),
-                Pagination = new PaginationViewModel(result.Page, result.TotalPages, result.TotalItems, page =>
-                    Url.Action(nameof(ActivityLogs), new { filter.UserId, filter.Action, filter.AdminOverride, filter.From, filter.To, page })!)
+                Pagination = new PaginationViewModel(result.Page, result.TotalPages, result.TotalItems, page => ActivityLogsUrl(filter, page))
             });
         }
     }

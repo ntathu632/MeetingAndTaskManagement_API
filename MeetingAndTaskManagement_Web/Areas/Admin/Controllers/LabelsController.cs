@@ -1,5 +1,6 @@
 using MeetingAndTaskManagement_Contracts.DTO.Labels;
 using MeetingAndTaskManagement_Contracts.Errors;
+using MeetingAndTaskManagement_Web.Models;
 using MeetingAndTaskManagement_Web.ApiClients;
 using MeetingAndTaskManagement_Web.Areas.Admin.Models;
 using MeetingAndTaskManagement_Web.Controllers;
@@ -28,7 +29,9 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
 
         public async Task<IActionResult> Index()
         {
-            return View(await _apiClient.GetAsync<List<LabelDTO>>("labels"));
+            var (items, pagination) = ListPaging.Slice(await _apiClient.GetAsync<List<LabelDTO>>("labels"), Request);
+            ViewBag.Pagination = pagination;
+            return View(items);
         }
 
         [HttpGet]

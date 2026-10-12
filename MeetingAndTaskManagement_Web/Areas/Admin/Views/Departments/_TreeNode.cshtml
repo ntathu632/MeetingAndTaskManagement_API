@@ -11,6 +11,7 @@
             <a class="font-weight-bold text-decoration-none" asp-action="Details" asp-route-id="@Model.Id">@Model.Name</a>
             <span class="badge badge-secondary ml-1">@Model.Code</span>
             <div class="small text-muted">
+                @* Tạm ẩn trưởng phòng (thống nhất ngày 13/10/2026)
                 @if (Model.ManagerName != null)
                 {
                     <span><i class="fas fa-user-tie fa-sm mr-1"></i>@Model.ManagerName</span>
@@ -19,7 +20,8 @@
                 {
                     <span class="text-warning"><i class="fas fa-exclamation-circle fa-sm mr-1"></i>Chưa có trưởng phòng</span>
                 }
-                <span class="ml-2"><i class="fas fa-users fa-sm mr-1"></i>@memberCount người</span>
+                *@
+                <span><i class="fas fa-users fa-sm mr-1"></i>@memberCount người</span>
                 @if (Model.Children.Count > 0)
                 {
                     <span class="ml-2"><i class="fas fa-sitemap fa-sm mr-1"></i>@Model.Children.Count phòng ban con</span>

@@ -11,7 +11,9 @@ using MeetingAndTaskManagement_Web.Navigation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.AspNetCore.WebUtilities;
+using System.Security.Claims;
 
 namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
 {
@@ -20,7 +22,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
     [Authorize(Roles = "Admin")]
     public class UsersController : Controller
     {
-        private const int PageSize = 20;
+        private const int PageSize = 10;
 
         // Mã lỗi nghiệp vụ -> trường trên form
         private static readonly Dictionary<string, string> FormFieldByCode = new()
@@ -29,12 +31,22 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             [ErrorCodes.DepartmentRequired] = nameof(UserFormViewModel.DepartmentId)
         };
 
-        private readonly ApiClient _apiClient;
+        // Tệp import đang chờ Admin xác nhận được giữ ngắn hạn trong bộ nhớ, không ghi ra đĩa
+        private const string ImportCachePrefix = "user-import:";
+        private static readonly TimeSpan ImportCacheLifetime = TimeSpan.FromMinutes(30);
 
-        public UsersController(ApiClient apiClient)
+        private readonly ApiClient _apiClient;
+        private readonly IMemoryCache _cache;
+
+        public UsersController(ApiClient apiClient, IMemoryCache cache)
         {
             _apiClient = apiClient;
+            _cache = cache;
         }
+
+        private sealed record PendingImport(string Owner, string FileName, string ContentType, byte[] Content);
+
+        private string CurrentOwner() => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.Identity?.Name ?? string.Empty;
 
         public async Task<IActionResult> Index([FromQuery] UserFilterViewModel filter)
         {
@@ -46,7 +58,8 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
                 ["keyword"] = filter.Keyword,
                 ["departmentId"] = filter.DepartmentId?.ToString(),
                 ["role"] = filter.Role,
-                ["isActive"] = filter.Status switch { "active" => "true", "inactive" => "false", _ => null },
+                ["isActive"] = filter.Status switch { "active" => "true", "inactive" => "false", "pending" => "true", _ => null },
+                ["mustChangePassword"] = filter.Status == "pending" ? "true" : null,
                 ["page"] = Math.Max(filter.Page, 1).ToString(),
                 ["pageSize"] = PageSize.ToString(),
                 ["sortBy"] = filter.SortBy,
@@ -245,7 +258,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
         public Task<IActionResult> ConfirmDeactivate(int id)
         {
             return ConfirmAsync(id, nameof(Deactivate), "Vô hiệu hóa tài khoản", "Vô hiệu hóa", "btn-danger",
-                "Người này sẽ bị đăng xuất khỏi mọi thiết bị và không đăng nhập được nữa. Nếu là trưởng phòng, vị trí trưởng phòng sẽ được bỏ trống. Có thể kích hoạt lại sau.");
+                "Người này sẽ bị đăng xuất khỏi mọi thiết bị và không đăng nhập được nữa. Có thể kích hoạt lại sau.");
         }
 
         [HttpPost]
@@ -253,6 +266,23 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
         public Task<IActionResult> Deactivate(int id)
         {
             return RunActionAsync(id, () => _apiClient.PostAsync($"users/{id}/deactivate"), "Đã vô hiệu hóa tài khoản");
+        }
+
+        // Xuất Excel danh sách người dùng theo bộ lọc đang xem, mỗi phòng ban một sheet
+        [HttpGet]
+        public async Task<IActionResult> Export([FromQuery] UserFilterViewModel filter)
+        {
+            var query = new Dictionary<string, string?>
+            {
+                ["keyword"] = filter.Keyword,
+                ["departmentId"] = filter.DepartmentId?.ToString(),
+                ["role"] = filter.Role,
+                ["isActive"] = filter.Status switch { "active" => "true", "inactive" => "false", "pending" => "true", _ => null },
+                ["mustChangePassword"] = filter.Status == "pending" ? "true" : null
+            };
+            var url = QueryHelpers.AddQueryString("users/export", query.Where(p => !string.IsNullOrWhiteSpace(p.Value)).ToDictionary(p => p.Key, p => p.Value));
+            var file = await _apiClient.DownloadFileAsync(url);
+            return File(file.Content, file.ContentType, file.FileName);
         }
 
         // FR-USR-08: import tài khoản từ Excel
@@ -277,8 +307,13 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             {
                 using var buffer = new MemoryStream();
                 await file.CopyToAsync(buffer);
-                model.Result = await _apiClient.PostFileAsync<UserImportResultDTO>("users/import", new Dictionary<string, string>(),
-                    "file", file.FileName, file.ContentType, buffer.ToArray());
+                var content = buffer.ToArray();
+                // Bước 1: chỉ đọc và kiểm tra, chưa tạo tài khoản nào
+                model.Preview = await _apiClient.PostFileAsync<UserImportPreviewDTO>("users/import/preview", new Dictionary<string, string>(),
+                    "file", file.FileName, file.ContentType, content);
+                model.FileName = file.FileName;
+                model.PreviewToken = Guid.NewGuid().ToString("N");
+                _cache.Set(ImportCachePrefix + model.PreviewToken, new PendingImport(CurrentOwner(), file.FileName, file.ContentType, content), ImportCacheLifetime);
             }
             catch (ApiException exception) when (IsBusinessError(exception))
             {
@@ -286,6 +321,33 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             }
 
             return View(model);
+        }
+
+        // Bước 2: Admin xác nhận, tạo tài khoản từ chính tệp đã xem trước (API kiểm tra lại từng dòng)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ImportConfirm(string? token)
+        {
+            var model = new UserImportViewModel();
+            var key = ImportCachePrefix + token;
+            if (string.IsNullOrEmpty(token) || !_cache.TryGetValue(key, out PendingImport? pending) || pending == null || pending.Owner != CurrentOwner())
+            {
+                ModelState.AddModelError(string.Empty, "Phiên xem trước đã hết hạn, vui lòng chọn lại tệp");
+                return View(nameof(Import), model);
+            }
+
+            try
+            {
+                model.Result = await _apiClient.PostFileAsync<UserImportResultDTO>("users/import", new Dictionary<string, string>(),
+                    "file", pending.FileName, pending.ContentType, pending.Content);
+                _cache.Remove(key);
+            }
+            catch (ApiException exception) when (IsBusinessError(exception))
+            {
+                ModelState.AddModelError(string.Empty, exception.Problem.Detail ?? exception.Problem.Title);
+            }
+
+            return View(nameof(Import), model);
         }
 
         // FR-USR-07: xem việc còn tồn và chọn người nhận trước khi vô hiệu hóa

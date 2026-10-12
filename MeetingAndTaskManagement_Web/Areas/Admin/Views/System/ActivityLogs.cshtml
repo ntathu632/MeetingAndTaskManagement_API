@@ -3,7 +3,18 @@
 @{
     ViewData["Title"] = "Nhật ký hoạt động";
     var filter = Model.Filter;
-    var hasFilter = filter.UserId != null || !string.IsNullOrEmpty(filter.Action) || !string.IsNullOrEmpty(filter.AdminOverride) || filter.From != null || filter.To != null;
+    // Đường dẫn bỏ lọc theo người (giữ các bộ lọc khác)
+    var clearUserUrl = Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(Url.Action("ActivityLogs")!,
+        new Dictionary<string, string?>
+        {
+            ["Search"] = filter.Search,
+            ["DepartmentId"] = filter.DepartmentId?.ToString(),
+            ["Action"] = filter.Action,
+            ["AdminOverride"] = filter.AdminOverride,
+            ["From"] = filter.From?.ToString("yyyy-MM-dd"),
+            ["To"] = filter.To?.ToString("yyyy-MM-dd")
+        }.Where(p => !string.IsNullOrWhiteSpace(p.Value)).ToDictionary(p => p.Key, p => p.Value));
+    var hasFilter = filter.UserId != null || !string.IsNullOrWhiteSpace(filter.Search) || filter.DepartmentId != null || !string.IsNullOrEmpty(filter.Action) || !string.IsNullOrEmpty(filter.AdminOverride) || filter.From != null || filter.To != null;
 
     // Màu nhãn theo loại hành động: tạo, kích hoạt → xanh lá; xóa, vô hiệu, hủy, thất bại → đỏ; Admin ngoài vai trò → vàng; còn lại trung tính
     string ActionBadge(string action)
@@ -27,7 +38,6 @@
 <div class="d-sm-flex align-items-center justify-content-between mb-4">
     <div>
         <h1 class="h3 mb-1">Nhật ký hoạt động</h1>
-        <p class="text-muted mb-0">@Model.Pagination.TotalItems bản ghi@(hasFilter ? " khớp bộ lọc" : "") · chỉ xem, không sửa hoặc xóa được</p>
     </div>
     @if (hasFilter)
     {
@@ -38,13 +48,34 @@
 <div class="card mb-4">
     <div class="card-body py-3">
         <form method="get" asp-action="ActivityLogs" class="row g-2">
+            @if (filter.UserId != null)
+            {
+                <div class="col-12">
+                    <input type="hidden" name="UserId" value="@filter.UserId" />
+                    <span class="badge badge-light border py-2 px-3">
+                        <i class="fas fa-user fa-sm mr-1 text-primary"></i>@(Model.SelectedUser?.FullName ?? $"Người dùng #{filter.UserId}")@(string.IsNullOrEmpty(Model.SelectedUser?.DepartmentName) ? "" : " · " + Model.SelectedUser!.DepartmentName)
+                        <a class="ml-2 text-muted" href="@clearUserUrl" title="Bỏ lọc theo người này"><i class="fas fa-times"></i></a>
+                    </span>
+                </div>
+            }
             <div class="col-12 col-md-6 col-lg-3">
-                <label for="UserId" class="sr-only">Người thực hiện</label>
-                <select id="UserId" name="UserId" class="custom-select">
-                    <option value="">Mọi người dùng</option>
-                    @foreach (var option in Model.UserOptions)
+                <label for="Search" class="sr-only">Tìm người dùng</label>
+                <div class="position-relative">
+                    <div class="input-group">
+                        <div class="input-group-prepend"><span class="input-group-text"><i class="fas fa-search fa-sm"></i></span></div>
+                        <input id="Search" name="Search" type="search" value="@filter.Search" maxlength="100" autocomplete="off" class="form-control" placeholder="Tìm người dùng theo tên hoặc email" />
+                    </div>
+                    <div id="user-suggest" class="dropdown-menu w-100" style="max-height: 20rem; overflow-y: auto"></div>
+                </div>
+            </div>
+            <div class="col-12 col-md-6 col-lg-3">
+                <label for="DepartmentId" class="sr-only">Phòng ban</label>
+                <select id="DepartmentId" name="DepartmentId" class="custom-select">
+                    <option value="">Mọi phòng ban</option>
+                    <option value="0" selected="@(filter.DepartmentId == 0)">Quản trị viên (không thuộc phòng ban)</option>
+                    @foreach (var option in Model.DepartmentOptions)
                     {
-                        <option value="@option.Value" selected="@(filter.UserId?.ToString() == option.Value)">@option.Text</option>
+                        <option value="@option.Value" selected="@(filter.DepartmentId?.ToString() == option.Value)">@option.Text</option>
                     }
                 </select>
             </div>
@@ -119,6 +150,10 @@ else
                                 {
                                     <span class="text-muted">@(log.UserName ?? "Không xác định")</span>
                                 }
+                                @if (!string.IsNullOrEmpty(log.UserDepartment))
+                                {
+                                    <div class="text-muted">@log.UserDepartment</div>
+                                }
                                 @if (!string.IsNullOrEmpty(log.IpAddress))
                                 {
                                     <div class="text-muted">@log.IpAddress</div>
@@ -156,4 +191,82 @@ else
         </div>
     </div>
     <partial name="_Pagination" model="Model.Pagination" />
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            // Đổi phòng ban, hành động hoặc loại thao tác thì lọc ngay, không cần bấm Lọc
+            ['DepartmentId', 'Action', 'AdminOverride'].forEach(function (id) {
+                var select = document.getElementById(id);
+                if (select) { select.addEventListener('change', function () { select.form.submit(); }); }
+            });
+
+            var input = document.getElementById('Search');
+            var box = document.getElementById('user-suggest');
+            if (!input || !box) { return; }
+            var url = '@Url.Action("UserSuggestions", "System", new { area = "Admin" })';
+            var timer = null, controller = null;
+
+            function hide() { box.classList.remove('show'); box.innerHTML = ''; }
+
+            // Chọn một người: lọc nhật ký theo đúng người đó (UserId), bỏ ô tìm kiếm chữ
+            function choose(user) {
+                var form = input.form;
+                var hidden = form.querySelector('input[name="UserId"]');
+                if (!hidden) {
+                    hidden = document.createElement('input');
+                    hidden.type = 'hidden';
+                    hidden.name = 'UserId';
+                    form.appendChild(hidden);
+                }
+                hidden.value = user.id;
+                input.value = '';
+                form.submit();
+            }
+
+            function render(users) {
+                box.innerHTML = '';
+                if (!users.length) {
+                    var empty = document.createElement('span');
+                    empty.className = 'dropdown-item-text text-muted small';
+                    empty.textContent = 'Không có người dùng phù hợp';
+                    box.appendChild(empty);
+                } else {
+                    users.forEach(function (user) {
+                        var item = document.createElement('button');
+                        item.type = 'button';
+                        item.className = 'dropdown-item';
+                        var name = document.createElement('div');
+                        name.className = 'font-weight-bold';
+                        name.textContent = user.name;
+                        var meta = document.createElement('div');
+                        meta.className = 'small text-muted';
+                        meta.textContent = (user.department ? user.department + ' · ' : '') + user.email;
+                        item.appendChild(name);
+                        item.appendChild(meta);
+                        item.addEventListener('click', function () { choose(user); });
+                        box.appendChild(item);
+                    });
+                }
+                box.classList.add('show');
+            }
+
+            input.addEventListener('input', function () {
+                clearTimeout(timer);
+                var term = input.value.trim();
+                if (!term) { hide(); return; }
+                timer = setTimeout(function () {
+                    if (controller) { controller.abort(); }
+                    controller = new AbortController();
+                    fetch(url + '?term=' + encodeURIComponent(term), { signal: controller.signal, headers: { 'Accept': 'application/json' } })
+                        .then(function (response) { return response.ok ? response.json() : []; })
+                        .then(render)
+                        .catch(function () { });
+                }, 250);
+            });
+            input.addEventListener('keydown', function (event) { if (event.key === 'Escape') { hide(); } });
+            document.addEventListener('click', function (event) { if (event.target !== input && !box.contains(event.target)) { hide(); } });
+        })();
+    </script>
 }

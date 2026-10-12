@@ -2,66 +2,134 @@
 @{
     ViewData["Title"] = "Import người dùng";
     var result = Model.Result;
+    var preview = Model.Preview;
 }
 
 <div class="d-sm-flex align-items-center justify-content-between mb-4">
-    <div>
-        <h1 class="h3 mb-1">Import người dùng từ Excel</h1>
-        <p class="text-muted mb-0">Tạo nhiều tài khoản cùng lúc từ một tệp .xlsx.</p>
+    <h1 class="h3 mb-0">Import người dùng từ Excel</h1>
+    <div class="mt-3 mt-sm-0">
+        <a class="btn btn-outline-primary" href="~/templates/mau_import_nguoi_dung.xlsx" download><i class="fas fa-file-excel fa-sm mr-1"></i>Tải tệp mẫu</a>
+        <a class="btn btn-outline-secondary" asp-action="Index"><i class="fas fa-arrow-left fa-sm mr-1"></i>Về danh sách</a>
     </div>
-    <a class="btn btn-outline-secondary mt-3 mt-sm-0" asp-action="Index"><i class="fas fa-arrow-left fa-sm mr-1"></i>Về danh sách</a>
 </div>
 
 <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
 
-<div class="row">
-    <div class="col-lg-7 mb-4">
-        <div class="card h-100">
-            <div class="card-header py-3"><i class="fas fa-file-upload mr-2 text-primary"></i>Chọn tệp</div>
-            <div class="card-body">
-                <form asp-action="Import" method="post" enctype="multipart/form-data">
-                    <label for="file" class="small text-muted mb-1">Tệp Excel (.xlsx, tối đa 10 MB, tối đa 500 dòng)</label>
-                    <input id="file" name="file" type="file" accept=".xlsx" class="form-control-file mb-3" required />
-                    <button type="submit" class="btn btn-primary"><i class="fas fa-upload fa-sm mr-1"></i>Import</button>
-                </form>
-                <hr />
-                <p class="small text-muted mb-0">Mỗi dòng hợp lệ được tạo như thêm tài khoản thường: hệ thống tạo mật khẩu tạm và gửi email. Dòng lỗi được liệt kê kèm lý do, không ảnh hưởng các dòng khác.</p>
-            </div>
+@if (result == null && preview == null)
+{
+    @* Bước 1: chọn tệp *@
+    <div class="card mb-4">
+        <div class="card-header py-3"><i class="fas fa-file-upload mr-2 text-primary"></i>Chọn tệp Excel</div>
+        <div class="card-body">
+            <form asp-action="Import" method="post" enctype="multipart/form-data">
+                <div class="input-group">
+                    <div class="custom-file">
+                        <input id="file" name="file" type="file" accept=".xlsx" class="custom-file-input" required />
+                        <label class="custom-file-label" for="file" data-empty="Chưa chọn tệp (.xlsx, tối đa 10 MB, 500 dòng)">Chưa chọn tệp (.xlsx, tối đa 10 MB, 500 dòng)</label>
+                    </div>
+                    <div class="input-group-append">
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-eye fa-sm mr-1"></i>Xem trước</button>
+                    </div>
+                </div>
+            </form>
         </div>
     </div>
-    <div class="col-lg-5 mb-4">
-        <div class="card h-100">
-            <div class="card-header py-3"><i class="fas fa-table mr-2 text-primary"></i>Cấu trúc tệp</div>
+}
+
+@if (preview != null)
+{
+    @* Bước 2: xem trước, chưa tạo tài khoản nào *@
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <div class="card ms-stat-card sage h-100"><div class="card-body">
+                <div class="ms-stat-label mb-1">Hợp lệ</div>
+                <div class="ms-stat-value">@preview.ValidCount</div>
+                <div class="small text-muted">tài khoản sẽ được tạo</div>
+            </div></div>
+        </div>
+        <div class="col-md-6 mb-3">
+            <div class="card ms-stat-card brown h-100"><div class="card-body">
+                <div class="ms-stat-label mb-1">Dòng lỗi</div>
+                <div class="ms-stat-value @(preview.InvalidCount > 0 ? "text-danger" : "")">@preview.InvalidCount</div>
+                <div class="small text-muted">@(preview.InvalidCount == 0 ? "Tất cả các dòng đều hợp lệ" : "Sẽ bị bỏ qua khi import")</div>
+            </div></div>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header py-3 d-flex flex-wrap align-items-center justify-content-between">
+            <span><i class="fas fa-list mr-2 text-primary"></i>Danh sách xem trước @(string.IsNullOrEmpty(Model.FileName) ? "" : "· " + Model.FileName)</span>
+        </div>
+        @if (preview.Rows.Count == 0)
+        {
+            <div class="card-body text-muted">Tệp không có dòng dữ liệu nào (dữ liệu bắt đầu từ dòng 2).</div>
+        }
+        else
+        {
             <div class="table-responsive">
-                <table class="table table-sm mb-0 small">
-                    <thead><tr><th style="width: 3rem">Cột</th><th>Nội dung</th></tr></thead>
+                <table class="table table-hover mb-0 small">
+                    <thead>
+                        <tr>
+                            <th style="width: 3.5rem">Dòng</th>
+                            <th>Họ tên</th>
+                            <th>Email</th>
+                            <th>Số điện thoại</th>
+                            <th>Chức danh</th>
+                            <th>Phòng ban</th>
+                            <th>Vai trò</th>
+                            <th>Trạng thái</th>
+                        </tr>
+                    </thead>
                     <tbody>
-                        <tr><td>A</td><td>Họ tên</td></tr>
-                        <tr><td>B</td><td>Email</td></tr>
-                        <tr><td>C</td><td>Số điện thoại <span class="text-muted">(có thể trống)</span></td></tr>
-                        <tr><td>D</td><td>Chức danh <span class="text-muted">(có thể trống)</span></td></tr>
-                        <tr><td>E</td><td>Mã phòng ban <span class="text-muted">(KT, KD, BGD… bắt buộc với Quản lý, Nhân viên)</span></td></tr>
-                        <tr><td>F</td><td>Vai trò <span class="text-muted">(Admin, Manager hoặc Member)</span></td></tr>
+                        @foreach (var row in preview.Rows)
+                        {
+                            <tr class="@(row.Error != null ? "table-danger" : "")">
+                                <td>@row.Row</td>
+                                <td>@row.FullName</td>
+                                <td class="text-break">@row.Email</td>
+                                <td>@(string.IsNullOrEmpty(row.PhoneNumber) ? "—" : row.PhoneNumber)</td>
+                                <td>@(string.IsNullOrEmpty(row.Position) ? "—" : row.Position)</td>
+                                <td>@(row.DepartmentName ?? row.DepartmentCode ?? "—")</td>
+                                <td>@MenuBuilder.RoleDisplayName(row.Role)</td>
+                                <td>
+                                    @if (row.Error == null)
+                                    {
+                                        <span class="badge badge-success">Hợp lệ</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge badge-danger">Lỗi</span>
+                                        <div class="text-danger mt-1">@row.Error</div>
+                                    }
+                                </td>
+                            </tr>
+                        }
                     </tbody>
                 </table>
             </div>
-            <div class="card-footer small text-muted bg-transparent">Dòng 1 là tiêu đề, dữ liệu bắt đầu từ dòng 2.</div>
+        }
+        <div class="card-footer bg-transparent d-flex flex-wrap align-items-center justify-content-between">
+            <a class="btn btn-outline-secondary mb-2 mb-sm-0" asp-action="Import"><i class="fas fa-undo fa-sm mr-1"></i>Chọn tệp khác</a>
+            <form asp-action="ImportConfirm" method="post">
+                <input type="hidden" name="token" value="@Model.PreviewToken" />
+                <button type="submit" class="btn btn-primary" disabled="@(preview.ValidCount == 0)"><i class="fas fa-check fa-sm mr-1"></i>Xác nhận import @preview.ValidCount tài khoản</button>
+            </form>
         </div>
     </div>
-</div>
+}
 
 @if (result != null)
 {
     <div class="row">
-        <div class="col-md-6 mb-4">
-            <div class="card ms-stat-card sage h-100 py-2"><div class="card-body">
+        <div class="col-md-6 mb-3">
+            <div class="card ms-stat-card sage h-100"><div class="card-body">
                 <div class="ms-stat-label mb-1">Đã tạo</div>
                 <div class="ms-stat-value">@result.CreatedCount</div>
                 <div class="small text-muted">tài khoản mới</div>
             </div></div>
         </div>
-        <div class="col-md-6 mb-4">
-            <div class="card ms-stat-card brown h-100 py-2"><div class="card-body">
+        <div class="col-md-6 mb-3">
+            <div class="card ms-stat-card brown h-100"><div class="card-body">
                 <div class="ms-stat-label mb-1">Dòng lỗi</div>
                 <div class="ms-stat-value @(result.FailedCount > 0 ? "text-danger" : "")">@result.FailedCount</div>
                 <div class="small text-muted">@(result.FailedCount == 0 ? "Tất cả các dòng đều hợp lệ" : "Xem lý do bên dưới")</div>
@@ -120,4 +188,19 @@
             <div class="card-footer small text-muted bg-transparent">Mật khẩu tạm chỉ hiện một lần ở trang này; người dùng phải đổi mật khẩu ở lần đăng nhập đầu. Dòng "Chưa gửi" cần chuyển mật khẩu cho người dùng theo cách khác.</div>
         </div>
     }
+
+    <a class="btn btn-outline-primary mb-4" asp-action="Import"><i class="fas fa-file-upload fa-sm mr-1"></i>Import tệp khác</a>
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            var input = document.getElementById('file');
+            if (!input) { return; }
+            var label = input.nextElementSibling;
+            input.addEventListener('change', function () {
+                label.textContent = input.files.length ? input.files[0].name : label.getAttribute('data-empty');
+            });
+        })();
+    </script>
 }

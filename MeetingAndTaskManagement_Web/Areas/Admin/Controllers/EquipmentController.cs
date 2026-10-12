@@ -1,6 +1,7 @@
 using MeetingAndTaskManagement_Contracts.DTO;
 using MeetingAndTaskManagement_Contracts.DTO.Rooms;
 using MeetingAndTaskManagement_Contracts.Errors;
+using MeetingAndTaskManagement_Web.Models;
 using MeetingAndTaskManagement_Web.ApiClients;
 using MeetingAndTaskManagement_Web.Areas.Admin.Models;
 using MeetingAndTaskManagement_Web.Controllers;
@@ -32,7 +33,9 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
         {
             var equipment = await _apiClient.GetAsync<List<EquipmentDTO>>("equipment?includeInactive=true");
             ViewBag.RoomsByEquipment = await GetRoomsByEquipmentAsync();
-            return View(equipment);
+            var (items, pagination) = ListPaging.Slice(equipment, Request);
+            ViewBag.Pagination = pagination;
+            return View(items);
         }
 
         // Thiết bị -> danh sách phòng đang gán (RoomDTO.Equipment gồm cả thiết bị đã ngừng dùng nếu phòng gán từ trước)

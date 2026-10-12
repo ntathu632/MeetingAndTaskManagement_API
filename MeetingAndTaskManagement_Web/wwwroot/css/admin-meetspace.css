@@ -121,9 +121,6 @@ label, .col-form-label { font-weight: 500; color: var(--ms-navy); }
 .sidebar .nav-item.active .nav-link { background-color: var(--ms-soft-blue); color: var(--ms-primary); font-weight: 600; }
 .sidebar .nav-item.active .nav-link i { color: var(--ms-primary); }
 .sidebar .nav-item .nav-link.disabled { color: var(--ms-muted); opacity: 0.6; pointer-events: none; }
-.sidebar #sidebarToggle { background-color: var(--ms-beige); }
-.sidebar #sidebarToggle::after { color: var(--ms-brown); }
-.sidebar.toggled .nav-item .nav-link { margin: 0.1rem 0; padding: 0.75rem 1rem; }
 
 /* ---------- Thanh trên ---------- */
 .topbar { background-color: var(--ms-cream) !important; border-bottom: 1px solid var(--ms-line); box-shadow: none !important; }
@@ -139,8 +136,9 @@ label, .col-form-label { font-weight: 500; color: var(--ms-navy); }
 .ms-stat-card.caramel { border-left-color: var(--ms-caramel) !important; }
 .ms-stat-card.brown { border-left-color: var(--ms-brown) !important; }
 .ms-stat-label { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ms-primary); }
-.ms-stat-value { font-family: var(--ms-font-head); font-weight: 800; font-size: 1.8rem; color: var(--ms-brown); }
-.ms-stat-icon { font-size: 2rem; color: var(--ms-beige); }
+.ms-stat-card .card-body { padding: 0.7rem 1rem; }
+.ms-stat-value { font-family: var(--ms-font-head); font-weight: 800; font-size: 1.45rem; line-height: 1.2; color: var(--ms-brown); }
+.ms-stat-icon { font-size: 1.6rem; color: var(--ms-beige); }
 
 /* ---------- Chân trang ---------- */
 footer.sticky-footer { background-color: transparent; border-top: 1px solid var(--ms-line); }
@@ -237,7 +235,14 @@ html, body { height: 100%; }
 @media (min-width: 768px) {
   .sidebar { width: 17rem !important; }
   .sidebar .nav-item .nav-link { width: auto; }
-  .sidebar.toggled { width: 6.5rem !important; }
-  .sidebar.toggled .nav-item .nav-link { width: auto; }
 }
 .temp-password { font-family: SFMono-Regular, Consolas, monospace; font-size: 1.3rem; letter-spacing: 0.05em; color: var(--ms-brown); background-color: var(--ms-cream); }
+
+/* Tổng quan: thẻ hoạt động theo người dùng cao bằng cột biểu đồ bên cạnh, danh sách cuộn nếu thiếu chỗ */
+.ms-chart-box { position: relative; height: 15rem; }
+.ms-activity-list { max-height: 28rem; overflow-y: auto; }
+@media (min-width: 992px) {
+  .ms-activity-col { position: relative; min-height: 24rem; }
+  .ms-activity-col > .ms-activity-card { position: absolute; top: 0; bottom: 0; left: 15px; right: 15px; display: flex; flex-direction: column; }
+  .ms-activity-card .ms-activity-list { flex: 1 1 auto; min-height: 0; max-height: none; }
+}

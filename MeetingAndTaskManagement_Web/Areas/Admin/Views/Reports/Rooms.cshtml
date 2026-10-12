@@ -11,14 +11,13 @@
 
 <div class="mb-4">
     <h1 class="h3 mb-1">Báo cáo sử dụng phòng họp</h1>
-    <p class="text-muted mb-0">
-        Tỷ lệ sử dụng = tổng thời lượng các cuộc họp (Đã lên lịch, Đang họp, Đã kết thúc) ÷ giờ làm việc trong khoảng ngày
-        (@ReportLabels.Hours(Model.Report.WorkdayHours) mỗi ngày × @Model.Report.WorkingDays ngày làm việc theo
-        <a asp-controller="System" asp-action="Settings">cấu hình hệ thống</a>). Có thể vượt 100% nếu họp ngoài giờ làm việc.
-    </p>
 </div>
 
 <partial name="~/Areas/Admin/Views/Reports/_Filter.cshtml" model="(Model.From, Model.To)" />
+
+@{
+    var (pageRows, pagination) = MeetingAndTaskManagement_Web.Models.ListPaging.Slice(rows, Context.Request);
+}
 
 @if (rows.Count == 0)
 {
@@ -71,7 +70,7 @@ else
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var row in rows)
+                    @foreach (var row in pageRows)
                     {
                         <tr>
                             <td class="text-break font-weight-bold">@row.RoomName</td>
@@ -92,4 +91,5 @@ else
             </table>
         </div>
     </div>
+    <partial name="_Pagination" model="pagination" />
 }

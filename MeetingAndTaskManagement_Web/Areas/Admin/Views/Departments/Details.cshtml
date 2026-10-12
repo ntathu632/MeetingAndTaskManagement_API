@@ -2,6 +2,8 @@
 @{
     ViewData["Title"] = Model.Name;
     var members = (List<DepartmentMemberDTO>)ViewBag.Members;
+    var pagedMembers = (List<DepartmentMemberDTO>)ViewBag.PagedMembers;
+    var memberPagination = (MeetingAndTaskManagement_Web.Models.PaginationViewModel)ViewBag.MemberPagination;
     var children = (List<DepartmentTreeNodeDTO>)ViewBag.Children;
     var activeMembers = members.Count(m => m.IsActive);
     string Initial(string name) => name.Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault()?[..1].ToUpperInvariant() ?? "?";
@@ -39,6 +41,7 @@
                             <span>— (cấp cao nhất)</span>
                         }
                     </dd>
+                    @* Tạm ẩn trưởng phòng (thống nhất ngày 13/10/2026)
                     <dt class="col-sm-5">Trưởng phòng</dt>
                     <dd class="col-sm-7">
                         @if (Model.ManagerId != null)
@@ -50,6 +53,7 @@
                             <span class="text-warning">Chưa chỉ định</span>
                         }
                     </dd>
+                    *@
                     <dt class="col-sm-5">Thành viên</dt>
                     <dd class="col-sm-7">@activeMembers đang hoạt động@(members.Count > activeMembers ? $" · {members.Count - activeMembers} đã vô hiệu" : "")</dd>
                     <dt class="col-sm-5">Mô tả</dt>
@@ -92,16 +96,18 @@
             else
             {
                 <ul class="list-group list-group-flush">
-                    @foreach (var member in members)
+                    @foreach (var member in pagedMembers)
                     {
                         <li class="list-group-item d-flex align-items-center">
                             <span class="ms-avatar mr-3 flex-shrink-0">@Initial(member.FullName)</span>
                             <div class="min-w-0 mr-auto">
                                 <a class="font-weight-bold text-decoration-none" asp-controller="Users" asp-action="Details" asp-route-id="@member.Id">@member.FullName</a>
+                                @* Tạm ẩn nhãn trưởng phòng (thống nhất ngày 13/10/2026)
                                 @if (member.Id == Model.ManagerId)
                                 {
                                     <span class="badge badge-primary ml-1">Trưởng phòng</span>
                                 }
+                                *@
                                 @if (!member.IsActive)
                                 {
                                     <span class="badge badge-warning ml-1">Đã vô hiệu</span>
@@ -111,6 +117,7 @@
                         </li>
                     }
                 </ul>
+                <div class="px-3 pb-3"><partial name="_Pagination" model="memberPagination" /></div>
             }
         </div>
     </div>

@@ -6,15 +6,14 @@
 
 <div class="mb-4">
     <h1 class="h3 mb-1">Cấu hình hệ thống</h1>
-    <p class="text-muted mb-0">Giờ làm việc, ngày làm việc và thời gian nhắc họp mặc định.</p>
 </div>
 
-<div class="row">
-    <div class="col-lg-7 mb-4">
-        <form asp-action="Settings" method="post">
-            <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+<form asp-action="Settings" method="post">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
 
-            <div class="card mb-4">
+    <div class="row">
+        <div class="col-lg-4 mb-4">
+            <div class="card h-100">
                 <div class="card-header py-3"><i class="fas fa-clock mr-2 text-primary"></i>Giờ làm việc</div>
                 <div class="card-body">
                     <div class="row">
@@ -32,8 +31,10 @@
                     <div class="small text-muted">Mỗi ngày làm việc tính <strong id="hours-per-day">—</strong> giờ.</div>
                 </div>
             </div>
+        </div>
 
-            <div class="card mb-4">
+        <div class="col-lg-4 mb-4">
+            <div class="card h-100">
                 <div class="card-header py-3"><i class="fas fa-calendar-week mr-2 text-primary"></i>Ngày làm việc trong tuần</div>
                 <div class="card-body">
                     <div class="btn-group-toggle d-flex flex-wrap" data-toggle="buttons" style="gap: .5rem">
@@ -49,8 +50,10 @@
                     <div class="small text-muted mt-2">Đang chọn <strong id="days-count">—</strong> ngày mỗi tuần.</div>
                 </div>
             </div>
+        </div>
 
-            <div class="card mb-4">
+        <div class="col-lg-4 mb-4">
+            <div class="card h-100">
                 <div class="card-header py-3"><i class="fas fa-bell mr-2 text-primary"></i>Nhắc họp mặc định</div>
                 <div class="card-body">
                     <label asp-for="DefaultReminderMinutes" class="form-label">Nhắc trước khi họp (cho tài khoản mới)</label>
@@ -63,23 +66,11 @@
                     <span asp-validation-for="DefaultReminderMinutes" class="text-danger"></span>
                 </div>
             </div>
-
-            <button type="submit" class="btn btn-primary"><i class="fas fa-save fa-sm mr-1"></i>Lưu cấu hình</button>
-        </form>
-    </div>
-
-    <div class="col-lg-5 mb-4">
-        <div class="card">
-            <div class="card-header py-3"><i class="fas fa-info-circle mr-2 text-primary"></i>Cấu hình này dùng ở đâu</div>
-            <ul class="list-group list-group-flush small">
-                <li class="list-group-item"><strong>Báo cáo sử dụng phòng:</strong> giờ khả dụng của phòng = giờ mỗi ngày × số ngày làm việc trong khoảng đã chọn.</li>
-                <li class="list-group-item"><strong>Tài khoản mới:</strong> thời gian nhắc họp ban đầu lấy theo giá trị mặc định.</li>
-                <li class="list-group-item text-muted">Chưa áp dụng cho trang chủ (tỷ lệ sử dụng phòng) và cuộc họp lặp "mỗi ngày làm việc"; hai chỗ này vẫn dùng 08:00–17:00, thứ Hai đến thứ Sáu.</li>
-                <li class="list-group-item text-muted">Thông số gửi email (SMTP) không chỉnh ở đây mà nằm trong cấu hình máy chủ.</li>
-            </ul>
         </div>
     </div>
-</div>
+
+    <button type="submit" class="btn btn-primary"><i class="fas fa-save fa-sm mr-1"></i>Lưu cấu hình</button>
+</form>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />

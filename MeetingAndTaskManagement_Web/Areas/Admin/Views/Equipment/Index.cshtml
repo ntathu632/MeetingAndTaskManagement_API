@@ -2,13 +2,12 @@
 @{
     ViewData["Title"] = "Danh mục thiết bị";
     var roomsByEquipment = (Dictionary<int, List<string>>)ViewBag.RoomsByEquipment;
-    var activeCount = Model.Count(e => e.IsActive);
+    var pagination = (MeetingAndTaskManagement_Web.Models.PaginationViewModel)ViewBag.Pagination;
 }
 
 <div class="d-sm-flex align-items-center justify-content-between mb-4">
     <div>
         <h1 class="h3 mb-1">Thiết bị phòng họp</h1>
-        <p class="text-muted mb-0">@activeCount đang dùng · @(Model.Count - activeCount) ngừng dùng</p>
     </div>
     <a class="btn btn-primary mt-3 mt-sm-0" asp-action="Create"><i class="fas fa-plus fa-sm mr-1"></i>Thêm thiết bị</a>
 </div>
@@ -75,5 +74,6 @@ else
             </table>
         </div>
     </div>
+    <partial name="_Pagination" model="pagination" />
     <p class="small text-muted mt-3 mb-0">Thiết bị ngừng dùng không còn để chọn khi tạo phòng và lọc tìm phòng; các phòng đã gán trước đó vẫn giữ. Thiết bị chỉ được ngừng dùng, không xóa.</p>
 }

@@ -1,12 +1,12 @@
 @model List<MeetingAndTaskManagement_Contracts.DTO.Labels.LabelDTO>
 @{
     ViewData["Title"] = "Danh mục nhãn";
+    var pagination = (MeetingAndTaskManagement_Web.Models.PaginationViewModel)ViewBag.Pagination;
 }
 
 <div class="d-sm-flex align-items-center justify-content-between mb-4">
     <div>
         <h1 class="h3 mb-1">Nhãn công việc</h1>
-        <p class="text-muted mb-0">@Model.Count nhãn trong danh mục, người giao việc dùng để phân loại công việc</p>
     </div>
     <a class="btn btn-primary mt-3 mt-sm-0" asp-action="Create"><i class="fas fa-plus fa-sm mr-1"></i>Thêm nhãn</a>
 </div>
@@ -43,4 +43,5 @@ else
             </table>
         </div>
     </div>
+    <partial name="_Pagination" model="pagination" />
 }

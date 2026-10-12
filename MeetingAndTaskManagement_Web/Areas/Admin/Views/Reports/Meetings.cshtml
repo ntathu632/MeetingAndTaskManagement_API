@@ -12,13 +12,13 @@
 
 <div class="mb-4">
     <h1 class="h3 mb-1">Báo cáo cuộc họp theo phòng ban</h1>
-    <p class="text-muted mb-0">
-        Cuộc họp Đã lên lịch, Đang họp, Đã kết thúc bắt đầu trong khoảng ngày. Số cuộc họp tính theo phòng ban của người tổ chức;
-        giờ họp của nhân viên và tỷ lệ có mặt chỉ tính các cuộc họp Đã kết thúc, theo điểm danh của nhân viên thuộc phòng ban.
-    </p>
 </div>
 
 <partial name="~/Areas/Admin/Views/Reports/_Filter.cshtml" model="(Model.From, Model.To)" />
+
+@{
+    var (pageRows, pagination) = MeetingAndTaskManagement_Web.Models.ListPaging.Slice(rows, Context.Request);
+}
 
 @if (rows.Count == 0)
 {
@@ -72,7 +72,7 @@ else
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var row in rows)
+                    @foreach (var row in pageRows)
                     {
                         <tr>
                             <td class="text-break font-weight-bold">@row.DepartmentName</td>
@@ -101,4 +101,5 @@ else
             </table>
         </div>
     </div>
+    <partial name="_Pagination" model="pagination" />
 }

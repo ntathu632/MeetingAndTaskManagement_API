@@ -24,6 +24,7 @@
     </select>
     <span asp-validation-for="ParentId" class="text-danger"></span>
 </div>
+@* Tạm ẩn chọn trưởng phòng (thống nhất ngày 13/10/2026). Giữ giá trị hiện có bằng ô ẩn để lưu form không làm mất trưởng phòng. Bật lại: bỏ ô ẩn và bỏ chú thích khối dưới.
 <div class="mb-3">
     <label asp-for="ManagerId" class="form-label"></label>
     <select asp-for="ManagerId" asp-items="Model.ManagerOptions" class="custom-select">
@@ -31,6 +32,8 @@
     </select>
     <span asp-validation-for="ManagerId" class="text-danger"></span>
 </div>
+*@
+<input type="hidden" asp-for="ManagerId" />
 <div class="d-flex flex-column flex-sm-row gap-2">
     <button type="submit" class="btn btn-primary">Lưu</button>
     <a class="btn btn-outline-secondary" asp-action="Index">Hủy</a>

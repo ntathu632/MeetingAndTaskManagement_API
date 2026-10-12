@@ -2,12 +2,12 @@
 @{
     ViewData["Title"] = "Quản lý phòng ban";
     var total = (int)ViewBag.TotalDepartments;
+    var pagination = (MeetingAndTaskManagement_Web.Models.PaginationViewModel)ViewBag.Pagination;
 }
 
 <div class="d-sm-flex align-items-center justify-content-between mb-4">
     <div>
         <h1 class="h3 mb-1">Phòng ban</h1>
-        <p class="text-muted mb-0">@total phòng ban trong cơ cấu tổ chức</p>
     </div>
     <a class="btn btn-primary mt-3 mt-sm-0" asp-action="Create"><i class="fas fa-plus fa-sm mr-1"></i>Thêm phòng ban</a>
 </div>
@@ -28,5 +28,6 @@ else
             </ul>
         </div>
     </div>
+    <partial name="_Pagination" model="pagination" />
     <p class="small text-muted mt-3 mb-0">Số người là thành viên trực tiếp đang hoạt động của từng phòng ban (không tính phòng ban con).</p>
 }

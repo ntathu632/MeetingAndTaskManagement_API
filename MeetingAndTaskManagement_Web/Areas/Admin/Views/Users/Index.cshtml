@@ -17,9 +17,9 @@
 <div class="d-sm-flex align-items-center justify-content-between mb-4">
     <div>
         <h1 class="h3 mb-1">Người dùng</h1>
-        <p class="text-muted mb-0">@Model.TotalItems tài khoản khớp bộ lọc</p>
     </div>
     <div class="d-flex flex-wrap gap-2 mt-3 mt-sm-0">
+        <a class="btn btn-outline-secondary" asp-action="Export" asp-route-Keyword="@filter.Keyword" asp-route-DepartmentId="@filter.DepartmentId" asp-route-Role="@filter.Role" asp-route-Status="@filter.Status" title="Xuất danh sách đang lọc, mỗi phòng ban một sheet"><i class="fas fa-file-export fa-sm mr-1"></i>Xuất Excel</a>
         <a class="btn btn-outline-secondary" asp-action="Import"><i class="fas fa-file-excel fa-sm mr-1"></i>Import Excel</a>
         <a class="btn btn-primary" asp-action="Create"><i class="fas fa-user-plus fa-sm mr-1"></i>Thêm người dùng</a>
     </div>
@@ -52,6 +52,7 @@
                     <option value="" selected="@(string.IsNullOrEmpty(filter.Status))">Mọi trạng thái</option>
                     <option value="active" selected="@(filter.Status == "active")">Đang hoạt động</option>
                     <option value="inactive" selected="@(filter.Status == "inactive")">Đã vô hiệu</option>
+                    <option value="pending" selected="@(filter.Status == "pending")">Chưa đổi mật khẩu tạm</option>
                 </select>
             </div>
             <div class="col-6 col-lg-1 d-grid">

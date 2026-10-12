@@ -1,4 +1,5 @@
 using MeetingAndTaskManagement_Contracts.DTO.System;
+using MeetingAndTaskManagement_Contracts.DTO.Users;
 using MeetingAndTaskManagement_Contracts.Enums;
 using MeetingAndTaskManagement_Web.Models;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -9,6 +10,9 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Models
     public class ActivityLogFilterViewModel
     {
         public int? UserId { get; set; }
+        // Tìm người thực hiện theo họ tên hoặc email
+        public string? Search { get; set; }
+        public int? DepartmentId { get; set; }
         public string? Action { get; set; }
 
         // "true" | "false" | rỗng = tất cả
@@ -23,8 +27,10 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Models
         public ActivityLogFilterViewModel Filter { get; set; } = new();
         public List<ActivityLogDTO> Logs { get; set; } = new();
         public PaginationViewModel Pagination { get; set; } = null!;
-        public List<SelectListItem> UserOptions { get; set; } = new();
+        // Người đang được lọc theo UserId (hiện tên và phòng ban cạnh bộ lọc)
+        public UserDTO? SelectedUser { get; set; }
         public List<SelectListItem> ActionOptions { get; set; } = new();
+        public List<SelectListItem> DepartmentOptions { get; set; } = new();
     }
 
     // Tên hành động tiếng Việt cho các mã ở BR-SYS-01
