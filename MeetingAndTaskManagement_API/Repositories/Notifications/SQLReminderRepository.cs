@@ -17,7 +17,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Notifications
         public Task<List<MeetingReminderCandidate>> GetMeetingCandidatesAsync(DateTime nowUtc, DateTime upToUtc)
         {
             return _dbContext.MeetingParticipants.AsNoTracking()
-                .Where(p => p.Meeting.Status == MeetingStatus.Scheduled
+                .Where(p => !p.Meeting.IsRoomBooking && p.Meeting.Status == MeetingStatus.Scheduled
                     && p.Meeting.StartTime > nowUtc && p.Meeting.StartTime <= upToUtc
                     && p.Response != ParticipantResponse.Declined
                     && p.User.IsActive && !p.User.IsAnonymized)

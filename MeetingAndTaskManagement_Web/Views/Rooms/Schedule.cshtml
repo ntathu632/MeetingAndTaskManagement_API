@@ -15,7 +15,7 @@
 
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
     <h1 class="h4 mb-0">@Model.Room.Name</h1>
-    <a class="btn btn-outline-primary btn-sm" asp-controller="Meetings" asp-action="Create" asp-route-roomId="@Model.Room.Id">Đặt phòng này</a>
+    <a class="btn btn-outline-primary btn-sm" asp-controller="Rooms" asp-action="Index" asp-route-roomId="@Model.Room.Id">Đặt phòng này</a>
 </div>
 <div class="small text-muted mb-3">
     @(Model.Room.Location ?? "Chưa ghi vị trí") · @Model.Room.Capacity chỗ
@@ -60,7 +60,7 @@
                             }
                             else
                             {
-                                <a asp-controller="Meetings" asp-action="Details" asp-route-id="@item.MeetingId" class="text-break">@item.Title</a>
+                                <a asp-controller="@(item.IsRoomBooking ? "Rooms" : "Meetings")" asp-action="@(item.IsRoomBooking ? "Booking" : "Details")" asp-route-id="@item.MeetingId" class="text-break">@item.Title</a>
                                 @if (item.OrganizerName != null)
                                 {
                                     <span class="small text-muted">· @item.OrganizerName</span>

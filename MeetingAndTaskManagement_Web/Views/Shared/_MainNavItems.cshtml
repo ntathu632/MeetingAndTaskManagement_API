@@ -1,35 +1,30 @@
-@* Năm mục điều hướng chính, dùng chung cho thanh dưới (điện thoại, máy tính bảng) và thanh trên (máy tính):
-   Tổng quan, Đặt phòng (tạo cuộc họp), Lịch, Phòng họp, Công việc. Các mục còn lại nằm trong menu người dùng → "Tất cả chức năng" *@
+@* Bốn mục điều hướng chính: Tổng quan, Lịch, Phòng họp, Công việc.
+   Tìm phòng và đặt phòng dùng chung mục Phòng họp. *@
 @{
     var controller = ViewContext.RouteData.Values["controller"] as string;
-    var action = ViewContext.RouteData.Values["action"] as string;
     var inAdmin = ViewContext.RouteData.Values["area"] != null;
 
     bool Is(string name) => !inAdmin && controller == name;
     var isHome = Is("Home");
-    // "Đặt phòng" là trang tạo cuộc họp; các trang khác của Cuộc họp (danh sách, chi tiết) không bật mục nào
-    var isCreate = Is("Meetings") && action == "Create";
     var isCalendar = Is("Calendar");
     var isRooms = Is("Rooms");
     var isTasks = Is("Tasks");
 }
 <a asp-controller="Home" asp-action="Index" class="@(isHome ? "active" : "")" aria-current="@(isHome ? "page" : null)">
-    <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v9.5h13V10" /><path d="M10 19.5v-5h4v5" /></svg>
+    <i class="fas fa-home" aria-hidden="true"></i>
     <span>Tổng quan</span>
 </a>
-<a asp-controller="Meetings" asp-action="Create" class="@(isCreate ? "active" : "")" aria-current="@(isCreate ? "page" : null)">
-    <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4M12 13v4M10 15h4" /></svg>
-    <span>Đặt phòng</span>
-</a>
+<a asp-controller="Meetings" asp-action="Index" class="d-none d-lg-flex @(Is("Meetings") ? "active" : "")" aria-current="@(Is("Meetings") ? "page" : null)"><i class="fas fa-users" aria-hidden="true"></i><span>Cuộc họp</span></a>
 <a asp-controller="Calendar" asp-action="Index" class="@(isCalendar ? "active" : "")" aria-current="@(isCalendar ? "page" : null)">
-    <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" /></svg>
+    <i class="fas fa-calendar-alt" aria-hidden="true"></i>
     <span>Lịch</span>
 </a>
 <a asp-controller="Rooms" asp-action="Index" class="@(isRooms ? "active" : "")" aria-current="@(isRooms ? "page" : null)">
-    <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" /></svg>
+    <i class="fas fa-door-open" aria-hidden="true"></i>
     <span>Phòng họp</span>
 </a>
+<a asp-controller="Projects" asp-action="Index" class="d-none d-lg-flex @(Is("Projects") ? "active" : "")" aria-current="@(Is("Projects") ? "page" : null)"><i class="fas fa-project-diagram" aria-hidden="true"></i><span>Dự án</span></a>
 <a asp-controller="Tasks" asp-action="Index" class="@(isTasks ? "active" : "")" aria-current="@(isTasks ? "page" : null)">
-    <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="3.5" width="15" height="17" rx="2.5" /><path d="m8.5 10 2 2 3.5-4M8.5 16h7" /></svg>
+    <i class="fas fa-tasks" aria-hidden="true"></i>
     <span>Công việc</span>
 </a>

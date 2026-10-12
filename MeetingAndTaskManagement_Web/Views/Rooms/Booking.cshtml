@@ -1,0 +1,51 @@
+@using MeetingAndTaskManagement_Contracts.Enums
+@using MeetingAndTaskManagement_Web.Models.Meetings
+@model MeetingAndTaskManagement_Contracts.DTO.Meetings.MeetingDTO
+@{ ViewData["Title"] = "Chi tiết lượt đặt phòng"; }
+<nav aria-label="breadcrumb"><ol class="breadcrumb small mb-2">
+    <li class="breadcrumb-item"><a asp-action="Bookings">Lượt đặt của tôi</a></li>
+    <li class="breadcrumb-item active" aria-current="page">#@Model.Id</li>
+</ol></nav>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+    <h1 class="h4 mb-0">@Model.Title</h1><span class="room-booking-status">@Model.DisplayLabel</span>
+</div>
+<section class="room-booking-panel">
+    <dl class="row mb-0">
+        <dt class="col-sm-3">Phòng họp</dt><dd class="col-sm-9">@Model.RoomName</dd>
+        <dt class="col-sm-3">Thời gian</dt><dd class="col-sm-9">@VietnamTime.Range(Model.StartTime, Model.EndTime) (UTC+7)</dd>
+        <dt class="col-sm-3">Người đặt</dt><dd class="col-sm-9">@Model.Organizer.FullName</dd>
+        @if (Model.ExpectedAttendees != null) { <dt class="col-sm-3">Số người dự kiến</dt><dd class="col-sm-9">@Model.ExpectedAttendees</dd> }
+        @if (!string.IsNullOrWhiteSpace(Model.Description)) { <dt class="col-sm-3">Ghi chú</dt><dd class="col-sm-9 text-break room-booking-note">@Model.Description</dd> }
+        @if (Model.Status == MeetingStatus.Cancelled) { <dt class="col-sm-3">Lý do hủy</dt><dd class="col-sm-9">@Model.CancelReason</dd> }
+    </dl>
+    @if (Model.Participants.Count > 1)
+    {
+        <h2 class="h6 mt-3">Người được mời</h2>
+        <div class="d-flex flex-wrap gap-2">@foreach (var participant in Model.Participants.Where(p => p.UserId != Model.Organizer.Id)) { <span class="room-booking-status">@participant.FullName · @MeetingLabels.Response(participant.Response)</span> }</div>
+    }
+</section>
+<div class="d-flex flex-wrap gap-2 mt-3">
+    @if (Model.AllowedActions.Contains(MeetingActions.Edit)) { <a asp-action="EditBooking" asp-route-id="@Model.Id" class="btn btn-primary">Sửa lượt đặt</a> }
+    <a asp-action="Schedule" asp-route-id="@Model.RoomId" asp-route-date="@VietnamTime.FromUtc(Model.StartTime).ToString("yyyy-MM-dd")" class="btn btn-outline-secondary">Xem lịch phòng</a>
+    <a asp-action="Index" class="btn btn-outline-secondary">Đặt phòng khác</a>
+</div>
+@if (Model.AllowedActions.Contains(MeetingActions.Respond))
+{
+    <form asp-action="RespondBooking" asp-route-id="@Model.Id" method="post" class="d-flex flex-wrap gap-2 mt-3">
+        <button name="response" value="Accepted" class="btn btn-primary">Tham gia</button>
+        <button name="response" value="Tentative" class="btn btn-outline-secondary">Chưa chắc</button>
+        <button name="response" value="Declined" class="btn btn-outline-secondary">Từ chối</button>
+    </form>
+}
+@if (Model.AllowedActions.Contains(MeetingActions.Cancel))
+{
+    <details class="room-booking-panel meeting-form-disclosure mt-4">
+        <summary>Hủy lượt đặt</summary>
+        <form asp-action="CancelBooking" asp-route-id="@Model.Id" method="post" class="mt-3">
+            <input type="hidden" name="eTag" value="@ViewData["ETag"]" />
+            <label for="cancelReason" class="form-label">Lý do hủy <span class="text-danger">*</span></label>
+            <input id="cancelReason" name="reason" class="form-control mb-3" maxlength="500" required />
+            <button class="btn btn-outline-danger">Xác nhận hủy</button>
+        </form>
+    </details>
+}

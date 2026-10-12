@@ -8,6 +8,7 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Meetings
         public const int DefaultPageSize = 20;
         public const int MaxPageSize = 100;
 
+        public bool IsRoomBooking { get; set; }
         public MeetingListScope Scope { get; set; } = MeetingListScope.Upcoming;
         // Ngày (UTC) bắt đầu khoảng lọc theo giờ bắt đầu cuộc họp, gồm cả ngày này
         public DateTime? From { get; set; }

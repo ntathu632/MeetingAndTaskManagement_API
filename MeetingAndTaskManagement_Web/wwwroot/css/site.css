@@ -281,3 +281,13 @@ body {
   height: 100%;
   background-color: #0d6efd;
 }
+
+/* Meeting form sections and accessible explanatory disclosures. */
+.meeting-form-section { padding: 1.25rem; margin-bottom: 1.25rem; border: 1px solid #dee2e6; border-radius: .5rem; background: #fff; }
+.meeting-form-disclosure > summary { cursor: pointer; font-weight: 600; }
+.meeting-form-help { margin: .25rem 0; }
+.meeting-form-help > summary { cursor: pointer; color: #495057; width: fit-content; list-style: none; }
+.meeting-form-help > summary::-webkit-details-marker { display: none; }
+.meeting-form-help > summary:focus-visible, .meeting-form-disclosure > summary:focus-visible { outline: 2px solid #0d6efd; outline-offset: 3px; }
+.meeting-form-actions { padding: .25rem 0 1rem; }
+@media (max-width: 575.98px) { .meeting-form-section { padding: 1rem; } }

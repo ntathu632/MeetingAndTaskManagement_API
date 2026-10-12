@@ -11,7 +11,6 @@
     var defaultStart = next.ToString("HH:mm");
     var defaultEnd = next.AddHours(1).ToString("HH:mm");
     // Khung giờ tìm phòng: 07:00 đến 20:00, cách nhau 30 phút
-    var slots = Enumerable.Range(14, 27).Select(i => TimeSpan.FromMinutes(i * 30)).Select(t => $"{t.Hours:00}:{t.Minutes:00}").ToList();
     string[] tones = { "blue", "sage", "caramel", "blue" };
     var availablePercent = Model.TotalRooms == 0 ? 0 : (int)Math.Round(Model.AvailableRooms * 100.0 / Model.TotalRooms);
 
@@ -38,7 +37,7 @@
                      alt="Những cuộc họp hiệu quả hơn cho đội ngũ phần mềm. Đặt phòng họp nhanh chóng, linh hoạt và thông minh, giúp các team kết nối, thảo luận và tạo ra những sản phẩm tuyệt vời hơn." />
             </picture>
             <div class="ms-hero-actions">
-                <a class="btn btn-primary ms-btn-lg" asp-controller="Meetings" asp-action="Create">Đặt phòng ngay</a>
+                <a class="btn btn-primary ms-btn-lg" asp-controller="Rooms" asp-action="Index">Đặt phòng ngay</a>
                 <a class="btn ms-btn-soft ms-btn-lg" asp-controller="Rooms" asp-action="Index">Xem lịch phòng</a>
             </div>
         </section>
@@ -49,7 +48,7 @@
                 <h1 class="ms-hero-title">Tìm đúng phòng, họp đúng lúc</h1>
                 <p class="ms-hero-sub">Đặt phòng họp nhanh chóng, linh hoạt và thông minh, giúp các team kết nối, thảo luận và tạo ra những sản phẩm tuyệt vời hơn.</p>
                 <div class="ms-hero-actions ms-hero-actions-inline">
-                    <a class="btn btn-primary ms-btn-lg" asp-controller="Meetings" asp-action="Create">Đặt phòng ngay</a>
+                    <a class="btn btn-primary ms-btn-lg" asp-controller="Rooms" asp-action="Index">Đặt phòng ngay</a>
                     <a class="btn ms-btn-soft ms-btn-lg" asp-controller="Rooms" asp-action="Index">Xem lịch phòng</a>
                 </div>
             </div>
@@ -103,97 +102,18 @@
     @* ---------- Đặt phòng nhanh ---------- *@
     <section class="ms-panel ms-quick ms-dash-quick">
         <div class="ms-panel-head">
-            <span class="ms-panel-icon"><svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4M12 13v4M10 15h4" /></svg></span>
+            <span class="ms-panel-icon"><i class="far fa-calendar-plus" aria-hidden="true"></i></span>
             <div>
                 <h2 class="ms-panel-title">Đặt phòng nhanh</h2>
                 <p class="ms-panel-sub">Tìm phòng họp phù hợp cho team của bạn chỉ trong vài giây.</p>
             </div>
             <img class="ms-quick-deco d-none d-lg-block" src="~/images/home/quick-booking-tagline.png" width="900" height="270" alt="Một không gian tốt cho những ý tưởng lớn" />
         </div>
-        <form id="quickBookForm" class="ms-quick-form" asp-controller="Rooms" asp-action="Available" method="get">
-            <input type="hidden" name="Start" />
-            <input type="hidden" name="End" />
-            <div class="ms-quick-field">
-                <label for="quickDate" class="form-label">Ngày họp</label>
-                <div class="ms-qf">
-                    <svg class="ms-qf-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>
-                    <input id="quickDate" type="date" class="form-control" value="@defaultDate.ToString("yyyy-MM-dd")" min="@defaultDate.ToString("yyyy-MM-dd")" required />
-                </div>
-            </div>
-            @* Thời gian: một ô hiện "bắt đầu - kết thúc"; bấm vào để chọn giờ bắt đầu và giờ kết thúc *@
-            <div class="ms-quick-field">
-                <label for="quickTimeButton" class="form-label">Thời gian</label>
-                <div class="dropdown ms-qf">
-                    <svg class="ms-qf-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
-                    <button id="quickTimeButton" type="button" class="form-select text-start" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">@defaultStart - @defaultEnd</button>
-                    <div class="dropdown-menu p-3 ms-quick-time-menu">
-                        <div class="mb-2">
-                            <label for="quickStart" class="form-label small mb-1">Bắt đầu</label>
-                            <select id="quickStart" class="form-select">
-                                @foreach (var slot in slots)
-                                {
-                                    <option value="@slot" selected="@(slot == defaultStart)">@slot</option>
-                                }
-                            </select>
-                        </div>
-                        <div>
-                            <label for="quickEnd" class="form-label small mb-1">Kết thúc</label>
-                            <select id="quickEnd" class="form-select">
-                                @foreach (var slot in slots)
-                                {
-                                    <option value="@slot" selected="@(slot == defaultEnd)">@slot</option>
-                                }
-                            </select>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="ms-quick-field">
-                <label for="quickCapacity" class="form-label">Số người</label>
-                <div class="ms-qf">
-                    <svg class="ms-qf-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2" /><path d="M3.5 19c.5-3 2.8-4.8 5.5-4.8s5 1.8 5.5 4.8M16 5.2a3 3 0 0 1 0 5.6M18 14.6c1.7.6 2.8 2 3.2 4.4" /></svg>
-                    <select id="quickCapacity" name="Capacity" class="form-select">
-                        <option value="3">1 - 3 người</option>
-                        <option value="6" selected>4 - 6 người</option>
-                        <option value="10">7 - 10 người</option>
-                        <option value="20">11 - 20 người</option>
-                        <option value="30">Trên 20 người</option>
-                    </select>
-                </div>
-            </div>
-            @* Thiết bị và địa điểm chỉ có trên máy tính (thiết kế điện thoại chỉ có ngày, giờ, số người) *@
-            <div class="ms-quick-field ms-quick-equipment d-none d-lg-block">
-                <label for="quickEquipmentButton" class="form-label">Thiết bị cần thiết</label>
-                <div class="dropdown ms-qf">
-                    <svg class="ms-qf-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="12" rx="2" /><path d="M9 20h6M12 16.5V20" /></svg>
-                    <button id="quickEquipmentButton" type="button" class="form-select text-start" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" data-empty-label="Không yêu cầu">Không yêu cầu</button>
-                    <div class="dropdown-menu w-100 p-2" id="quickEquipmentMenu">
-                        @foreach (var option in Model.EquipmentOptions)
-                        {
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" name="EquipmentIds" id="quickEquipment@(option.Id)" value="@option.Id" data-label="@option.Name" />
-                                <label class="form-check-label" for="quickEquipment@(option.Id)">@option.Name</label>
-                            </div>
-                        }
-                    </div>
-                </div>
-            </div>
-            <div class="ms-quick-field ms-quick-location d-none d-lg-block">
-                <label for="quickLocation" class="form-label">Địa điểm</label>
-                <div class="ms-qf">
-                    <svg class="ms-qf-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s6.5-5.6 6.5-11a6.5 6.5 0 1 0-13 0C5.5 15.4 12 21 12 21z" /><circle cx="12" cy="10" r="2.3" /></svg>
-                    <select id="quickLocation" name="Location" class="form-select">
-                        <option value="">Tất cả địa điểm</option>
-                        @foreach (var location in Model.Locations)
-                        {
-                            <option value="@location">@location</option>
-                        }
-                    </select>
-                </div>
-            </div>
-            <div id="quickBookError" class="text-danger small d-none" role="alert"></div>
-            <button type="submit" class="btn btn-primary ms-btn-lg ms-quick-submit">Tìm phòng phù hợp</button>
-        </form>
+        <partial name="_RoomSearchFilter" model="@(new MeetingAndTaskManagement_Web.Models.Rooms.RoomAvailabilityViewModel {
+            Form = new() { Start = next, End = next.AddHours(1) },
+            Equipment = Model.EquipmentOptions.Select(e => new MeetingAndTaskManagement_Contracts.DTO.Rooms.EquipmentDTO { Id = e.Id, Name = e.Name }).ToList(),
+            Locations = Model.Locations
+        })" />
     </section>
 
     @* ---------- Cột bên: lịch họp hôm nay và tình trạng phòng ---------- *@
@@ -210,7 +130,7 @@
             else
             {
                 <ol class="ms-timeline">
-                    @for (var index = 0; index < Model.TodaySchedule.Count; index++)
+                    @for (var index = 0; index < Math.Min(Model.TodaySchedule.Count,3); index++)
                     {
                         var item = Model.TodaySchedule[index];
                         var tone = tones[index % tones.Length];
@@ -318,7 +238,7 @@
                             <div class="ms-room-actions d-none d-lg-flex">
                                 @if (!room.IsBusyNow)
                                 {
-                                    <a class="btn btn-primary btn-sm" asp-controller="Meetings" asp-action="Create" asp-route-roomId="@room.Id">Đặt phòng</a>
+                                    <a class="btn btn-primary btn-sm" asp-controller="Rooms" asp-action="Index" asp-route-roomId="@room.Id">Đặt phòng</a>
                                 }
                                 <a class="btn btn-sm ms-btn-info" asp-controller="Rooms" asp-action="Schedule" asp-route-id="@room.Id">Xem chi tiết</a>
                             </div>
@@ -331,5 +251,5 @@
 </div>
 
 @section Scripts {
-    <script src="~/js/home.js" asp-append-version="true"></script>
+    <script src="~/js/room-search.js" asp-append-version="true"></script>
 }

@@ -36,7 +36,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             {
                 id = u.Id,
                 fullName = u.FullName,
-                detail = string.Join(" · ", new[] { u.Position, u.DepartmentName }.Where(s => !string.IsNullOrWhiteSpace(s)))
+                detail = string.Join(" · ", new[] { u.Position, u.DepartmentName, u.Email }.Where(s => !string.IsNullOrWhiteSpace(s)))
             }));
         }
 

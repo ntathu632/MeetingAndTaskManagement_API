@@ -15,6 +15,7 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Tasks
         // Bắt buộc khi Scope = Meeting
         public int? MeetingId { get; set; }
         public WorkTaskStatus? Status { get; set; }
+        public bool? Completed { get; set; }
         public TaskPriority? Priority { get; set; }
         // Hạn chót trong khoảng, gồm cả hai ngày (theo giờ Việt Nam, BR-GEN-01)
         public DateOnly? DueFrom { get; set; }

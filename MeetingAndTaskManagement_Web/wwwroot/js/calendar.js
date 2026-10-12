@@ -85,7 +85,7 @@
                 .then(function (events) {
                     success(events.filter(function (e) {
                         var props = e.extendedProps || {};
-                        var isMeeting = props.kind === 'Meeting';
+                        var isMeeting = props.kind === 'Meeting' || props.kind === 'RoomBooking';
                         if (state.room && !(isMeeting && props.roomName === state.room)) { return false; }
                         if (state.status && !(isMeeting && props.status === state.status)) { return false; }
                         return true;
@@ -109,7 +109,7 @@
 
         eventClassNames: function (arg) {
             var props = arg.event.extendedProps;
-            return props.kind === 'Meeting' ? ['cal-tone-' + toneOf(props.roomName)] : [];
+            return props.kind === 'Meeting' || props.kind === 'RoomBooking' ? ['cal-tone-' + toneOf(props.roomName)] : [];
         },
 
         // Nội dung ô sự kiện: giờ, tên, phòng (chế độ tháng gọn hơn)
@@ -129,7 +129,9 @@
             selectedEl = info.el;
             selectedEl.classList.add('ms-ev-selected');
             var props = info.event.extendedProps;
-            if (props.kind === 'Meeting') {
+            if (props.kind === 'RoomBooking') {
+                window.location.href = props.link;
+            } else if (props.kind === 'Meeting') {
                 showMeeting(props.entityId);
             } else {
                 showTask(info.event.title, props);

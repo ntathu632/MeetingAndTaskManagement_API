@@ -80,6 +80,41 @@ namespace MeetingAndTaskManagement_API.Tests.Services.Tasks
             RowVersion = RowVersion
         };
 
+        [Theory]
+        [InlineData(WorkTaskStatus.Todo)]
+        [InlineData(WorkTaskStatus.InProgress)]
+        [InlineData(WorkTaskStatus.Review)]
+        public async Task Completion_AssigneeCanFinishWithoutApprovalAndReopen(WorkTaskStatus status)
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, status, requireApproval: true));
+            var done = await context.Service.SetCompletionAsync(1, AssigneeId, false, RowVersion, true);
+            Assert.Equal(WorkTaskStatus.Done, done.Task.Status);
+            Assert.False(done.Task.RequireApproval);
+            Assert.NotNull(done.Task.CompletedAt);
+            var reopened = await context.Service.SetCompletionAsync(1, AssigneeId, false, RowVersion, false);
+            Assert.Equal(WorkTaskStatus.Todo, reopened.Task.Status);
+            Assert.Null(reopened.Task.CompletedAt);
+        }
+
+        [Fact]
+        public async Task Completion_RejectsReadOnlyMemberAndStaleVersion()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, projectId: 1));
+            await AssertErrorAsync(ErrorCodes.Forbidden, () => context.Service.SetCompletionAsync(1, ProjectMemberId, false, RowVersion, true));
+            await AssertErrorAsync(ErrorCodes.ConcurrencyConflict, () => context.Service.SetCompletionAsync(1, AssigneeId, false, new byte[] { 99 }, true));
+        }
+
+        [Fact]
+        public async Task Completion_RejectsCancelledAndArchivedTasks()
+        {
+            var context = new Context();
+            context.Repository.Seed(NewTask(1, WorkTaskStatus.Cancelled), NewTask(2, projectId: 2));
+            await AssertErrorAsync(ErrorCodes.TaskClosed, () => context.Service.SetCompletionAsync(1, AssigneeId, false, RowVersion, true));
+            await AssertErrorAsync(ErrorCodes.ProjectArchived, () => context.Service.SetCompletionAsync(2, AssigneeId, false, RowVersion, true));
+        }
+
         private class Context
         {
             public FakeTaskRepository Repository { get; } = new(NewUsers(), NewProjects());

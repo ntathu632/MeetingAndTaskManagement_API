@@ -85,7 +85,8 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
                 ParseSortField(query.SortBy),
                 ParseDescending(query.SortDir),
                 page,
-                pageSize);
+                pageSize,
+                query.Completed);
 
             var (items, totalItems) = await _taskRepository.SearchAsync(criteria);
             return new PagedResultDTO<TaskListItemDTO>
@@ -241,6 +242,35 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
         }
 
         // FR-TSK-04, BR-TSK-02, BR-TSK-03, bảng 6.14. T5, T6 (duyệt) làm ở ReviewAsync
+        public async Task<TaskGetResult> SetCompletionAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, bool completed)
+        {
+            var task = await LoadForWriteAsync(id, userId, isAdmin);
+            EnsureRowVersion(task, expectedRowVersion);
+            if (task.AssigneeId != userId && !IsAssigner(task, userId) && !IsProjectLead(task, userId) && !isAdmin)
+            {
+                throw new AppException(ErrorCodes.Forbidden);
+            }
+            if (task.Status == WorkTaskStatus.Cancelled)
+            {
+                throw new AppException(ErrorCodes.TaskClosed);
+            }
+            var target = completed ? WorkTaskStatus.Done : WorkTaskStatus.Todo;
+            if (task.Status != target)
+            {
+                var now = _timeProvider.GetUtcNow().UtcDateTime;
+                var oldStatus = task.Status;
+                Record(task, userId, TaskHistoryField.Status, oldStatus.ToString(), target.ToString(), null, now);
+                task.Status = target;
+                task.RequireApproval = false;
+                task.Progress = completed ? (byte)100 : (byte)0;
+                task.CompletedAt = completed ? now : null;
+                await SaveAsync();
+                await LogOverrideAsync(IsAdminOverride(task, userId, isAdmin), userId, task.Id, "Đánh dấu công việc");
+                await NotifyStatusChangedAsync(task, userId, oldStatus, null);
+            }
+            return await GetAsync(id, userId, isAdmin);
+        }
+
         public async Task<TaskGetResult> ChangeStatusAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, ChangeTaskStatusRequestDTO request)
         {
             var task = await LoadForWriteAsync(id, userId, isAdmin);
@@ -1249,6 +1279,7 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
         {
             return new TaskListItemDTO
             {
+                ETag = ToETag(task.RowVersion),
                 Id = task.Id,
                 Title = task.Title,
                 ProjectId = task.ProjectId,
@@ -1322,6 +1353,8 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
                 CreatedAt = task.CreatedAt,
                 AllowedTransitions = GetAllowedTransitions(task, userId, isAdmin),
                 CanEdit = canEdit,
+                CanSetCompletion = !archived && task.Status != WorkTaskStatus.Cancelled
+                    && (task.AssigneeId == userId || IsAssigner(task, userId) || IsProjectLead(task, userId) || isAdmin),
                 CanDelete = canDelete,
                 CanReview = CanReview(task, userId),
                 CanUpdateProgress = !archived

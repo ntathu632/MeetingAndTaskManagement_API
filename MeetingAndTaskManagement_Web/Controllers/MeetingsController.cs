@@ -66,6 +66,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             try
             {
                 var result = await _apiClient.GetWithETagAsync<MeetingDTO>($"meetings/{id}");
+                if (result.Value.IsRoomBooking) { return RedirectToAction("Booking", "Rooms", new { id }); }
                 ViewData["ETag"] = result.ETag;
                 ViewData["Attachments"] = await LoadAttachmentsAsync(id);
                 ViewData["Minutes"] = await LoadMinutesAsync(id);
@@ -126,6 +127,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             {
                 var result = await _apiClient.GetWithETagAsync<MeetingDTO>($"meetings/{id}");
                 var meeting = result.Value;
+                if (meeting.IsRoomBooking) { return RedirectToAction("EditBooking", "Rooms", new { id }); }
                 if (!meeting.AllowedActions.Contains(MeetingActions.Edit))
                 {
                     TempData[AccountController.ErrorMessageKey] = "Bạn không thể sửa cuộc họp này";

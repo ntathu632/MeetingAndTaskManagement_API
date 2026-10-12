@@ -11,6 +11,7 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
     {
         Task<PagedResultDTO<TaskListItemDTO>> GetListAsync(int userId, bool isAdmin, TaskQueryDTO query);
         Task<TaskGetResult> GetAsync(int id, int userId, bool isAdmin);
+        Task<TaskGetResult> SetCompletionAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, bool completed);
         Task<TaskGetResult> CreateAsync(int userId, bool isAdmin, SaveTaskRequestDTO request);
         Task<TaskGetResult> UpdateAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, SaveTaskRequestDTO request);
         Task<TaskGetResult> ChangeStatusAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, ChangeTaskStatusRequestDTO request);

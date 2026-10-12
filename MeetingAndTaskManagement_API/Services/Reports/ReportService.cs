@@ -93,8 +93,8 @@ namespace MeetingAndTaskManagement_API.Services.Reports
             var meetings = await _reportRepository.GetMeetingsAsync(StartOfDayUtc(from), StartOfDayUtc(to.AddDays(1)));
             var rows = departments.Select(department =>
             {
-                var organized = meetings.Where(m => m.OrganizerDepartmentId == department.Id).ToList();
-                var closed = meetings.Where(m => m.Status == MeetingStatus.Closed).ToList();
+                var organized = meetings.Where(m => !m.IsRoomBooking && m.OrganizerDepartmentId == department.Id).ToList();
+                var closed = meetings.Where(m => !m.IsRoomBooking && m.Status == MeetingStatus.Closed).ToList();
                 var employeeHours = 0.0;
                 var present = 0;
                 var marked = 0;

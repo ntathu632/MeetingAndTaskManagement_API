@@ -1,0 +1,33 @@
+@using MeetingAndTaskManagement_Web.Models.Rooms
+@model RoomAvailabilityViewModel
+@{ var filter = Model.Form; }
+<form asp-controller="Rooms" asp-action="Index" method="get" class="room-search-form" data-room-search>
+    <input type="hidden" name="Start" value="@filter.Start?.ToString("yyyy-MM-ddTHH:mm")" />
+    <input type="hidden" name="End" value="@filter.End?.ToString("yyyy-MM-ddTHH:mm")" />
+    <div class="room-search-field">
+        <label for="searchDate" class="form-label">Ngày</label>
+        <div class="input-group"><input id="searchDate" class="form-control" placeholder="dd/mm/yyyy" value="@filter.Start?.ToString("dd/MM/yyyy")" data-search-date autocomplete="off" /><button type="button" class="btn btn-outline-secondary" data-date-picker aria-label="Chọn ngày"><i class="far fa-calendar-alt" aria-hidden="true"></i></button></div>
+    </div>
+    <div class="room-search-field dropdown">
+        <label for="searchTime" class="form-label">Thời gian</label>
+        <button id="searchTime" type="button" class="form-select text-start" data-search-time-label data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">@(filter.Start.HasValue && filter.End.HasValue ? $"{filter.Start:HH:mm} - {filter.End:HH:mm}" : "Chọn giờ")</button>
+        <div class="dropdown-menu p-3 room-search-time-menu">
+            <label for="searchStart" class="form-label">Bắt đầu</label><input id="searchStart" class="form-control" data-search-start placeholder="HH:mm" value="@filter.Start?.ToString("HH:mm")" inputmode="numeric" autocomplete="off" />
+            <label for="searchEnd" class="form-label mt-3">Kết thúc</label><input id="searchEnd" class="form-control" data-search-end placeholder="HH:mm" value="@filter.End?.ToString("HH:mm")" inputmode="numeric" autocomplete="off" />
+        </div>
+    </div>
+    <div class="room-search-field"><label for="searchCapacity" class="form-label">Số người</label><input id="searchCapacity" name="Capacity" type="number" min="1" max="500" step="1" class="form-control" value="@filter.Capacity" placeholder="Tùy chọn" /></div>
+    <div class="room-search-field dropdown">
+        <label for="searchEquipment" class="form-label">Thiết bị</label>
+        <button id="searchEquipment" type="button" class="form-select text-start" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" data-equipment-label>Không yêu cầu</button>
+        <div class="dropdown-menu w-100 p-3 room-search-equipment">
+            @foreach (var item in Model.Equipment)
+            {
+                <div class="form-check"><input id="searchEquipment@(item.Id)" type="checkbox" class="form-check-input" name="EquipmentIds" value="@item.Id" checked="@filter.EquipmentIds.Contains(item.Id)" data-label="@item.Name" /><label class="form-check-label" for="searchEquipment@(item.Id)">@item.Name</label></div>
+            }
+        </div>
+    </div>
+    <div class="room-search-field"><label for="searchLocation" class="form-label">Địa điểm</label><select id="searchLocation" name="Location" class="form-select"><option value="">Tất cả địa điểm</option>@foreach (var location in Model.Locations.Append(filter.Location ?? "").Where(l => !string.IsNullOrWhiteSpace(l)).Distinct()) { <option value="@location" selected="@(location == filter.Location)">@location</option> }</select></div>
+    <button type="submit" class="btn btn-primary room-search-submit"><i class="fas fa-search me-2" aria-hidden="true"></i>Tìm phòng</button>
+    <div class="room-search-error text-danger small" role="alert" aria-live="polite"></div>
+</form>

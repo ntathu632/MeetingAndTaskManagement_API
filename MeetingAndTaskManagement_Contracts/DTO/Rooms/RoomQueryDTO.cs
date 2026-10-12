@@ -7,6 +7,7 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Rooms
         public const int MaxPageSize = 100;
 
         public string? Keyword { get; set; }
+        public string? Location { get; set; }
         public bool? IsActive { get; set; }
         public int? MinCapacity { get; set; }
         // Phòng phải có đủ mọi thiết bị trong danh sách; truyền lặp lại: equipmentIds=1&equipmentIds=2

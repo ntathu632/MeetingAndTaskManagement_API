@@ -33,6 +33,12 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
             {
                 query = query.Where(t => t.Status == criteria.Status);
             }
+            if (criteria.Completed != null)
+            {
+                query = criteria.Completed.Value
+                    ? query.Where(t => t.Status == WorkTaskStatus.Done)
+                    : query.Where(t => t.Status != WorkTaskStatus.Done && t.Status != WorkTaskStatus.Cancelled);
+            }
             if (criteria.Priority != null)
             {
                 query = query.Where(t => t.Priority == criteria.Priority);

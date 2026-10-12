@@ -15,7 +15,8 @@ namespace MeetingAndTaskManagement_API.Repositories.Rooms
         List<int> EquipmentIds,
         RoomSortField SortBy,
         int Page,
-        int PageSize);
+        int PageSize,
+        string? Location = null);
 
     public interface IRoomRepository
     {

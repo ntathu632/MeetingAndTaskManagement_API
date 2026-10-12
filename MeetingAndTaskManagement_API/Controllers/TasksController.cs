@@ -76,6 +76,12 @@ namespace MeetingAndTaskManagement_API.Controllers
         }
 
         // FR-TSK-05: bắt buộc If-Match
+        [HttpPatch("{id:int}/completion")]
+        public async Task<ActionResult<TaskDTO>> SetCompletion(int id, SetTaskCompletionRequestDTO request)
+        {
+            return RespondWith(await _taskService.SetCompletionAsync(id, GetUserId(), IsAdmin(), GetExpectedRowVersion(), request.Completed));
+        }
+
         [HttpPost("{id:int}/review")]
         public async Task<ActionResult<TaskDTO>> Review(int id, ReviewTaskRequestDTO request)
         {

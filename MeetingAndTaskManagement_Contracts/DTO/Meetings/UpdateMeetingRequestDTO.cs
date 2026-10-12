@@ -11,6 +11,10 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Meetings
         private string? _description;
         private string? _onlineLink;
 
+        [Range(1, 500)]
+        public int? ExpectedAttendees { get; set; }
+
+
         [Required(ErrorMessage = "Vui lòng nhập tiêu đề")]
         [StringLength(200, ErrorMessage = "Tiêu đề tối đa 200 ký tự")]
         public string Title

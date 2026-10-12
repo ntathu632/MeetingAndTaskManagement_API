@@ -31,6 +31,10 @@ namespace MeetingAndTaskManagement_API.Repositories.Rooms
             {
                 query = query.Where(r => r.Capacity >= criteria.MinCapacity);
             }
+            if (!string.IsNullOrWhiteSpace(criteria.Location))
+            {
+                query = query.Where(r => r.Location == criteria.Location.Trim());
+            }
             // Phòng phải có đủ mọi thiết bị yêu cầu
             foreach (var equipmentId in criteria.EquipmentIds.Distinct())
             {

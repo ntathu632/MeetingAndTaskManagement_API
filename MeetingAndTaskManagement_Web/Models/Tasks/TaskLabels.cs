@@ -9,9 +9,9 @@ namespace MeetingAndTaskManagement_Web.Models.Tasks
         public static string Status(WorkTaskStatus status) => status switch
         {
             WorkTaskStatus.Todo => "Cần làm",
-            WorkTaskStatus.InProgress => "Đang làm",
-            WorkTaskStatus.Review => "Chờ duyệt",
-            WorkTaskStatus.Done => "Hoàn thành",
+            WorkTaskStatus.InProgress => "Cần làm",
+            WorkTaskStatus.Review => "Cần làm",
+            WorkTaskStatus.Done => "Đã xong",
             WorkTaskStatus.Cancelled => "Đã hủy",
             _ => status.ToString()
         };

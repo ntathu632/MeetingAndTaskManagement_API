@@ -12,6 +12,7 @@ namespace MeetingAndTaskManagement_API.Data.Configurations
             builder.Property(m => m.Description).HasMaxLength(4000);
             builder.Property(m => m.OnlineLink).HasMaxLength(500);
             builder.Property(m => m.CancelReason).HasMaxLength(500);
+            builder.Property(m => m.IsRoomBooking).HasDefaultValue(false);
             builder.Property(m => m.IsPrivate).HasDefaultValue(false);
             builder.Property(m => m.GuestsCanInviteOthers).HasDefaultValue(true);
             builder.Property(m => m.RowVersion).IsRowVersion();

@@ -30,7 +30,8 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
         TaskSortField SortBy,
         bool Descending,
         int Page,
-        int PageSize);
+        int PageSize,
+        bool? Completed = null);
 
     // Một cột của bảng Kanban. Không có ProjectId: công việc người dùng được giao
     public record TaskBoardCriteria(

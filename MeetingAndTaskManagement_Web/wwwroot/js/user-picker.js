@@ -27,6 +27,7 @@
         var field = root.dataset.field;
         var multiple = root.dataset.multiple === 'true';
         var requiredToggle = root.dataset.requiredToggle === 'true';
+        var tableSelection = root.dataset.tableSelection === 'true';
         var selected = [];
         try { selected = JSON.parse(root.dataset.selected || '[]'); } catch (e) { selected = []; }
 
@@ -39,10 +40,26 @@
         function render() {
             chips.replaceChildren();
             hidden.replaceChildren();
+            var tableBody;
+            if (tableSelection && selected.length) {
+                chips.className = 'user-picker-chips table-responsive mb-2 w-100';
+                var table = el('table', 'table table-sm align-middle mb-0');
+                var caption = el('caption', 'caption-top', 'Danh sách người được mời (' + selected.length + ')');
+                var head = el('thead');
+                var headings = el('tr');
+                ['STT', 'Họ và tên', 'Thao tác'].forEach(function (title) {
+                    var cell = el('th', null, title); cell.scope = 'col'; headings.appendChild(cell);
+                });
+                head.appendChild(headings);
+                tableBody = el('tbody');
+                table.append(caption, head, tableBody);
+                chips.appendChild(table);
+            }
 
             selected.forEach(function (item, index) {
                 var chip = el('span', 'badge bg-light text-dark border d-inline-flex align-items-center gap-2 py-2 px-2 text-wrap text-start');
                 chip.appendChild(el('span', null, item.fullName));
+                if (item.detail) { chip.title = item.detail; }
                 if (requiredToggle) {
                     var label = el('label', 'form-check-label small mb-0');
                     var box = el('input', 'form-check-input me-1');
@@ -61,9 +78,20 @@
                     changed();
                 });
                 chip.appendChild(remove);
-                chips.appendChild(chip);
+                if (tableSelection) {
+                    var row = el('tr');
+                    var action = el('td');
+                    remove.className = 'btn btn-outline-secondary btn-sm';
+                    var icon = el('i', 'fas fa-times'); icon.setAttribute('aria-hidden', 'true');
+                    remove.appendChild(icon);
+                    action.appendChild(remove);
+                    var nameCell = el('td', null, item.fullName);
+                    if (item.detail) { nameCell.title = item.detail; nameCell.appendChild(el('div', 'small text-muted', item.detail)); }
+                    row.append(el('td', null, String(index + 1)), nameCell, action);
+                    tableBody.appendChild(row);
+                } else { chips.appendChild(chip); }
 
-                if (requiredToggle) {
+                if (requiredToggle || tableSelection) {
                     addHidden(field + '[' + index + '].UserId', item.id);
                     addHidden(field + '[' + index + '].IsRequired', item.isRequired ? 'true' : 'false');
                     addHidden(field + '[' + index + '].FullName', item.fullName);
@@ -100,7 +128,7 @@
                 selected = [];
             }
             if (!selected.some(function (s) { return s.id === item.id; })) {
-                selected.push({ id: item.id, fullName: item.fullName, isRequired: false });
+                selected.push({ id: item.id, fullName: item.fullName, detail: item.detail, isRequired: false });
             }
             input.value = '';
             results.replaceChildren();

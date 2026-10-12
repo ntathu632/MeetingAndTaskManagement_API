@@ -35,6 +35,7 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Tasks
         // Các trạng thái người xem được chuyển sang từ trạng thái hiện tại, để giao diện ẩn/hiện nút (SRS 9.1)
         public List<WorkTaskStatus> AllowedTransitions { get; set; } = new();
         public bool CanEdit { get; set; }
+        public bool CanSetCompletion { get; set; }
         public bool CanDelete { get; set; }
         // Người giao được chấp nhận hoặc trả lại khi công việc đang Chờ duyệt (FR-TSK-05)
         public bool CanReview { get; set; }
@@ -62,6 +63,7 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Tasks
     // Một dòng của GET /tasks
     public class TaskListItemDTO
     {
+        public string ETag { get; set; } = string.Empty;
         public int Id { get; set; }
         public string Title { get; set; } = string.Empty;
         public int? ProjectId { get; set; }

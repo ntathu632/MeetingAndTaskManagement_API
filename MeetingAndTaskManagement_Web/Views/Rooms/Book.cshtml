@@ -1,0 +1,20 @@
+@using MeetingAndTaskManagement_Web.Models
+@using MeetingAndTaskManagement_Web.Models.Meetings
+@using MeetingAndTaskManagement_Web.Models.Rooms
+@model RoomBookingFormViewModel
+@{
+    var editing = Model.Id != null;
+    ViewData["Title"] = editing ? "Sửa lượt đặt phòng" : "Xác nhận đặt phòng";
+}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small mb-2">
+    <li class="breadcrumb-item"><a asp-action="Index">Đặt phòng</a></li>
+    <li class="breadcrumb-item active" aria-current="page">@ViewData["Title"]</li>
+</ol></nav>
+<h1 class="h4 mb-3">@ViewData["Title"]</h1>
+<partial name="_BookingForm" model="Model" />
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/vietnam-datetime.js" asp-append-version="true"></script>
+    <script src="~/js/user-picker.js" asp-append-version="true"></script>
+    <script src="~/js/room-booking.js" asp-append-version="true"></script>
+}

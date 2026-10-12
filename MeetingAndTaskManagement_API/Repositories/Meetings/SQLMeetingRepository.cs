@@ -57,6 +57,8 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
                                 || (!m.IsPrivate && _dbContext.ProjectMembers.Any(pm => pm.ProjectId == projectId && pm.UserId == userId))))));
             }
 
+            query = query.Where(m => m.IsRoomBooking == criteria.IsRoomBooking);
+
             if (criteria.From != null)
             {
                 query = query.Where(m => m.StartTime >= criteria.From);
@@ -102,7 +104,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
                     m.SeriesId,
                     m.Organizer,
                     m.Participants.Count,
-                    m.Participants.Where(p => p.UserId == userId).Select(p => (ParticipantResponse?)p.Response).FirstOrDefault()))
+                    m.Participants.Where(p => p.UserId == userId).Select(p => (ParticipantResponse?)p.Response).FirstOrDefault(), m.IsRoomBooking, m.ExpectedAttendees))
                 .ToListAsync();
 
             return (items, totalItems);
@@ -132,7 +134,8 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
 
         public Task<Room?> GetRoomAsync(int roomId)
         {
-            return _dbContext.Rooms.AsNoTracking().FirstOrDefaultAsync(r => r.Id == roomId);
+            return _dbContext.Rooms.AsNoTracking().Include(r => r.RoomEquipments).ThenInclude(re => re.Equipment)
+                .FirstOrDefaultAsync(r => r.Id == roomId);
         }
 
         public Task<Project?> GetProjectAsync(int projectId)

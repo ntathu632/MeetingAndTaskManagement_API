@@ -101,7 +101,7 @@ namespace MeetingAndTaskManagement_API.Services.Reports
 
         public static byte[] WriteRoomReport(RoomReportDTO report)
         {
-            string[] headers = ["Phòng họp", "Số cuộc họp", "Giờ đã dùng", "Giờ khả dụng", "Tỷ lệ sử dụng"];
+            string[] headers = ["Phòng họp", "Số lượt sử dụng", "Giờ đã dùng", "Giờ khả dụng", "Tỷ lệ sử dụng"];
             Kind[] kinds = [Kind.Text, Kind.Count, Kind.Hours, Kind.Hours, Kind.Percent];
 
             return Build("Báo cáo sử dụng phòng", report.From, report.To, headers, kinds,

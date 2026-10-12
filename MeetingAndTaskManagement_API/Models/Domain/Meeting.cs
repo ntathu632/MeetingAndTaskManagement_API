@@ -7,6 +7,8 @@ namespace MeetingAndTaskManagement_API.Models.Domain
     public class Meeting : IAuditableEntity
     {
         public int Id { get; set; }
+        public bool IsRoomBooking { get; set; }
+        public int? ExpectedAttendees { get; set; }
         public string Title { get; set; } = string.Empty;
         public string? Description { get; set; }
         public DateTime StartTime { get; set; }

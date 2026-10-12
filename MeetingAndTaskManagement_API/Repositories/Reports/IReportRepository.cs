@@ -35,7 +35,8 @@ namespace MeetingAndTaskManagement_API.Repositories.Reports
         DateTime EndTime,
         int? RoomId,
         int? OrganizerDepartmentId,
-        List<AttendanceRow> Attendances);
+        List<AttendanceRow> Attendances,
+        bool IsRoomBooking = false);
 
     public record NamedItem(int Id, string Name);
 

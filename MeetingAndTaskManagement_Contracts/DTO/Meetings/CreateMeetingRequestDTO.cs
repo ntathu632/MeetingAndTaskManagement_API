@@ -10,6 +10,11 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Meetings
         private string? _description;
         private string? _onlineLink;
 
+        public bool IsRoomBooking { get; set; }
+        [Range(1, 500)]
+        public int? ExpectedAttendees { get; set; }
+        public List<int> BookingEquipmentIds { get; set; } = new();
+
         [Required(ErrorMessage = "Vui lòng nhập tiêu đề")]
         [StringLength(200, ErrorMessage = "Tiêu đề tối đa 200 ký tự")]
         public string Title

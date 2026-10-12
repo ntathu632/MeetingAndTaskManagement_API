@@ -55,19 +55,19 @@ namespace MeetingAndTaskManagement_API.Services.Calendar
             return new CalendarEventDTO
             {
                 Id = $"m-{meeting.Id}",
-                Kind = CalendarEventKinds.Meeting,
+                Kind = meeting.IsRoomBooking ? CalendarEventKinds.RoomBooking : CalendarEventKinds.Meeting,
                 EntityId = meeting.Id,
                 Title = meeting.Title,
                 Start = meeting.StartTime,
                 End = meeting.EndTime,
-                Link = $"/Meetings/Details/{meeting.Id}",
+                Link = meeting.IsRoomBooking ? $"/Rooms/Booking/{meeting.Id}" : $"/Meetings/Details/{meeting.Id}",
                 MeetingStatus = meeting.Status,
                 MeetingType = meeting.Type,
                 RoomName = meeting.Room?.Name,
                 OnlineLink = meeting.OnlineLink,
                 MyResponse = self?.Response,
                 IsPrivate = meeting.IsPrivate,
-                CanMove = MeetingService.ComputeAllowedActions(meeting, userId, isAdmin: false, now).Contains(MeetingActions.Edit)
+                CanMove = !meeting.IsRoomBooking && MeetingService.ComputeAllowedActions(meeting, userId, isAdmin: false, now).Contains(MeetingActions.Edit)
             };
         }
 

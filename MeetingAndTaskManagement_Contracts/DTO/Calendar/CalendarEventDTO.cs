@@ -5,6 +5,7 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Calendar
     public static class CalendarEventKinds
     {
         public const string Meeting = "Meeting";
+        public const string RoomBooking = "RoomBooking";
         public const string Task = "Task";
     }
 

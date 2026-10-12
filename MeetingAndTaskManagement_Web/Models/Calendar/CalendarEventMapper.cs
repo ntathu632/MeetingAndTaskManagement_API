@@ -13,7 +13,7 @@ namespace MeetingAndTaskManagement_Web.Models.Calendar
 
         public static object ToFullCalendar(CalendarEventDTO e)
         {
-            return e.Kind == CalendarEventKinds.Meeting ? Meeting(e) : TaskDeadline(e);
+            return e.Kind is CalendarEventKinds.Meeting or CalendarEventKinds.RoomBooking ? Meeting(e) : TaskDeadline(e);
         }
 
         private static object Meeting(CalendarEventDTO e)
@@ -36,7 +36,7 @@ namespace MeetingAndTaskManagement_Web.Models.Calendar
             return new
             {
                 id = e.Id,
-                title = e.Title,
+                title = e.Kind == CalendarEventKinds.RoomBooking ? "Đặt phòng · " + e.Title : e.Title,
                 start = VietnamTime.FromUtc(e.Start).ToString(LocalFormat),
                 end = VietnamTime.FromUtc(e.End).ToString(LocalFormat),
                 allDay = false,
@@ -46,6 +46,8 @@ namespace MeetingAndTaskManagement_Web.Models.Calendar
                 {
                     kind = e.Kind,
                     entityId = e.EntityId,
+                    roomName = e.RoomName,
+                    status = status.ToString(),
                     link = e.Link,
                     summary = new[]
                     {

@@ -15,6 +15,7 @@ namespace MeetingAndTaskManagement_Web.Models.Tasks
         public WorkTaskStatus? Status { get; set; }
         public TaskPriority? Priority { get; set; }
         public bool Overdue { get; set; }
+        public bool Completed { get; set; }
         public int Page { get; set; } = 1;
     }
 

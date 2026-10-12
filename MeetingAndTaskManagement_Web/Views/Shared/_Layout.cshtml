@@ -14,6 +14,7 @@
     <meta name="theme-color" content="#FBF7F0" />
     <title>@ViewData["Title"] - MeetSpace</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/sb-admin-2/vendor/fontawesome-free/css/all.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/meetspace.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/MeetingAndTaskManagement_Web.styles.css" asp-append-version="true" />
@@ -45,12 +46,13 @@
             }
             @if (showSidebar)
             {
-                <form class="ms-header-search" asp-controller="Rooms" asp-action="Index" method="get" role="search">
-                    <div class="ms-search">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-                        <input type="search" name="keyword" maxlength="100" placeholder="Tìm phòng họp, thiết bị..." aria-label="Tìm phòng họp" autocomplete="off" />
-                    </div>
-                </form>
+                <div class="ms-header-search dropdown">
+                    <button class="btn ms-search-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Mở tìm kiếm phòng họp"><i class="fas fa-search" aria-hidden="true"></i></button>
+                    <form class="dropdown-menu dropdown-menu-end p-3" asp-controller="Rooms" asp-action="Index" method="get" role="search">
+                        <label for="headerRoomSearch" class="form-label">Tìm phòng họp</label>
+                        <div class="input-group"><input id="headerRoomSearch" type="search" name="keyword" maxlength="100" placeholder="Tên phòng hoặc vị trí" class="form-control" autocomplete="off" /><button class="btn btn-primary" type="submit" aria-label="Tìm phòng"><i class="fas fa-search" aria-hidden="true"></i></button></div>
+                    </form>
+                </div>
             }
         </div>
     </header>

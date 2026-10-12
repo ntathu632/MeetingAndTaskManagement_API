@@ -46,7 +46,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Dashboard
         public Task<List<MyMeetingRow>> GetMyMeetingsAsync(int userId, DateTime fromUtc, DateTime toUtc)
         {
             return _dbContext.Meetings.AsNoTracking()
-                .Where(m => HoldingStatuses.Contains(m.Status) && m.StartTime < toUtc && fromUtc < m.EndTime
+                .Where(m => !m.IsRoomBooking && HoldingStatuses.Contains(m.Status) && m.StartTime < toUtc && fromUtc < m.EndTime
                     && m.Participants.Any(p => p.UserId == userId && p.Response != ParticipantResponse.Declined))
                 .OrderBy(m => m.StartTime).ThenBy(m => m.Id)
                 .Select(m => new MyMeetingRow(

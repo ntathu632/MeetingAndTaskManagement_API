@@ -37,7 +37,8 @@ namespace MeetingAndTaskManagement_API.Services.Rooms
                 query.EquipmentIds,
                 string.Equals(query.SortBy, "capacity", StringComparison.OrdinalIgnoreCase) ? RoomSortField.Capacity : RoomSortField.Name,
                 page,
-                pageSize);
+                pageSize,
+                query.Location);
 
             var (items, totalItems) = await _roomRepository.SearchAsync(criteria);
             return new PagedResultDTO<RoomDTO>
@@ -95,6 +96,7 @@ namespace MeetingAndTaskManagement_API.Services.Rooms
                     ? new RoomScheduleItemDTO
                     {
                         MeetingId = m.Id,
+                        IsRoomBooking = m.IsRoomBooking,
                         Title = m.Title,
                         OrganizerName = m.Organizer.IsAnonymized ? "Người dùng đã xóa" : m.Organizer.FullName,
                         Status = m.Status,

@@ -1,59 +1,96 @@
 @using MeetingAndTaskManagement_Web.Models.Rooms
-@model MeetingAndTaskManagement_Web.Models.Rooms.RoomListViewModel
+@using MeetingAndTaskManagement_Web.Models.Meetings
+@model RoomAvailabilityViewModel
 @{
     ViewData["Title"] = "Phòng họp";
+    var form = Model.Form;
 }
 
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-    <h1 class="h4 mb-0">Phòng họp</h1>
-    <a class="btn btn-primary" asp-action="Available">Tìm phòng trống</a>
-</div>
+<h1 class="h4 mb-3">Phòng họp</h1>
+<nav class="nav nav-tabs mb-3" aria-label="Phòng họp">
+<a asp-action="Index" class="nav-link active" aria-current="page">Tìm phòng</a>
+<a asp-action="Bookings" class="nav-link">Lượt đặt của tôi</a>
+</nav>
+<div class="room-workspace @(Model.Booking != null ? "has-booking" : "")"><div>
+<section class="ms-panel ms-quick mb-4"><partial name="_RoomSearchFilter" model="Model" /><div asp-validation-summary="All" class="text-danger mt-2"></div></section>
 
-<form method="get" asp-action="Index" class="row g-2 mb-3">
-    <div class="col-12 col-md-6">
-        <label for="Keyword" class="visually-hidden">Từ khóa</label>
-        <input id="Keyword" name="Keyword" value="@Model.Filter.Keyword" class="form-control" placeholder="Tìm theo tên hoặc vị trí" />
-    </div>
-    <div class="col-6 col-md-4">
-        <label for="MinCapacity" class="visually-hidden">Sức chứa tối thiểu</label>
-        <input id="MinCapacity" name="MinCapacity" type="number" min="1" max="500" value="@Model.Filter.MinCapacity" class="form-control" placeholder="Sức chứa tối thiểu" />
-    </div>
-    <div class="col-6 col-md-2 d-grid">
-        <button type="submit" class="btn btn-outline-primary">Lọc</button>
-    </div>
-</form>
-
-@if (Model.Rooms.Count == 0)
+@if (Model.Results != null)
 {
-    <p class="text-muted">Không có phòng họp nào khớp bộ lọc.</p>
-}
-else
-{
-    <div class="row g-3">
-        @foreach (var room in Model.Rooms)
-        {
-            <div class="col-12 col-md-6 col-xl-4">
-                <div class="card h-100">
-                    <div class="card-body">
-                        <h2 class="h6 mb-1">@room.Name</h2>
-                        <div class="small text-muted mb-2">@(room.Location ?? "Chưa ghi vị trí") · @room.Capacity chỗ</div>
-                        @if (room.Equipment.Count > 0)
+    if (Model.Results.Count == 0)
+    {
+        <p class="text-muted">Không có phòng nào phù hợp trong khung giờ này. Thử đổi giờ hoặc bớt điều kiện thiết bị.</p>
+    }
+    else
+    {
+        <div class="ms-room-grid room-catalog-grid">
+            @foreach (var room in Model.Results)
+            {
+                var roomQuery = new List<KeyValuePair<string, string?>> {
+                    new("RoomId", room.Id.ToString()), new("Start", form.Start?.ToString("yyyy-MM-ddTHH:mm")),
+                    new("End", form.End?.ToString("yyyy-MM-ddTHH:mm")), new("Capacity", form.Capacity?.ToString()),
+                    new("Location", form.Location), new("page", form.Page.ToString())
+                }.Concat(form.EquipmentIds.Select(id => new KeyValuePair<string, string?>("EquipmentIds", id.ToString())));
+                var bookUrl = Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(Url.Action("Index")!, roomQuery);
+                    <article class="ms-room-card">
+                        @if (!string.IsNullOrEmpty(room.ImageFile))
                         {
-                            <div class="d-flex flex-wrap gap-1">
-                                @foreach (var item in room.Equipment)
-                                {
-                                    <span class="badge bg-light text-dark border">@item.Name</span>
-                                }
-                            </div>
+                            <img class="ms-room-photo" src="~/images/rooms/@room.ImageFile" width="1280" height="717" loading="lazy" alt="@room.Name" />
                         }
-                    </div>
-                    <div class="card-footer bg-white d-grid d-sm-flex gap-2">
-                        <a class="btn btn-outline-primary btn-sm" asp-action="Schedule" asp-route-id="@room.Id">Lịch sử dụng</a>
-                        <a class="btn btn-outline-secondary btn-sm" asp-controller="Meetings" asp-action="Create" asp-route-roomId="@room.Id">Đặt phòng</a>
-                    </div>
-                </div>
-            </div>
+                        else { <div class="ms-room-photo ms-image-slot" role="img" aria-label="Chưa có ảnh @room.Name"><span>Chưa có ảnh</span></div> }
+                        <span class="ms-room-status @(Model.BusyRoomIds.Contains(room.Id) ? "busy" : "free")">@(Model.BusyRoomIds.Contains(room.Id) ? "Đang sử dụng" : "Trống")</span>
+                        <div class="ms-room-body">
+                            <h2 class="ms-room-name"><a asp-action="Schedule" asp-route-id="@room.Id">@room.Name</a></h2>
+                            <div class="ms-room-capacity"><i class="fas fa-users" aria-hidden="true"></i> @room.Capacity người</div>
+                            @if (room.Equipment.Count > 0)
+                            {
+                                <div class="ms-room-tags" title="@string.Join(", ", room.Equipment.Select(e => e.Name))">
+                                    @foreach (var item in room.Equipment)
+                                    {
+                                        <span class="ms-tag">@item.Name</span>
+                                    }
+                                </div>
+                            }
+                        <div class="ms-room-actions">
+                            <a class="btn btn-primary btn-sm" href="@(bookUrl + "#roomBooking")">Đặt phòng</a>
+                            <a class="btn ms-btn-info btn-sm" asp-action="Schedule" asp-route-id="@room.Id" asp-route-date="@form.Start?.ToString("yyyy-MM-dd")">Xem chi tiết</a>
+                        </div>
+                        </div>
+                    </article>
+            }
+        </div>
+        @if (Model.Pagination != null) { <partial name="_Pagination" model="Model.Pagination" /> }
+    }
+}
+
+</div>
+@if (Model.Booking != null)
+{
+<aside id="roomBooking" class="room-workspace-booking" aria-label="Đặt phòng đã chọn">
+<div class="d-flex justify-content-between align-items-center mb-3">
+<h2 class="h5 mb-0">Đặt @Model.SelectedRoom?.Name</h2>
+<a asp-action="Index" asp-route-start="@form.Start?.ToString("yyyy-MM-ddTHH:mm")" asp-route-end="@form.End?.ToString("yyyy-MM-ddTHH:mm")" asp-route-capacity="@form.Capacity" class="btn btn-outline-secondary btn-sm">Đóng</a>
+</div>
+<partial name="_BookingForm" model="Model.Booking" />
+<details class="room-booking-panel mt-3">
+    <summary>Lịch sử dụng · @Model.Booking.StartLocal?.ToString("dd/MM/yyyy")</summary>
+    @if (Model.SelectedRoomSchedule.Count == 0) { <p class="small text-muted mt-2 mb-0">Chưa có lượt sử dụng trong ngày này.</p> }
+    else
+    {
+        <ul class="list-unstyled mt-2 mb-0">
+        @foreach (var item in Model.SelectedRoomSchedule)
+        {
+            <li class="small py-2 border-bottom">@VietnamTime.Range(item.Start, item.End) · @(item.Busy ? "Đã có lịch sử dụng" : item.Title)</li>
         }
-    </div>
-    <partial name="_Pagination" model="Model.Pagination" />
+        </ul>
+    }
+</details>
+</aside>
+}
+</div>
+@section Scripts {
+<script src="~/js/room-search.js" asp-append-version="true"></script>
+<partial name="_ValidationScriptsPartial" />
+<script src="~/js/user-picker.js" asp-append-version="true"></script>
+<script src="~/js/room-booking.js" asp-append-version="true"></script>
+    <script src="~/js/vietnam-datetime.js" asp-append-version="true"></script>
 }

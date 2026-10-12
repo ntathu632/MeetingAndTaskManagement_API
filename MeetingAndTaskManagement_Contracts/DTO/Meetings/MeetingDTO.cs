@@ -29,6 +29,8 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Meetings
     public class MeetingDTO
     {
         public int Id { get; set; }
+        public bool IsRoomBooking { get; set; }
+        public int? ExpectedAttendees { get; set; }
         public string Title { get; set; } = string.Empty;
         public string? Description { get; set; }
         public DateTime StartTime { get; set; }
@@ -83,6 +85,8 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Meetings
     // Một dòng của GET /meetings (FR-MTG-10)
     public class MeetingListItemDTO
     {
+        public bool IsRoomBooking { get; set; }
+        public int? ExpectedAttendees { get; set; }
         public int Id { get; set; }
         public string Title { get; set; } = string.Empty;
         public DateTime StartTime { get; set; }

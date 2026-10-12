@@ -6,12 +6,15 @@
     <h2 class="h5 mb-3">Công việc của tôi</h2>
 
     <div class="row g-3 mb-3">
-        @foreach (var item in Model.TasksByStatus)
+        @foreach (var item in Model.TasksByStatus
+            .Where(item => item.Status != MeetingAndTaskManagement_Contracts.Enums.WorkTaskStatus.Cancelled)
+            .GroupBy(item => item.Status == MeetingAndTaskManagement_Contracts.Enums.WorkTaskStatus.Done)
+            .Select(group => new { Completed = group.Key, Count = group.Sum(item => item.Count) }))
         {
             <div class="col-6 col-md-3">
-                <a class="card text-decoration-none h-100" asp-controller="Tasks" asp-action="Index" asp-route-status="@item.Status">
+                <a class="card text-decoration-none h-100" asp-controller="Tasks" asp-action="Index" asp-route-completed="@item.Completed.ToString().ToLowerInvariant()">
                     <div class="card-body">
-                        <div class="text-muted small">@TaskLabels.Status(item.Status)</div>
+                        <div class="text-muted small">@(item.Completed ? "Đã xong" : "Cần làm")</div>
                         <div class="h3 mb-0">@item.Count</div>
                     </div>
                 </a>

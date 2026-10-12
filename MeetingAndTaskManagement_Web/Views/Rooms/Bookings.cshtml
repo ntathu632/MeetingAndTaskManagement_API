@@ -1,0 +1,26 @@
+@using MeetingAndTaskManagement_Web.Models
+@using MeetingAndTaskManagement_Web.Models.Meetings
+@model MeetingAndTaskManagement_Contracts.DTO.PagedResultDTO<MeetingAndTaskManagement_Contracts.DTO.Meetings.MeetingListItemDTO>
+@{ ViewData["Title"] = "Lượt đặt của tôi"; }
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0">Phòng họp</h1>
+</div>
+<nav class="nav nav-tabs mb-3" aria-label="Phòng họp">
+    <a asp-action="Index" class="nav-link">Tìm phòng</a>
+    <a asp-action="Bookings" class="nav-link active" aria-current="page">Lượt đặt của tôi</a>
+</nav>
+@if (Model.Items.Count == 0) { <p class="text-muted">Bạn chưa có lượt đặt phòng nào.</p> }
+else
+{
+    <div class="room-booking-results">
+        @foreach (var booking in Model.Items)
+        {
+            <article class="room-booking-panel">
+                <div class="d-flex flex-wrap justify-content-between gap-2 mb-2"><h2 class="h6 mb-0">@booking.Title</h2><span class="room-booking-status">@booking.DisplayLabel</span></div>
+                <p class="small mb-2">@booking.RoomName · @VietnamTime.Range(booking.StartTime, booking.EndTime)</p>
+                <a asp-action="Booking" asp-route-id="@booking.Id" class="btn btn-outline-primary btn-sm">Xem lượt đặt</a>
+            </article>
+        }
+    </div>
+    <partial name="_Pagination" model="@((PaginationViewModel)ViewData["Pagination"]!)" />
+}

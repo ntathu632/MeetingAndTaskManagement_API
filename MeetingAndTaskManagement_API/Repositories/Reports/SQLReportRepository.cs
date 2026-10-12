@@ -93,7 +93,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Reports
                     m.Participants
                         .Where(p => p.Attendance != Attendance.Unknown)
                         .Select(p => new AttendanceRow(p.User.DepartmentId, p.Attendance))
-                        .ToList()))
+                        .ToList(), m.IsRoomBooking))
                 .ToListAsync();
         }
     }

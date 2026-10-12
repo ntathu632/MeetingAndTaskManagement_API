@@ -42,22 +42,16 @@ namespace MeetingAndTaskManagement_Web.Controllers
 
         public async Task<IActionResult> Index([FromQuery] TaskFilterViewModel filter)
         {
-            // Chọn dự án thì xem theo dự án; bỏ chọn mà vẫn đang ở phạm vi dự án thì về "việc của tôi"
-            if (filter.ProjectId != null)
-            {
-                filter.Scope = TaskListScope.Project;
-            }
-            else if (filter.Scope is TaskListScope.Project or TaskListScope.Meeting)
-            {
-                filter.Scope = TaskListScope.Mine;
-            }
-
+            filter.Scope = TaskListScope.Mine;
+            filter.ProjectId = null;
+            filter.Completed = filter.Completed || filter.Status == WorkTaskStatus.Done;
+            filter.Status = null;
             var query = new Dictionary<string, string?>
             {
                 ["scope"] = filter.Scope.ToString(),
                 ["projectId"] = filter.ProjectId?.ToString(),
                 ["keyword"] = filter.Keyword,
-                ["status"] = filter.Status?.ToString(),
+                ["completed"] = filter.Completed ? "true" : "false",
                 ["priority"] = filter.Priority?.ToString(),
                 ["overdue"] = filter.Overdue ? "true" : null,
                 ["page"] = Math.Max(filter.Page, 1).ToString(),
@@ -71,9 +65,8 @@ namespace MeetingAndTaskManagement_Web.Controllers
             {
                 Filter = filter,
                 Tasks = result.Items,
-                ProjectOptions = await GetProjectOptionsAsync(),
                 Pagination = new PaginationViewModel(result.Page, result.TotalPages, result.TotalItems, page =>
-                    Url.Action(nameof(Index), new { filter.Scope, filter.ProjectId, filter.Keyword, filter.Status, filter.Priority, filter.Overdue, page })!)
+                    Url.Action(nameof(Index), new { filter.Scope, filter.ProjectId, filter.Keyword, filter.Status, filter.Priority, filter.Overdue, filter.Completed, page })!)
             });
         }
 
@@ -85,58 +78,27 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 return NotFound();
             }
 
-            // Bình luận cũ nhất trước; mặc định mở trang cuối để thấy bình luận mới nhất
-            var comments = await _apiClient.GetAsync<PagedResultDTO<TaskCommentDTO>>(
-                $"tasks/{id}/comments?page={Math.Max(commentPage ?? 1, 1)}&pageSize={CommentPageSize}");
-            if (commentPage == null && comments.TotalPages > 1)
-            {
-                comments = await _apiClient.GetAsync<PagedResultDTO<TaskCommentDTO>>(
-                    $"tasks/{id}/comments?page={comments.TotalPages}&pageSize={CommentPageSize}");
-            }
-            var mentionOptions = result.Value.CanComment
-                ? result.Value.Watchers.Select(w => new TaskUserDTO { Id = w.UserId, FullName = w.FullName })
-                    .Append(result.Value.Assigner)
-                    .Append(result.Value.Assignee)
-                    .DistinctBy(u => u.Id)
-                    .OrderBy(u => u.FullName)
-                    .Select(u => new SelectListItem(u.FullName, u.Id.ToString()))
-                    .ToList()
-                : new List<SelectListItem>();
+            return View(new TaskDetailsViewModel { Task = result.Value, ETag = result.ETag ?? string.Empty });
+        }
 
-            var history = await _apiClient.GetAsync<PagedResultDTO<TaskHistoryDTO>>(
-                $"tasks/{id}/history?page={Math.Max(historyPage, 1)}&pageSize={HistoryPageSize}");
-            // Danh sách chọn người theo dõi: người đang hoạt động chưa theo dõi và không phải người được giao; API vẫn kiểm tra phạm vi giao việc (BR-TSK-01)
-            var watcherOptions = new List<SelectListItem>();
-            if (result.Value.CanManageWatchers)
-            {
-                var users = await _apiClient.GetAsync<PagedResultDTO<UserDTO>>($"users?pageSize={OptionCount}&isActive=true&sortBy=fullName");
-                var taken = result.Value.Watchers.Select(w => w.UserId).Append(result.Value.Assignee.Id).ToHashSet();
-                watcherOptions = users.Items.Where(u => !taken.Contains(u.Id)).Select(u => new SelectListItem(u.FullName, u.Id.ToString())).ToList();
-            }
-
-            var labelOptions = result.Value.CanManageLabels ? await _apiClient.GetAsync<List<LabelDTO>>("labels") : new List<LabelDTO>();
-
-            ViewData["Attachments"] = await LoadAttachmentsAsync(id);
-            return View(new TaskDetailsViewModel
-            {
-                Task = result.Value,
-                ETag = result.ETag ?? string.Empty,
-                WatcherOptions = watcherOptions,
-                LabelOptions = labelOptions,
-                Comments = comments.Items,
-                MentionOptions = mentionOptions,
-                CommentPagination = new PaginationViewModel(comments.Page, comments.TotalPages, comments.TotalItems, page =>
-                    Url.Action(nameof(Details), null, new { id, commentPage = page, historyPage }, null, null, "binh-luan")!),
-                History = history.Items,
-                HistoryPagination = new PaginationViewModel(history.Page, history.TotalPages, history.TotalItems, page =>
-                    Url.Action(nameof(Details), null, new { id, historyPage = page }, null, null, "lich-su")!)
-            });
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SetCompletion(int id, bool completed, string? eTag, bool fromList = false)
+        {
+            if (string.IsNullOrWhiteSpace(eTag)) return RedirectToAction(nameof(Details), new { id });
+            var result = await GetTaskOrNullAsync(id);
+            if (result == null) return NotFound();
+            var response = await RunAsync(id,
+                () => _apiClient.PatchAsync<TaskDTO>($"tasks/{id}/completion", new SetTaskCompletionRequestDTO { Completed = completed }, eTag),
+                completed ? "Đã đánh dấu xong" : "Đã mở lại công việc");
+            return fromList && response is RedirectToActionResult ? RedirectToAction(nameof(Index), new { completed = !completed }) : response;
         }
 
         [HttpGet]
         public async Task<IActionResult> Create(int? projectId)
         {
-            var model = new TaskFormViewModel { ProjectId = projectId };
+            var currentUser = await _apiClient.GetAsync<CurrentUserDTO>("auth/me");
+            var model = new TaskFormViewModel { ProjectId = projectId, AssigneeId = currentUser.Id };
             await FillOptionsAsync(model);
             return View(model);
         }
@@ -257,19 +219,8 @@ namespace MeetingAndTaskManagement_Web.Controllers
         // SCR-16 (FR-TSK-07): không chọn dự án là bảng "việc của tôi"
         public async Task<IActionResult> Board(int? projectId)
         {
-            try
-            {
-                var url = projectId == null ? "tasks/board" : $"tasks/board?projectId={projectId}";
-                return View(new TaskBoardViewModel
-                {
-                    Board = await _apiClient.GetAsync<TaskBoardDTO>(url),
-                    ProjectOptions = await GetProjectOptionsAsync()
-                });
-            }
-            catch (ApiException exception) when (exception.Status == StatusCodes.Status404NotFound)
-            {
-                return NotFound();
-            }
+            await Task.CompletedTask;
+            return RedirectToAction(nameof(Index));
         }
 
         // SRS 9.3: kéo thẻ sang cột khác (FR-TSK-04, 07)
@@ -615,7 +566,9 @@ namespace MeetingAndTaskManagement_Web.Controllers
         {
             model.ProjectOptions = await GetProjectOptionsAsync();
             var users = await _apiClient.GetAsync<PagedResultDTO<UserDTO>>($"users?pageSize={OptionCount}&isActive=true&sortBy=fullName");
-            model.AssigneeOptions = users.Items.Select(u => new SelectListItem(u.FullName, u.Id.ToString())).ToList();
+            // Trùng họ tên thì kèm email (duy nhất) để phân biệt
+            var duplicatedNames = users.Items.GroupBy(u => u.FullName.Trim(), StringComparer.CurrentCultureIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
+            model.AssigneeOptions = users.Items.Select(u => new SelectListItem(duplicatedNames.Contains(u.FullName.Trim()) ? $"{u.FullName} ({u.Email})" : u.FullName, u.Id.ToString())).ToList();
         }
 
         private static SaveTaskRequestDTO ToRequest(TaskFormViewModel model)

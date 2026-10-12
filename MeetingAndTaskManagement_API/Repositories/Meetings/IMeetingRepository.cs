@@ -22,7 +22,8 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
         int Page,
         int PageSize,
         // Chỉ cuộc họp thuộc dự án này, kèm cuộc họp mà thành viên dự án xem được (không phải Nháp, không Riêng tư)
-        int? ProjectId = null);
+        int? ProjectId = null,
+        bool IsRoomBooking = false);
 
     // Một dòng danh sách: các cột cần hiển thị, đã nối sẵn phòng, người tổ chức, số người tham dự và phản hồi của người đang xem
     public record MeetingListRow(
@@ -38,7 +39,9 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
         int? SeriesId,
         AppUser Organizer,
         int ParticipantCount,
-        ParticipantResponse? MyResponse);
+        ParticipantResponse? MyResponse,
+        bool IsRoomBooking = false,
+        int? ExpectedAttendees = null);
 
     // Bản ghi đã bị người khác sửa giữa lúc đọc và lúc lưu (RowVersion không khớp)
     public class ConcurrencyConflictException : Exception

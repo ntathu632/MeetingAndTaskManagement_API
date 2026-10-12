@@ -17,7 +17,7 @@ else
                     <span class="badge @TaskLabels.PriorityBadge(task.Priority)">@TaskLabels.Priority(task.Priority)</span>
                 </div>
                 <div class="small text-muted">
-                    Hạn chót: @TaskLabels.Date(task.DueDate) · @TaskLabels.Status(task.Status) · Tiến độ: @task.Progress%@(task.ProjectName != null ? " · " + task.ProjectName : "")
+                    Hạn chót: @TaskLabels.Date(task.DueDate) · @TaskLabels.Status(task.Status)@(task.ProjectName != null ? " · " + task.ProjectName : "")
                 </div>
             </li>
         }

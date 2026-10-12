@@ -1,0 +1,96 @@
+@using MeetingAndTaskManagement_Web.Models
+@using MeetingAndTaskManagement_Web.Models.Meetings
+@using MeetingAndTaskManagement_Web.Models.Rooms
+@model RoomBookingFormViewModel
+@{
+    var editing = Model.Id != null;
+}
+<form asp-action="@(editing ? "EditBooking" : "Book")" asp-route-id="@Model.Id" method="post" class="room-booking-form" data-availability-url="@(editing ? "" : Url.Action("BookingAvailability"))" data-room-capacity="@Model.Room?.Capacity" data-organizer-id="@User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value">
+    <input asp-for="Id" type="hidden" />
+    <input asp-for="ETag" type="hidden" />
+    @foreach (var equipmentId in Model.EquipmentIds) { <input type="hidden" name="EquipmentIds" value="@equipmentId" /> }
+    <div asp-validation-summary="All" class="text-danger mb-3" role="alert"></div>
+    @if (Model.Warnings.Count > 0)
+    {
+        <div class="alert alert-warning">
+            <ul class="mb-2">@foreach (var warning in Model.Warnings) { <li>@MeetingLabels.Warning(warning)</li> }</ul>
+            <div class="form-check"><input asp-for="IgnoreWarnings" class="form-check-input" /><label asp-for="IgnoreWarnings" class="form-check-label">Vẫn đặt phòng với các cảnh báo trên</label></div>
+        </div>
+    }
+    <div class="room-booking-grid">
+        <section class="room-booking-panel" aria-labelledby="bookingRoomHeading">
+            <h2 id="bookingRoomHeading" class="h6 mb-3">Phòng và thời gian</h2>
+            @if (editing)
+            {
+                <label asp-for="RoomId" class="form-label">Phòng họp <span class="text-danger">*</span></label>
+                <select asp-for="RoomId" class="form-select mb-3">
+                    @foreach (var room in Model.RoomOptions) { <option value="@room.Id" data-capacity="@room.Capacity">@room.Name (@room.Capacity chỗ)</option> }
+                </select>
+            }
+            else
+            {
+                <input asp-for="RoomId" type="hidden" />
+                <h3 class="h5" id="selectedBookingRoom">@Model.Room?.Name</h3>
+                <p class="small text-muted" id="selectedBookingRoomInfo">@Model.Room?.Location · @Model.Room?.Capacity chỗ</p>
+                <div class="room-booking-equipment mb-3">
+                    @foreach (var equipment in Model.Room?.Equipment ?? new()) { <span class="badge">@equipment.Name</span> }
+                </div>
+            }
+            <div class="row g-3 mb-3">
+                <div class="col-12 col-xl-6">
+                    <label asp-for="StartLocal" class="form-label">Bắt đầu <span class="text-danger">*</span></label>
+                    <input asp-for="StartLocal" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" data-vietnam-datetime required />
+                </div>
+                <div class="col-12 col-xl-6">
+                    <label asp-for="EndLocal" class="form-label">Kết thúc <span class="text-danger">*</span></label>
+                    <input asp-for="EndLocal" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" data-vietnam-datetime required />
+                </div>
+            </div>
+            <p class="form-text mb-3">Giờ Việt Nam (UTC+7).</p>
+            @if (!editing) { <p class="small" id="bookingAvailability" role="status" aria-live="polite"></p> }
+            <label asp-for="ExpectedAttendees" class="form-label"></label>
+            <input asp-for="ExpectedAttendees" class="form-control room-booking-count mb-3" min="1" max="500" />
+            @if (!editing)
+            {
+                <a asp-action="Index" asp-route-start="@Model.StartLocal?.ToString("yyyy-MM-ddTHH:mm")" asp-route-end="@Model.EndLocal?.ToString("yyyy-MM-ddTHH:mm")" asp-route-capacity="@Model.ExpectedAttendees" class="btn btn-outline-secondary btn-sm">Đổi phòng</a>
+            }
+        </section>
+        <section class="room-booking-panel" aria-labelledby="bookingPurposeHeading">
+            <h2 id="bookingPurposeHeading" class="h6 mb-3">Thông tin sử dụng</h2>
+            <div class="mb-3">
+                <label asp-for="Title" class="form-label">Tên hoặc mục đích sử dụng <span class="text-danger">*</span></label>
+                <input asp-for="Title" class="form-control" maxlength="200" required />
+            </div>
+            <div class="mb-3"><label asp-for="Description" class="form-label"></label><textarea asp-for="Description" class="form-control" rows="3" maxlength="4000"></textarea></div>
+            <div class="form-check mb-3"><input asp-for="IsPrivate" class="form-check-input" /><label asp-for="IsPrivate" class="form-check-label">Ẩn mục đích sử dụng trên lịch phòng</label></div>
+            @if (!editing)
+            {
+                <details class="meeting-form-disclosure">
+                    <summary>Mời người tham gia (tùy chọn)</summary>
+                    <div class="mt-3">
+                        <partial name="_UserPicker" model="@(new UserPickerViewModel {
+                            Field = nameof(Model.Participants), Multiple = true, TableSelection = true, Placeholder = "Thêm người tham dự",
+                            Selected = Model.Participants.Select(p => new PickedItem(p.UserId, p.FullName ?? "Người tham dự", p.IsRequired)).ToList()
+                        })" />
+                    </div>
+                    <p class="form-text mt-2" id="bookingParticipantCount" aria-live="polite"></p>
+                </details>
+            }
+        </section>
+    </div>
+    @if (Model.SuggestedRooms.Count > 0)
+    {
+        <div class="room-booking-panel my-3"><h2 class="h6">Phòng trống thay thế</h2><div class="d-flex flex-wrap gap-2">
+            @foreach (var room in Model.SuggestedRooms)
+            {
+                <button type="button" class="btn btn-outline-primary" data-booking-room="@room.Id" data-room-name="@room.Name" data-room-capacity="@room.Capacity">@room.Name (@room.Capacity chỗ)</button>
+            }
+        </div></div>
+    }
+    <p class="form-text mt-3">Phòng được giữ khi xác nhận thành công.</p>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+        <button type="submit" class="btn btn-primary">@(editing ? "Lưu thay đổi" : "Xác nhận đặt phòng")</button>
+        @if (editing) { <a asp-action="Booking" asp-route-id="@Model.Id" class="btn btn-outline-secondary">Hủy</a> }
+        else { <a asp-action="Index" class="btn btn-outline-secondary">Hủy</a> }
+    </div>
+</form>

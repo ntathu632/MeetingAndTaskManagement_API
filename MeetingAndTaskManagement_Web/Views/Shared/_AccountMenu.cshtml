@@ -33,15 +33,6 @@
             </div>
         </li>
         <li><hr class="dropdown-divider" /></li>
-        @if (!Model.MustChangePassword)
-        {
-            @* Điện thoại, máy tính bảng: mở thanh bên; máy tính: liệt kê ngay trong menu *@
-            <li class="d-lg-none">
-                <button type="button" class="dropdown-item" data-bs-toggle="collapse" data-bs-target="#appSidebar" aria-controls="appSidebar">Tất cả chức năng</button>
-            </li>
-            <partial name="_AllFeatures" model="Model" />
-            <li class="d-none d-lg-block"><hr class="dropdown-divider" /></li>
-        }
         <li>
             <a class="dropdown-item @(profileUrl == null ? "disabled" : "")" href="@(profileUrl ?? "#")">Hồ sơ cá nhân</a>
         </li>

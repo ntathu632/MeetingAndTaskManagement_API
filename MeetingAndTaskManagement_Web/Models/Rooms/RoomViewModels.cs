@@ -36,6 +36,8 @@ namespace MeetingAndTaskManagement_Web.Models.Rooms
     // FR-ROOM-04: giờ nhập theo giờ Việt Nam
     public class RoomAvailabilityFormViewModel
     {
+        public string? Keyword { get; set; }
+        public int? RoomId { get; set; }
         [Display(Name = "Bắt đầu")]
         public DateTime? Start { get; set; }
 
@@ -53,8 +55,13 @@ namespace MeetingAndTaskManagement_Web.Models.Rooms
 
     public class RoomAvailabilityViewModel
     {
+        public RoomBookingFormViewModel? Booking { get; set; }
+        public List<RoomScheduleItemDTO> SelectedRoomSchedule { get; set; } = new();
+        public RoomDTO? SelectedRoom { get; set; }
         public RoomAvailabilityFormViewModel Form { get; set; } = new();
         public List<EquipmentDTO> Equipment { get; set; } = new();
+        public List<string> Locations { get; set; } = new();
+        public HashSet<int> BusyRoomIds { get; set; } = new();
         // null khi chưa tìm
         public List<RoomDTO>? Results { get; set; }
         public PaginationViewModel? Pagination { get; set; }
