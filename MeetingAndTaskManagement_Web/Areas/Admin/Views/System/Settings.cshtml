@@ -1,55 +1,108 @@
 @model MeetingAndTaskManagement_Contracts.DTO.System.SystemSettingsDTO
 @{
     ViewData["Title"] = "Cấu hình hệ thống";
-    var dayNames = new[] { (1, "Thứ hai"), (2, "Thứ ba"), (3, "Thứ tư"), (4, "Thứ năm"), (5, "Thứ sáu"), (6, "Thứ bảy"), (7, "Chủ nhật") };
+    var dayNames = new[] { (1, "T2", "Thứ hai"), (2, "T3", "Thứ ba"), (3, "T4", "Thứ tư"), (4, "T5", "Thứ năm"), (5, "T6", "Thứ sáu"), (6, "T7", "Thứ bảy"), (7, "CN", "Chủ nhật") };
 }
 
-<h1 class="h4 mb-3">Cấu hình hệ thống</h1>
+<div class="mb-4">
+    <h1 class="h3 mb-1">Cấu hình hệ thống</h1>
+    <p class="text-muted mb-0">Giờ làm việc, ngày làm việc và thời gian nhắc họp mặc định.</p>
+</div>
 
 <div class="row">
-    <div class="col-lg-6">
+    <div class="col-lg-7 mb-4">
         <form asp-action="Settings" method="post">
             <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
 
-            <div class="row g-3 mb-3">
-                <div class="col-6">
-                    <label asp-for="WorkdayStart" class="form-label">Giờ bắt đầu làm việc</label>
-                    <input asp-for="WorkdayStart" type="time" class="form-control" />
-                    <span asp-validation-for="WorkdayStart" class="text-danger"></span>
-                </div>
-                <div class="col-6">
-                    <label asp-for="WorkdayEnd" class="form-label">Giờ kết thúc làm việc</label>
-                    <input asp-for="WorkdayEnd" type="time" class="form-control" />
-                    <span asp-validation-for="WorkdayEnd" class="text-danger"></span>
-                </div>
-            </div>
-
-            <div class="mb-3">
-                <label class="form-label">Ngày làm việc trong tuần</label>
-                @foreach (var (value, name) in dayNames)
-                {
-                    <div class="form-check">
-                        <input class="form-check-input" type="checkbox" name="WorkingDays" value="@value" id="day-@value" checked="@Model.WorkingDays.Contains(value)" />
-                        <label class="form-check-label" for="day-@value">@name</label>
+            <div class="card mb-4">
+                <div class="card-header py-3"><i class="fas fa-clock mr-2 text-primary"></i>Giờ làm việc</div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-6 mb-2">
+                            <label asp-for="WorkdayStart" class="form-label">Bắt đầu</label>
+                            <input asp-for="WorkdayStart" type="time" class="form-control" id="workday-start" />
+                            <span asp-validation-for="WorkdayStart" class="text-danger"></span>
+                        </div>
+                        <div class="col-6 mb-2">
+                            <label asp-for="WorkdayEnd" class="form-label">Kết thúc</label>
+                            <input asp-for="WorkdayEnd" type="time" class="form-control" id="workday-end" />
+                            <span asp-validation-for="WorkdayEnd" class="text-danger"></span>
+                        </div>
                     </div>
-                }
-                <span asp-validation-for="WorkingDays" class="text-danger"></span>
-                <div class="form-text">Dùng cho báo cáo sử dụng phòng.</div>
+                    <div class="small text-muted">Mỗi ngày làm việc tính <strong id="hours-per-day">—</strong> giờ.</div>
+                </div>
             </div>
 
-            <div class="mb-3">
-                <label asp-for="DefaultReminderMinutes" class="form-label">Nhắc họp mặc định cho tài khoản mới</label>
-                <select asp-for="DefaultReminderMinutes" class="custom-select">
-                    @foreach (var minutes in MeetingAndTaskManagement_Contracts.DTO.System.SystemSettingsDTO.ReminderChoices)
-                    {
-                        <option value="@minutes" selected="@(minutes == Model.DefaultReminderMinutes)">@minutes phút trước khi họp</option>
-                    }
-                </select>
-                <span asp-validation-for="DefaultReminderMinutes" class="text-danger"></span>
-                <div class="form-text">Không đổi thời gian nhắc của người dùng đã có.</div>
+            <div class="card mb-4">
+                <div class="card-header py-3"><i class="fas fa-calendar-week mr-2 text-primary"></i>Ngày làm việc trong tuần</div>
+                <div class="card-body">
+                    <div class="btn-group-toggle d-flex flex-wrap" data-toggle="buttons" style="gap: .5rem">
+                        @foreach (var (value, shortName, fullName) in dayNames)
+                        {
+                            var on = Model.WorkingDays.Contains(value);
+                            <label class="btn btn-outline-primary day-toggle @(on ? "active" : "")" title="@fullName">
+                                <input type="checkbox" name="WorkingDays" value="@value" autocomplete="off" checked="@on" /> @shortName
+                            </label>
+                        }
+                    </div>
+                    <span asp-validation-for="WorkingDays" class="text-danger"></span>
+                    <div class="small text-muted mt-2">Đang chọn <strong id="days-count">—</strong> ngày mỗi tuần.</div>
+                </div>
             </div>
 
-            <button type="submit" class="btn btn-primary">Lưu</button>
+            <div class="card mb-4">
+                <div class="card-header py-3"><i class="fas fa-bell mr-2 text-primary"></i>Nhắc họp mặc định</div>
+                <div class="card-body">
+                    <label asp-for="DefaultReminderMinutes" class="form-label">Nhắc trước khi họp (cho tài khoản mới)</label>
+                    <select asp-for="DefaultReminderMinutes" class="custom-select">
+                        @foreach (var minutes in MeetingAndTaskManagement_Contracts.DTO.System.SystemSettingsDTO.ReminderChoices)
+                        {
+                            <option value="@minutes" selected="@(minutes == Model.DefaultReminderMinutes)">@minutes phút</option>
+                        }
+                    </select>
+                    <span asp-validation-for="DefaultReminderMinutes" class="text-danger"></span>
+                    <div class="form-text">Không đổi thời gian nhắc của người dùng đã có; mỗi người tự đổi trong phần cài đặt thông báo.</div>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary"><i class="fas fa-save fa-sm mr-1"></i>Lưu cấu hình</button>
         </form>
     </div>
+
+    <div class="col-lg-5 mb-4">
+        <div class="card">
+            <div class="card-header py-3"><i class="fas fa-info-circle mr-2 text-primary"></i>Cấu hình này dùng ở đâu</div>
+            <ul class="list-group list-group-flush small">
+                <li class="list-group-item"><strong>Báo cáo sử dụng phòng:</strong> giờ khả dụng của phòng = giờ mỗi ngày × số ngày làm việc trong khoảng đã chọn.</li>
+                <li class="list-group-item"><strong>Tài khoản mới:</strong> thời gian nhắc họp ban đầu lấy theo giá trị mặc định.</li>
+                <li class="list-group-item text-muted">Chưa áp dụng cho trang chủ (tỷ lệ sử dụng phòng) và cuộc họp lặp "mỗi ngày làm việc"; hai chỗ này vẫn dùng 08:00–17:00, thứ Hai đến thứ Sáu.</li>
+                <li class="list-group-item text-muted">Thông số gửi email (SMTP) không chỉnh ở đây mà nằm trong cấu hình máy chủ.</li>
+            </ul>
+        </div>
+    </div>
 </div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            var start = document.getElementById('workday-start');
+            var end = document.getElementById('workday-end');
+            var hours = document.getElementById('hours-per-day');
+            var daysCount = document.getElementById('days-count');
+            function minutes(value) { var p = (value || '').split(':'); return p.length === 2 ? (+p[0]) * 60 + (+p[1]) : NaN; }
+            function refresh() {
+                var diff = minutes(end.value) - minutes(start.value);
+                hours.textContent = diff > 0 ? (Math.round(diff / 6) / 10).toString().replace('.', ',') : '—';
+                daysCount.textContent = document.querySelectorAll('input[name="WorkingDays"]:checked').length;
+            }
+            start.addEventListener('input', refresh);
+            end.addEventListener('input', refresh);
+            // Bootstrap đổi trạng thái nút sau sự kiện click nên đọc lại sau một nhịp
+            document.querySelectorAll('.day-toggle').forEach(function (label) {
+                label.addEventListener('click', function () { setTimeout(refresh, 0); });
+            });
+            refresh();
+        })();
+    </script>
+}

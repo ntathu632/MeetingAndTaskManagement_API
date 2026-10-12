@@ -220,3 +220,7 @@ input[type="date"].form-control { min-width: 10.5rem; }
 .label-swatch { display: inline-block; width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 2px solid var(--ms-surface); box-shadow: 0 0 0 1px var(--ms-line); vertical-align: middle; }
 .label-swatch-btn { padding: 0; cursor: pointer; }
 .label-swatch-btn:hover { box-shadow: 0 0 0 2px var(--ms-primary); }
+
+/* ---------- Cấu hình hệ thống ---------- */
+.day-toggle { min-width: 3.2rem; }
+.btn-outline-primary:not(:disabled):not(.disabled).active, .btn-outline-primary:not(:disabled):not(.disabled):active, .btn-outline-primary.active { background-color: var(--ms-primary); border-color: var(--ms-primary); color: #fff; }
