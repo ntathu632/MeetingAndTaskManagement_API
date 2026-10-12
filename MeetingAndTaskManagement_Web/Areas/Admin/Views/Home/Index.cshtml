@@ -1,13 +1,20 @@
 @model AdminHomeViewModel
 @{
     ViewData["Title"] = "Tổng quan quản trị";
+    var userTotal = Math.Max(Model.ActiveUsers, 1);
+    string[] dayNames = { "T2", "T3", "T4", "T5", "T6", "T7", "CN" };
+    string Percent(int count) => (count * 100 / userTotal).ToString();
 }
 
 <div class="d-sm-flex align-items-center justify-content-between mb-4">
-    <h1 class="h3 mb-0">Tổng quan quản trị</h1>
-    <a class="btn btn-primary btn-sm mt-2 mt-sm-0" asp-controller="Users" asp-action="Create"><i class="fas fa-user-plus fa-sm mr-1"></i>Thêm người dùng</a>
+    <div>
+        <h1 class="h3 mb-1">Tổng quan quản trị</h1>
+        <p class="text-muted mb-0">Số liệu nhanh của hệ thống và lối tắt tới các việc quản trị thường dùng.</p>
+    </div>
+    <a class="btn btn-primary mt-3 mt-sm-0" asp-controller="Users" asp-action="Create"><i class="fas fa-user-plus fa-sm mr-1"></i>Thêm người dùng</a>
 </div>
 
+@* Hàng số liệu *@
 <div class="row">
     <div class="col-xl-3 col-md-6 mb-4">
         <a class="card ms-stat-card h-100 py-2 text-decoration-none" asp-controller="Users" asp-action="Index">
@@ -16,7 +23,7 @@
                     <div class="col mr-2">
                         <div class="ms-stat-label mb-1">Người dùng</div>
                         <div class="ms-stat-value">@Model.TotalUsers</div>
-                        <div class="small text-muted">@Model.ActiveUsers đang hoạt động</div>
+                        <div class="small text-muted">@Model.ActiveUsers hoạt động · @Model.InactiveUsers vô hiệu</div>
                     </div>
                     <div class="col-auto"><i class="fas fa-users ms-stat-icon"></i></div>
                 </div>
@@ -24,12 +31,27 @@
         </a>
     </div>
     <div class="col-xl-3 col-md-6 mb-4">
-        <a class="card ms-stat-card sage h-100 py-2 text-decoration-none" asp-controller="Rooms" asp-action="Index">
+        <a class="card ms-stat-card sage h-100 py-2 text-decoration-none" asp-controller="Departments" asp-action="Index">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="ms-stat-label mb-1">Phòng ban</div>
+                        <div class="ms-stat-value">@Model.Departments</div>
+                        <div class="small text-muted">Cơ cấu tổ chức</div>
+                    </div>
+                    <div class="col-auto"><i class="fas fa-sitemap ms-stat-icon"></i></div>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-xl-3 col-md-6 mb-4">
+        <a class="card ms-stat-card caramel h-100 py-2 text-decoration-none" asp-controller="Rooms" asp-action="Index">
             <div class="card-body">
                 <div class="row no-gutters align-items-center">
                     <div class="col mr-2">
                         <div class="ms-stat-label mb-1">Phòng họp</div>
                         <div class="ms-stat-value">@Model.Rooms</div>
+                        <div class="small text-muted">@Model.AvailableRooms phòng đang trống · sử dụng @Model.UtilizationPercent% hôm nay</div>
                     </div>
                     <div class="col-auto"><i class="fas fa-door-open ms-stat-icon"></i></div>
                 </div>
@@ -37,52 +59,87 @@
         </a>
     </div>
     <div class="col-xl-3 col-md-6 mb-4">
-        <a class="card ms-stat-card caramel h-100 py-2 text-decoration-none" asp-controller="Equipment" asp-action="Index">
+        <a class="card ms-stat-card brown h-100 py-2 text-decoration-none" asp-controller="Equipment" asp-action="Index">
             <div class="card-body">
                 <div class="row no-gutters align-items-center">
                     <div class="col mr-2">
                         <div class="ms-stat-label mb-1">Thiết bị</div>
                         <div class="ms-stat-value">@Model.Equipment</div>
+                        <div class="small text-muted">@Model.Labels nhãn công việc trong danh mục</div>
                     </div>
                     <div class="col-auto"><i class="fas fa-tv ms-stat-icon"></i></div>
                 </div>
             </div>
         </a>
     </div>
-    <div class="col-xl-3 col-md-6 mb-4">
-        <a class="card ms-stat-card brown h-100 py-2 text-decoration-none" asp-controller="Labels" asp-action="Index">
-            <div class="card-body">
-                <div class="row no-gutters align-items-center">
-                    <div class="col mr-2">
-                        <div class="ms-stat-label mb-1">Nhãn công việc</div>
-                        <div class="ms-stat-value">@Model.Labels</div>
-                    </div>
-                    <div class="col-auto"><i class="fas fa-tags ms-stat-icon"></i></div>
-                </div>
-            </div>
-        </a>
-    </div>
 </div>
 
-<div class="card mb-4">
-    <div class="card-header d-flex flex-wrap align-items-center justify-content-between py-3">
-        <span>Hoạt động gần đây</span>
-        <a class="btn btn-outline-secondary btn-sm" asp-controller="System" asp-action="ActivityLogs">Xem tất cả</a>
-    </div>
-    @if (Model.RecentLogs.Count == 0)
-    {
-        <div class="card-body text-muted">Chưa có hoạt động nào.</div>
-    }
-    else
-    {
-        <ul class="list-group list-group-flush">
-            @foreach (var log in Model.RecentLogs)
+<div class="row">
+    @* Cột trái: hoạt động gần đây *@
+    <div class="col-lg-7 mb-4">
+        <div class="card h-100">
+            <div class="card-header d-flex flex-wrap align-items-center justify-content-between py-3">
+                <span><i class="fas fa-history mr-2 text-primary"></i>Hoạt động gần đây</span>
+                <a class="btn btn-outline-secondary btn-sm" asp-controller="System" asp-action="ActivityLogs">Xem tất cả</a>
+            </div>
+            @if (Model.RecentLogs.Count == 0)
             {
-                <li class="list-group-item">
-                    <div class="font-weight-bold">@ActivityLabels.Action(log.Action)</div>
-                    <div class="small text-muted">@(log.UserName ?? "Hệ thống") · @log.CreatedAt.ToLocalTime().ToString("HH:mm dd/MM/yyyy")@(log.Detail != null ? " · " + log.Detail : "")</div>
-                </li>
+                <div class="card-body text-muted">Chưa có hoạt động nào.</div>
             }
-        </ul>
-    }
+            else
+            {
+                <ul class="list-group list-group-flush">
+                    @foreach (var log in Model.RecentLogs)
+                    {
+                        <li class="list-group-item d-flex align-items-start">
+                            <span class="ms-avatar mr-3 flex-shrink-0"><i class="fas fa-bolt fa-sm"></i></span>
+                            <div class="min-w-0">
+                                <div class="font-weight-bold">@ActivityLabels.Action(log.Action)</div>
+                                <div class="small text-muted text-break">@(log.UserName ?? "Hệ thống") · @log.CreatedAt.ToLocalTime().ToString("HH:mm dd/MM/yyyy")@(log.Detail != null ? " · " + log.Detail : "")</div>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </div>
+
+    @* Cột phải: vai trò, cấu hình, lối tắt *@
+    <div class="col-lg-5 mb-4">
+        <div class="card mb-4">
+            <div class="card-header py-3"><i class="fas fa-user-shield mr-2 text-primary"></i>Người dùng đang hoạt động theo vai trò</div>
+            <div class="card-body">
+                <div class="d-flex justify-content-between small mb-1"><span>Quản trị viên</span><span class="font-weight-bold">@Model.AdminCount</span></div>
+                <div class="progress mb-3" style="height: .6rem"><div class="progress-bar" role="progressbar" style="width: @Percent(Model.AdminCount)%; background-color: var(--ms-brown)" aria-valuenow="@Model.AdminCount" aria-valuemin="0" aria-valuemax="@Model.ActiveUsers"></div></div>
+                <div class="d-flex justify-content-between small mb-1"><span>Quản lý</span><span class="font-weight-bold">@Model.ManagerCount</span></div>
+                <div class="progress mb-3" style="height: .6rem"><div class="progress-bar" role="progressbar" style="width: @Percent(Model.ManagerCount)%; background-color: var(--ms-primary)" aria-valuenow="@Model.ManagerCount" aria-valuemin="0" aria-valuemax="@Model.ActiveUsers"></div></div>
+                <div class="d-flex justify-content-between small mb-1"><span>Nhân viên</span><span class="font-weight-bold">@Model.MemberCount</span></div>
+                <div class="progress" style="height: .6rem"><div class="progress-bar" role="progressbar" style="width: @Percent(Model.MemberCount)%; background-color: var(--ms-sage)" aria-valuenow="@Model.MemberCount" aria-valuemin="0" aria-valuemax="@Model.ActiveUsers"></div></div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header d-flex align-items-center justify-content-between py-3">
+                <span><i class="fas fa-cog mr-2 text-primary"></i>Cấu hình hiện tại</span>
+                <a class="btn btn-outline-secondary btn-sm" asp-controller="System" asp-action="Settings">Chỉnh sửa</a>
+            </div>
+            <ul class="list-group list-group-flush small">
+                <li class="list-group-item d-flex justify-content-between"><span class="text-muted">Giờ làm việc</span><span class="font-weight-bold">@Model.Settings.WorkdayStart – @Model.Settings.WorkdayEnd</span></li>
+                <li class="list-group-item d-flex justify-content-between"><span class="text-muted">Ngày làm việc</span><span class="font-weight-bold">@string.Join(", ", Model.Settings.WorkingDays.Select(d => dayNames[d - 1]))</span></li>
+                <li class="list-group-item d-flex justify-content-between"><span class="text-muted">Nhắc họp mặc định</span><span class="font-weight-bold">@Model.Settings.DefaultReminderMinutes phút</span></li>
+            </ul>
+        </div>
+
+        <div class="card">
+            <div class="card-header py-3"><i class="fas fa-bolt mr-2 text-primary"></i>Lối tắt</div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-6 mb-2"><a class="btn btn-outline-secondary btn-block text-left" asp-controller="Users" asp-action="Import"><i class="fas fa-file-excel fa-fw mr-1"></i>Import Excel</a></div>
+                    <div class="col-6 mb-2"><a class="btn btn-outline-secondary btn-block text-left" asp-controller="Departments" asp-action="Create"><i class="fas fa-sitemap fa-fw mr-1"></i>Thêm phòng ban</a></div>
+                    <div class="col-6 mb-2"><a class="btn btn-outline-secondary btn-block text-left" asp-controller="Rooms" asp-action="Create"><i class="fas fa-door-open fa-fw mr-1"></i>Thêm phòng họp</a></div>
+                    <div class="col-6 mb-2"><a class="btn btn-outline-secondary btn-block text-left" asp-controller="Labels" asp-action="Create"><i class="fas fa-tags fa-fw mr-1"></i>Thêm nhãn</a></div>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>

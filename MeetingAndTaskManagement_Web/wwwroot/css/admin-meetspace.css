@@ -182,3 +182,5 @@ input[type="date"].form-control { min-width: 10.5rem; }
 .badge.bg-secondary, .bg-secondary { background-color: #8A94A0 !important; color: #fff; }
 .badge.bg-warning { background-color: var(--ms-caramel) !important; color: var(--ms-navy) !important; }
 .badge.bg-light { background-color: var(--ms-beige) !important; color: var(--ms-navy) !important; }
+
+.min-w-0 { min-width: 0; }
