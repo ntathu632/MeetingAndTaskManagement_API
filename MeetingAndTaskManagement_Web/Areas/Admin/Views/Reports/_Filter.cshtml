@@ -1,0 +1,46 @@
+@* Bộ lọc khoảng ngày của ba báo cáo trong khu quản trị; ViewData["GroupBy"] chỉ có ở báo cáo công việc *@
+@model (DateOnly From, DateOnly To)
+@{
+    var groupBy = ViewData["GroupBy"] as string;
+    var action = ViewContext.RouteData.Values["action"] as string;
+    var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+    var monthStart = new DateOnly(today.Year, today.Month, 1);
+    var lastMonthStart = monthStart.AddMonths(-1);
+    string Iso(DateOnly date) => date.ToString("yyyy-MM-dd");
+}
+
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            @if (groupBy != null)
+            {
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <label for="groupBy" class="small text-muted mb-1">Nhóm theo</label>
+                    <select id="groupBy" name="groupBy" class="custom-select">
+                        <option value="department" selected="@(groupBy == "department")">Phòng ban</option>
+                        <option value="project" selected="@(groupBy == "project")">Dự án</option>
+                        <option value="user" selected="@(groupBy == "user")">Người được giao</option>
+                    </select>
+                </div>
+            }
+            <div class="col-6 col-lg-2">
+                <label for="from" class="small text-muted mb-1">Từ ngày</label>
+                <input id="from" name="from" type="date" class="form-control" value="@Iso(Model.From)" required />
+            </div>
+            <div class="col-6 col-lg-2">
+                <label for="to" class="small text-muted mb-1">Đến ngày</label>
+                <input id="to" name="to" type="date" class="form-control" value="@Iso(Model.To)" required />
+            </div>
+            <div class="col-12 col-lg d-flex flex-wrap" style="gap: .5rem">
+                <button type="submit" class="btn btn-primary"><i class="fas fa-search fa-sm mr-1"></i>Xem báo cáo</button>
+                <a class="btn btn-outline-secondary" asp-area="" asp-controller="Reports" asp-action="Export" asp-route-report="@action" asp-route-groupBy="@groupBy" asp-route-from="@Iso(Model.From)" asp-route-to="@Iso(Model.To)"><i class="fas fa-file-excel fa-sm mr-1"></i>Xuất Excel</a>
+            </div>
+        </form>
+        <div class="small mt-3">
+            <span class="text-muted mr-2">Chọn nhanh:</span>
+            <a class="mr-3" href="?@(groupBy != null ? "groupBy=" + groupBy + "&" : "")from=@Iso(monthStart)&to=@Iso(monthStart.AddMonths(1).AddDays(-1))">Tháng này</a>
+            <a class="mr-3" href="?@(groupBy != null ? "groupBy=" + groupBy + "&" : "")from=@Iso(lastMonthStart)&to=@Iso(monthStart.AddDays(-1))">Tháng trước</a>
+            <a href="?@(groupBy != null ? "groupBy=" + groupBy + "&" : "")from=@Iso(today.AddDays(-29))&to=@Iso(today)">30 ngày gần nhất</a>
+        </div>
+    </div>
+</div>

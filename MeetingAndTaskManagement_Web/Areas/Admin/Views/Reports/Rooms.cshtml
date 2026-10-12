@@ -1,0 +1,95 @@
+@using MeetingAndTaskManagement_Web.Models.Reports
+@model RoomReportViewModel
+@{
+    ViewData["Title"] = "Báo cáo sử dụng phòng";
+    var rows = Model.Report.Rows;
+    var usedHours = rows.Sum(r => r.UsedHours);
+    var availableHours = rows.Sum(r => r.AvailableHours);
+    var overallRate = availableHours == 0 ? 0 : usedHours / availableHours;
+    var busiest = rows.OrderByDescending(r => r.UtilizationRate).FirstOrDefault();
+}
+
+<div class="mb-4">
+    <h1 class="h3 mb-1">Báo cáo sử dụng phòng họp</h1>
+    <p class="text-muted mb-0">
+        Tỷ lệ sử dụng = tổng thời lượng các cuộc họp (Đã lên lịch, Đang họp, Đã kết thúc) ÷ giờ làm việc trong khoảng ngày
+        (@ReportLabels.Hours(Model.Report.WorkdayHours) mỗi ngày × @Model.Report.WorkingDays ngày làm việc theo
+        <a asp-controller="System" asp-action="Settings">cấu hình hệ thống</a>). Có thể vượt 100% nếu họp ngoài giờ làm việc.
+    </p>
+</div>
+
+<partial name="~/Areas/Admin/Views/Reports/_Filter.cshtml" model="(Model.From, Model.To)" />
+
+@if (rows.Count == 0)
+{
+    <div class="card"><div class="card-body text-center text-muted py-5">Chưa có phòng họp nào.</div></div>
+}
+else
+{
+    <div class="row">
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card ms-stat-card h-100 py-2"><div class="card-body">
+                <div class="ms-stat-label mb-1">Tỷ lệ sử dụng chung</div>
+                <div class="ms-stat-value">@ReportLabels.Percent(overallRate)</div>
+                <div class="small text-muted">@rows.Count phòng họp</div>
+            </div></div>
+        </div>
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card ms-stat-card sage h-100 py-2"><div class="card-body">
+                <div class="ms-stat-label mb-1">Giờ đã sử dụng</div>
+                <div class="ms-stat-value">@ReportLabels.Hours(usedHours)</div>
+                <div class="small text-muted">@rows.Sum(r => r.MeetingCount) cuộc họp</div>
+            </div></div>
+        </div>
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card ms-stat-card caramel h-100 py-2"><div class="card-body">
+                <div class="ms-stat-label mb-1">Giờ khả dụng</div>
+                <div class="ms-stat-value">@ReportLabels.Hours(availableHours)</div>
+                <div class="small text-muted">@Model.Report.WorkingDays ngày làm việc</div>
+            </div></div>
+        </div>
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card ms-stat-card brown h-100 py-2"><div class="card-body">
+                <div class="ms-stat-label mb-1">Phòng dùng nhiều nhất</div>
+                <div class="ms-stat-value" style="font-size: 1.4rem">@(busiest?.RoomName ?? "—")</div>
+                <div class="small text-muted">@(busiest != null ? ReportLabels.Percent(busiest.UtilizationRate) : "")</div>
+            </div></div>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header py-3"><i class="fas fa-door-open mr-2 text-primary"></i>Theo phòng</div>
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>Phòng</th>
+                        <th class="text-right">Số cuộc họp</th>
+                        <th class="text-right">Giờ sử dụng</th>
+                        <th class="text-right d-none d-md-table-cell">Giờ khả dụng</th>
+                        <th style="min-width: 10rem">Tỷ lệ sử dụng</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in rows)
+                    {
+                        <tr>
+                            <td class="text-break font-weight-bold">@row.RoomName</td>
+                            <td class="text-right">@row.MeetingCount</td>
+                            <td class="text-right">@ReportLabels.Hours(row.UsedHours)</td>
+                            <td class="text-right d-none d-md-table-cell">@ReportLabels.Hours(row.AvailableHours)</td>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <div class="progress flex-grow-1 mr-2" style="height: .6rem" role="img" aria-label="@ReportLabels.Percent(row.UtilizationRate)">
+                                        <div class="progress-bar" style="width: @ReportLabels.BarWidth(row.UtilizationRate)%; background-color: var(--ms-caramel)"></div>
+                                    </div>
+                                    <span class="small text-nowrap">@ReportLabels.Percent(row.UtilizationRate)</span>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

@@ -1,0 +1,109 @@
+@using MeetingAndTaskManagement_Web.Models.Reports
+@model TaskReportViewModel
+@{
+    ViewData["Title"] = "Báo cáo công việc";
+    ViewData["GroupBy"] = Model.GroupBy;
+    var totals = Model.Report.Totals;
+}
+
+<div class="mb-4">
+    <h1 class="h3 mb-1">Báo cáo công việc</h1>
+    <p class="text-muted mb-0">Công việc chưa hủy có hạn chót trong khoảng ngày, hoặc không có hạn chót và được tạo trong khoảng ngày. Đúng hạn và trễ hạn chỉ tính công việc có hạn chót.</p>
+</div>
+
+<partial name="~/Areas/Admin/Views/Reports/_Filter.cshtml" model="(Model.From, Model.To)" view-data="ViewData" />
+
+@if (Model.Report.Rows.Count == 0)
+{
+    <div class="card"><div class="card-body text-center text-muted py-5">Không có công việc nào trong khoảng ngày này.</div></div>
+}
+else
+{
+    <div class="row">
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card ms-stat-card h-100 py-2"><div class="card-body">
+                <div class="ms-stat-label mb-1">Tổng công việc</div>
+                <div class="ms-stat-value">@totals.Total</div>
+                <div class="small text-muted">@totals.Open đang mở</div>
+            </div></div>
+        </div>
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card ms-stat-card sage h-100 py-2"><div class="card-body">
+                <div class="ms-stat-label mb-1">Hoàn thành</div>
+                <div class="ms-stat-value">@totals.Done</div>
+                <div class="small text-muted">Tỷ lệ @ReportLabels.Percent(totals.CompletionRate)</div>
+            </div></div>
+        </div>
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card ms-stat-card caramel h-100 py-2"><div class="card-body">
+                <div class="ms-stat-label mb-1">Đúng hạn · Trễ hạn</div>
+                <div class="ms-stat-value">@totals.OnTime <small class="text-muted" style="font-size: 1rem">· @totals.Late</small></div>
+                <div class="small text-muted">@totals.NoDueDate việc không có hạn chót</div>
+            </div></div>
+        </div>
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card ms-stat-card brown h-100 py-2"><div class="card-body">
+                <div class="ms-stat-label mb-1">Quá hạn</div>
+                <div class="ms-stat-value @(totals.Overdue > 0 ? "text-danger" : "")">@totals.Overdue</div>
+                <div class="small text-muted">Chưa xong và đã qua hạn chót</div>
+            </div></div>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header py-3"><i class="fas fa-tasks mr-2 text-primary"></i>Theo @ReportLabels.GroupBy(Model.GroupBy).ToLowerInvariant()</div>
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>@ReportLabels.GroupBy(Model.GroupBy)</th>
+                        <th class="text-right">Tổng</th>
+                        <th class="text-right">Hoàn thành</th>
+                        <th class="text-right">Đang mở</th>
+                        <th class="text-right d-none d-lg-table-cell">Không hạn chót</th>
+                        <th class="text-right d-none d-lg-table-cell">Đúng hạn</th>
+                        <th class="text-right d-none d-lg-table-cell">Trễ hạn</th>
+                        <th class="text-right">Quá hạn</th>
+                        <th style="min-width: 10rem">Tỷ lệ hoàn thành</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in Model.Report.Rows)
+                    {
+                        <tr>
+                            <td class="text-break font-weight-bold">@row.Name</td>
+                            <td class="text-right">@row.Total</td>
+                            <td class="text-right">@row.Done</td>
+                            <td class="text-right">@row.Open</td>
+                            <td class="text-right d-none d-lg-table-cell">@row.NoDueDate</td>
+                            <td class="text-right d-none d-lg-table-cell">@row.OnTime</td>
+                            <td class="text-right d-none d-lg-table-cell">@row.Late</td>
+                            <td class="text-right @(row.Overdue > 0 ? "text-danger font-weight-bold" : "")">@row.Overdue</td>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <div class="progress flex-grow-1 mr-2" style="height: .6rem" role="img" aria-label="@ReportLabels.Percent(row.CompletionRate)">
+                                        <div class="progress-bar" style="width: @ReportLabels.BarWidth(row.CompletionRate)%; background-color: var(--ms-sage)"></div>
+                                    </div>
+                                    <span class="small text-nowrap">@ReportLabels.Percent(row.CompletionRate)</span>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr class="font-weight-bold" style="background-color: var(--ms-beige)">
+                        <td>Tổng cộng</td>
+                        <td class="text-right">@totals.Total</td>
+                        <td class="text-right">@totals.Done</td>
+                        <td class="text-right">@totals.Open</td>
+                        <td class="text-right d-none d-lg-table-cell">@totals.NoDueDate</td>
+                        <td class="text-right d-none d-lg-table-cell">@totals.OnTime</td>
+                        <td class="text-right d-none d-lg-table-cell">@totals.Late</td>
+                        <td class="text-right">@totals.Overdue</td>
+                        <td>@ReportLabels.Percent(totals.CompletionRate)</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+}

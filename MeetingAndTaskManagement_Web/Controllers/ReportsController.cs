@@ -23,7 +23,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
         {
             var (start, end) = ResolveRange(from, to);
             var group = string.IsNullOrWhiteSpace(groupBy) ? TaskReportGroupBy.Department : groupBy;
-            return await ShowAsync(async () => View(new TaskReportViewModel
+            return await ShowAsync(async () => ReportView("Tasks", new TaskReportViewModel
             {
                 GroupBy = group,
                 From = start,
@@ -35,7 +35,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
         public async Task<IActionResult> Meetings(DateOnly? from, DateOnly? to)
         {
             var (start, end) = ResolveRange(from, to);
-            return await ShowAsync(async () => View(new MeetingReportViewModel
+            return await ShowAsync(async () => ReportView("Meetings", new MeetingReportViewModel
             {
                 From = start,
                 To = end,
@@ -46,7 +46,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
         public async Task<IActionResult> Rooms(DateOnly? from, DateOnly? to)
         {
             var (start, end) = ResolveRange(from, to);
-            return await ShowAsync(async () => View(new RoomReportViewModel
+            return await ShowAsync(async () => ReportView("Rooms", new RoomReportViewModel
             {
                 From = start,
                 To = end,
@@ -86,6 +86,14 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 TempData[AccountController.ErrorMessageKey] = exception.Problem.Detail ?? exception.Problem.Title;
                 return RedirectToAction(report, new { groupBy, from, to });
             }
+        }
+
+        // Admin có khu quản trị riêng nên dùng bản giao diện trong khu quản trị; các vai trò khác dùng giao diện người dùng
+        private IActionResult ReportView(string name, object model)
+        {
+            return User.IsInRole("Admin")
+                ? View($"~/Areas/Admin/Views/Reports/{name}.cshtml", model)
+                : View(name, model);
         }
 
         // 403 (không thuộc phạm vi xem) → trang lỗi chung SCR-29; 400 (khoảng ngày sai) → báo ngay trên trang
