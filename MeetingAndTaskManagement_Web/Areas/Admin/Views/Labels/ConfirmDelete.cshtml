@@ -1,0 +1,24 @@
+@model MeetingAndTaskManagement_Contracts.DTO.Labels.LabelDTO
+@{
+    ViewData["Title"] = "Xóa nhãn";
+}
+
+<h1 class="h3 mb-4">Xóa nhãn</h1>
+
+<div class="row">
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-body">
+                <p class="mb-3">Nhãn: <span class="badge label-chip" style="background-color:@Model.Color">@Model.Name</span></p>
+                <ul class="text-muted small pl-3">
+                    <li>Nhãn không còn hiển thị trên các công việc đang gắn và không chọn được nữa.</li>
+                    <li>Có thể tạo lại nhãn cùng tên sau khi xóa.</li>
+                </ul>
+                <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="d-flex flex-column flex-sm-row gap-2">
+                    <button type="submit" class="btn btn-danger">Xóa nhãn</button>
+                    <a class="btn btn-outline-secondary" asp-action="Index">Hủy</a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

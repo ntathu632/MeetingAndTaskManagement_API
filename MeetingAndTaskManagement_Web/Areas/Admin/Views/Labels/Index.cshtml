@@ -3,32 +3,44 @@
     ViewData["Title"] = "Danh mục nhãn";
 }
 
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-    <h1 class="h4 mb-0">Nhãn công việc</h1>
-    <a class="btn btn-primary" asp-action="Create">Thêm nhãn</a>
+<div class="d-sm-flex align-items-center justify-content-between mb-4">
+    <div>
+        <h1 class="h3 mb-1">Nhãn công việc</h1>
+        <p class="text-muted mb-0">@Model.Count nhãn trong danh mục, người giao việc dùng để phân loại công việc</p>
+    </div>
+    <a class="btn btn-primary mt-3 mt-sm-0" asp-action="Create"><i class="fas fa-plus fa-sm mr-1"></i>Thêm nhãn</a>
 </div>
 
 @if (Model.Count == 0)
 {
-    <p class="text-muted">Chưa có nhãn nào trong danh mục.</p>
+    <div class="card"><div class="card-body text-center text-muted py-5">Chưa có nhãn nào trong danh mục.</div></div>
 }
 else
 {
-    <ul class="list-group">
-        @foreach (var item in Model)
-        {
-            <li class="list-group-item">
-                <div class="d-flex flex-wrap align-items-center gap-2">
-                    <span class="badge" style="background-color:@item.Color">@item.Name</span>
-                    <span class="text-muted small">@item.Color</span>
-                </div>
-                <div class="d-flex flex-wrap gap-2 mt-2">
-                    <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@item.Id">Sửa</a>
-                    <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline">
-                        <button type="submit" class="btn btn-outline-danger btn-sm">Xóa</button>
-                    </form>
-                </div>
-            </li>
-        }
-    </ul>
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>Nhãn</th>
+                        <th>Màu</th>
+                        <th class="text-right">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        <tr>
+                            <td><span class="badge label-chip" style="background-color:@item.Color">@item.Name</span></td>
+                            <td class="small"><span class="label-swatch mr-2" style="background-color:@item.Color"></span><code>@item.Color</code></td>
+                            <td class="text-right text-nowrap">
+                                <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@item.Id" title="Sửa"><i class="fas fa-pen"></i></a>
+                                <a class="btn btn-outline-danger btn-sm" asp-action="ConfirmDelete" asp-route-id="@item.Id" title="Xóa"><i class="fas fa-trash"></i></a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
 }

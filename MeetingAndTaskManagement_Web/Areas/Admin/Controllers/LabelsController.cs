@@ -96,6 +96,14 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return View(model);
         }
 
+        // FR-TSK-15: trang xác nhận xóa (xóa mềm, công việc không còn hiển thị nhãn này)
+        [HttpGet]
+        public async Task<IActionResult> ConfirmDelete(int id)
+        {
+            var label = (await _apiClient.GetAsync<List<LabelDTO>>("labels")).FirstOrDefault(l => l.Id == id);
+            return label == null ? NotFound() : View("ConfirmDelete", label);
+        }
+
         // Xóa mềm: công việc không còn hiển thị nhãn này
         [HttpPost]
         [ValidateAntiForgeryToken]

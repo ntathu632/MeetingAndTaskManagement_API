@@ -214,3 +214,9 @@ input[type="date"].form-control { min-width: 10.5rem; }
 .room-pick:hover .room-pick-box { border-color: var(--ms-caramel); }
 .room-pick input:checked + .room-pick-box { border-color: var(--ms-primary); box-shadow: 0 0 0 0.2rem rgba(113, 152, 184, 0.35); }
 .room-pick input:focus + .room-pick-box { border-color: var(--ms-dusty-blue); }
+
+/* ---------- Nhãn công việc ---------- */
+.label-chip { color: #fff; font-size: 0.85rem; padding: 0.4em 0.8em; border-radius: 999px; }
+.label-swatch { display: inline-block; width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 2px solid var(--ms-surface); box-shadow: 0 0 0 1px var(--ms-line); vertical-align: middle; }
+.label-swatch-btn { padding: 0; cursor: pointer; }
+.label-swatch-btn:hover { box-shadow: 0 0 0 2px var(--ms-primary); }

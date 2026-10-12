@@ -3,16 +3,36 @@
     ViewData["Title"] = "Thêm nhãn";
 }
 
-<h1 class="h4 mb-3">Thêm nhãn</h1>
+<h1 class="h3 mb-4">Thêm nhãn</h1>
 
 <div class="row">
     <div class="col-lg-6">
-        <form asp-action="Create" method="post">
-            <partial name="_Form" model="Model" />
-        </form>
+        <div class="card">
+            <div class="card-body">
+                <form asp-action="Create" method="post">
+                    <partial name="_Form" model="Model" />
+                </form>
+            </div>
+        </div>
     </div>
 </div>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            var name = document.getElementById('label-name');
+            var color = document.getElementById('label-color');
+            var preview = document.getElementById('label-preview');
+            function refresh() {
+                preview.textContent = name.value.trim() || 'Tên nhãn';
+                preview.style.backgroundColor = color.value;
+            }
+            name.addEventListener('input', refresh);
+            color.addEventListener('input', refresh);
+            document.querySelectorAll('[data-color]').forEach(function (button) {
+                button.addEventListener('click', function () { color.value = button.dataset.color; refresh(); });
+            });
+        })();
+    </script>
 }
