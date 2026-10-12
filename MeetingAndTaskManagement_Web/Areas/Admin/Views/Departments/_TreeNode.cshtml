@@ -1,21 +1,41 @@
 @model DepartmentTreeNodeDTO
+@{
+    var counts = (Dictionary<int, int>)ViewBag.MemberCounts;
+    var memberCount = counts.GetValueOrDefault(Model.Id);
+}
 
 <li>
-    <div class="dept-row d-flex flex-wrap align-items-center gap-2 border rounded p-2 mb-2">
-        <span class="badge badge-secondary">@Model.Code</span>
-        <a class="fw-semibold text-decoration-none" asp-action="Details" asp-route-id="@Model.Id">@Model.Name</a>
-        @if (Model.ManagerName != null)
-        {
-            <span class="small text-muted">Trưởng phòng: @Model.ManagerName</span>
-        }
-        <span class="ms-md-auto d-flex gap-2">
-            <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@Model.Id">Sửa</a>
-            <a class="btn btn-outline-danger btn-sm" asp-action="Delete" asp-route-id="@Model.Id">Xóa</a>
-        </span>
+    <div class="dept-row d-flex flex-wrap align-items-center">
+        <span class="dept-icon mr-3 flex-shrink-0"><i class="fas fa-building"></i></span>
+        <div class="min-w-0 mr-3">
+            <a class="font-weight-bold text-decoration-none" asp-action="Details" asp-route-id="@Model.Id">@Model.Name</a>
+            <span class="badge badge-secondary ml-1">@Model.Code</span>
+            <div class="small text-muted">
+                @if (Model.ManagerName != null)
+                {
+                    <span><i class="fas fa-user-tie fa-sm mr-1"></i>@Model.ManagerName</span>
+                }
+                else
+                {
+                    <span class="text-warning"><i class="fas fa-exclamation-circle fa-sm mr-1"></i>Chưa có trưởng phòng</span>
+                }
+                <span class="ml-2"><i class="fas fa-users fa-sm mr-1"></i>@memberCount người</span>
+                @if (Model.Children.Count > 0)
+                {
+                    <span class="ml-2"><i class="fas fa-sitemap fa-sm mr-1"></i>@Model.Children.Count phòng ban con</span>
+                }
+            </div>
+        </div>
+        <div class="ml-auto text-nowrap">
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Details" asp-route-id="@Model.Id" title="Chi tiết"><i class="fas fa-eye"></i></a>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Create" asp-route-parentId="@Model.Id" title="Thêm phòng ban con"><i class="fas fa-plus"></i></a>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@Model.Id" title="Sửa"><i class="fas fa-pen"></i></a>
+            <a class="btn btn-outline-danger btn-sm" asp-action="Delete" asp-route-id="@Model.Id" title="Xóa"><i class="fas fa-trash"></i></a>
+        </div>
     </div>
     @if (Model.Children.Count > 0)
     {
-        <ul class="list-unstyled">
+        <ul class="dept-children list-unstyled">
             @foreach (var child in Model.Children)
             {
                 <partial name="_TreeNode" model="child" />

@@ -1,20 +1,49 @@
 @model DepartmentDTO
 @{
     ViewData["Title"] = "Xóa phòng ban";
+    var activeMembers = (int)ViewBag.ActiveMembers;
+    var childCount = (int)ViewBag.ChildCount;
+    var canDelete = activeMembers == 0 && childCount == 0;
 }
 
-<h1 class="h4 mb-3">Xóa phòng ban</h1>
+<h1 class="h3 mb-4">Xóa phòng ban</h1>
 
 <div class="row">
     <div class="col-lg-6">
-        <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+        <div class="card @(canDelete ? "" : "border-warning")">
+            <div class="card-body">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
 
-        <p>Bạn có chắc muốn xóa phòng ban <strong>@Model.Name</strong> (<span class="badge badge-secondary">@Model.Code</span>)?</p>
-        <p class="small text-muted">Chỉ xóa được phòng ban không còn thành viên đang hoạt động và không còn phòng ban con.</p>
+                <p class="mb-3">Phòng ban: <strong>@Model.Name</strong> <span class="badge badge-secondary">@Model.Code</span></p>
 
-        <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="d-flex flex-column flex-sm-row gap-2">
-            <button type="submit" class="btn btn-danger">Xóa</button>
-            <a class="btn btn-outline-secondary" asp-action="Index">Hủy</a>
-        </form>
+                <ul class="list-unstyled mb-3">
+                    <li class="mb-1">
+                        <i class="fas fa-fw @(activeMembers == 0 ? "fa-check-circle text-success" : "fa-times-circle text-danger") mr-1"></i>
+                        @(activeMembers == 0 ? "Không còn thành viên đang hoạt động" : $"Còn {activeMembers} thành viên đang hoạt động")
+                    </li>
+                    <li>
+                        <i class="fas fa-fw @(childCount == 0 ? "fa-check-circle text-success" : "fa-times-circle text-danger") mr-1"></i>
+                        @(childCount == 0 ? "Không có phòng ban con" : $"Còn {childCount} phòng ban con")
+                    </li>
+                </ul>
+
+                @if (canDelete)
+                {
+                    <p class="small text-muted">Phòng ban sẽ bị xóa (xóa mềm). Thao tác này không hoàn tác được qua giao diện.</p>
+                    <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="d-flex flex-column flex-sm-row gap-2">
+                        <button type="submit" class="btn btn-danger">Xóa phòng ban</button>
+                        <a class="btn btn-outline-secondary" asp-action="Index">Hủy</a>
+                    </form>
+                }
+                else
+                {
+                    <div class="alert alert-warning small">Chỉ xóa được phòng ban không còn thành viên đang hoạt động và không còn phòng ban con. Hãy chuyển thành viên sang phòng ban khác hoặc xóa phòng ban con trước.</div>
+                    <div class="d-flex flex-column flex-sm-row gap-2">
+                        <a class="btn btn-outline-primary" asp-action="Details" asp-route-id="@Model.Id">Xem thành viên và phòng ban con</a>
+                        <a class="btn btn-outline-secondary" asp-action="Index">Quay lại</a>
+                    </div>
+                }
+            </div>
+        </div>
     </div>
 </div>

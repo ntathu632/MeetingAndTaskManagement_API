@@ -32,7 +32,18 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
 
         public async Task<IActionResult> Index()
         {
-            return View(await _apiClient.GetAsync<List<DepartmentTreeNodeDTO>>("departments"));
+            var tree = await _apiClient.GetAsync<List<DepartmentTreeNodeDTO>>("departments");
+            // Số người đang hoạt động của từng phòng ban (thành viên trực tiếp), đếm bằng lọc theo phòng ban của API
+            var counts = new Dictionary<int, int>();
+            foreach (var node in Flatten(tree))
+            {
+                var result = await _apiClient.GetAsync<PagedResultDTO<UserDTO>>($"users?pageSize=1&isActive=true&departmentId={node.Id}");
+                counts[node.Id] = result.TotalItems;
+            }
+
+            ViewBag.MemberCounts = counts;
+            ViewBag.TotalDepartments = counts.Count;
+            return View(tree);
         }
 
         public async Task<IActionResult> Details(int id)
@@ -44,17 +55,18 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             }
 
             ViewBag.Members = await _apiClient.GetAsync<List<DepartmentMemberDTO>>($"departments/{id}/members");
+            ViewBag.Children = FindNode(await _apiClient.GetAsync<List<DepartmentTreeNodeDTO>>("departments"), id)?.Children ?? new List<DepartmentTreeNodeDTO>();
             return View(department);
         }
 
+        // parentId: tạo nhanh phòng ban con từ cây phòng ban
         [HttpGet]
-        public async Task<IActionResult> Create()
+        public async Task<IActionResult> Create(int? parentId)
         {
-            var model = new DepartmentFormViewModel();
+            var model = new DepartmentFormViewModel { ParentId = parentId };
             await FillOptionsAsync(model);
             return View(model);
         }
-
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(DepartmentFormViewModel model)
@@ -131,7 +143,21 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
         public async Task<IActionResult> Delete(int id)
         {
             var department = await GetDepartmentOrNotFoundAsync(id);
-            return department == null ? NotFound() : View(department);
+            if (department == null)
+            {
+                return NotFound();
+            }
+
+            await LoadDeleteInfoAsync(id);
+            return View(department);
+        }
+
+        // BR-USR-04: số thành viên đang hoạt động và số phòng ban con quyết định có xóa được không (API vẫn kiểm tra lại)
+        private async Task LoadDeleteInfoAsync(int id)
+        {
+            var members = await _apiClient.GetAsync<List<DepartmentMemberDTO>>($"departments/{id}/members");
+            ViewBag.ActiveMembers = members.Count(m => m.IsActive);
+            ViewBag.ChildCount = FindNode(await _apiClient.GetAsync<List<DepartmentTreeNodeDTO>>("departments"), id)?.Children.Count ?? 0;
         }
 
         [HttpPost]
@@ -152,11 +178,33 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
                 // BR-USR-04: còn thành viên hoặc phòng ban con
                 ModelState.AddModelError(string.Empty, exception.Problem.Title);
                 var department = await GetDepartmentOrNotFoundAsync(id);
-                return department == null ? NotFound() : View(department);
+                if (department == null)
+                {
+                    return NotFound();
+                }
+
+                await LoadDeleteInfoAsync(id);
+                return View(department);
             }
 
             TempData[AccountController.SuccessMessageKey] = "Đã xóa phòng ban";
             return RedirectToAction(nameof(Index));
+        }
+
+        private static List<DepartmentTreeNodeDTO> Flatten(List<DepartmentTreeNodeDTO> nodes)
+        {
+            var result = new List<DepartmentTreeNodeDTO>();
+            foreach (var node in nodes)
+            {
+                result.Add(node);
+                result.AddRange(Flatten(node.Children));
+            }
+            return result;
+        }
+
+        private static DepartmentTreeNodeDTO? FindNode(List<DepartmentTreeNodeDTO> nodes, int id)
+        {
+            return Flatten(nodes).FirstOrDefault(n => n.Id == id);
         }
 
         private async Task<DepartmentDTO?> GetDepartmentOrNotFoundAsync(int id)

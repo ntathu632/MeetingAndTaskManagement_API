@@ -2,45 +2,116 @@
 @{
     ViewData["Title"] = Model.Name;
     var members = (List<DepartmentMemberDTO>)ViewBag.Members;
+    var children = (List<DepartmentTreeNodeDTO>)ViewBag.Children;
+    var activeMembers = members.Count(m => m.IsActive);
+    string Initial(string name) => name.Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault()?[..1].ToUpperInvariant() ?? "?";
 }
 
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-    <h1 class="h4 mb-0">@Model.Name <span class="badge badge-secondary align-middle">@Model.Code</span></h1>
-    <div class="d-flex gap-2">
-        <a class="btn btn-outline-secondary" asp-action="Edit" asp-route-id="@Model.Id">Sửa</a>
-        <a class="btn btn-outline-secondary" asp-action="Index">Quay lại</a>
+<div class="d-flex flex-wrap align-items-center justify-content-between mb-4">
+    <div class="d-flex align-items-center">
+        <span class="dept-icon dept-icon-lg mr-3 flex-shrink-0"><i class="fas fa-building"></i></span>
+        <div>
+            <h1 class="h3 mb-1">@Model.Name</h1>
+            <span class="badge badge-secondary">@Model.Code</span>
+        </div>
+    </div>
+    <div class="mt-3 mt-sm-0">
+        <a class="btn btn-outline-secondary" asp-action="Edit" asp-route-id="@Model.Id"><i class="fas fa-pen fa-sm mr-1"></i>Sửa</a>
+        <a class="btn btn-outline-secondary" asp-action="Create" asp-route-parentId="@Model.Id"><i class="fas fa-plus fa-sm mr-1"></i>Thêm phòng ban con</a>
+        <a class="btn btn-outline-secondary" asp-action="Index"><i class="fas fa-arrow-left fa-sm mr-1"></i>Quay lại</a>
     </div>
 </div>
 
-<dl class="row">
-    <dt class="col-sm-3">Phòng ban cha</dt>
-    <dd class="col-sm-9">@(Model.ParentName ?? "—")</dd>
-    <dt class="col-sm-3">Trưởng phòng</dt>
-    <dd class="col-sm-9">@(Model.ManagerName ?? "—")</dd>
-    <dt class="col-sm-3">Mô tả</dt>
-    <dd class="col-sm-9">@(Model.Description ?? "—")</dd>
-</dl>
+<div class="row">
+    <div class="col-lg-5 mb-4">
+        <div class="card mb-4">
+            <div class="card-header py-3"><i class="fas fa-info-circle mr-2 text-primary"></i>Thông tin</div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-5">Phòng ban cha</dt>
+                    <dd class="col-sm-7">
+                        @if (Model.ParentId != null)
+                        {
+                            <a asp-action="Details" asp-route-id="@Model.ParentId">@Model.ParentName</a>
+                        }
+                        else
+                        {
+                            <span>— (cấp cao nhất)</span>
+                        }
+                    </dd>
+                    <dt class="col-sm-5">Trưởng phòng</dt>
+                    <dd class="col-sm-7">
+                        @if (Model.ManagerId != null)
+                        {
+                            <a asp-controller="Users" asp-action="Details" asp-route-id="@Model.ManagerId">@Model.ManagerName</a>
+                        }
+                        else
+                        {
+                            <span class="text-warning">Chưa chỉ định</span>
+                        }
+                    </dd>
+                    <dt class="col-sm-5">Thành viên</dt>
+                    <dd class="col-sm-7">@activeMembers đang hoạt động@(members.Count > activeMembers ? $" · {members.Count - activeMembers} đã vô hiệu" : "")</dd>
+                    <dt class="col-sm-5">Mô tả</dt>
+                    <dd class="col-sm-7 text-break">@(Model.Description ?? "—")</dd>
+                </dl>
+            </div>
+        </div>
 
-<h2 class="h5">Thành viên (@members.Count)</h2>
-@if (members.Count == 0)
-{
-    <p class="text-muted">Phòng ban chưa có thành viên trực tiếp.</p>
-}
-else
-{
-    <ul class="list-group">
-        @foreach (var member in members)
-        {
-            <li class="list-group-item d-flex flex-wrap justify-content-between gap-1">
-                <span>
-                    <span class="fw-semibold">@member.FullName</span>
-                    @if (!member.IsActive)
+        <div class="card">
+            <div class="card-header py-3"><i class="fas fa-sitemap mr-2 text-primary"></i>Phòng ban con (@children.Count)</div>
+            @if (children.Count == 0)
+            {
+                <div class="card-body text-muted small">Không có phòng ban con.</div>
+            }
+            else
+            {
+                <ul class="list-group list-group-flush">
+                    @foreach (var child in children)
                     {
-                        <span class="badge badge-warning">Đã vô hiệu</span>
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <a asp-action="Details" asp-route-id="@child.Id">@child.Name</a>
+                            <span class="badge badge-secondary">@child.Code</span>
+                        </li>
                     }
-                    <br /><span class="small text-muted">@member.Email@(member.Position != null ? " · " + member.Position : "")</span>
-                </span>
-            </li>
-        }
-    </ul>
-}
+                </ul>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-7 mb-4">
+        <div class="card">
+            <div class="card-header d-flex flex-wrap align-items-center justify-content-between py-3">
+                <span><i class="fas fa-users mr-2 text-primary"></i>Thành viên (@members.Count)</span>
+                <a class="btn btn-outline-secondary btn-sm" asp-controller="Users" asp-action="Index" asp-route-DepartmentId="@Model.Id">Xem trong quản lý người dùng</a>
+            </div>
+            @if (members.Count == 0)
+            {
+                <div class="card-body text-muted">Phòng ban chưa có thành viên trực tiếp.</div>
+            }
+            else
+            {
+                <ul class="list-group list-group-flush">
+                    @foreach (var member in members)
+                    {
+                        <li class="list-group-item d-flex align-items-center">
+                            <span class="ms-avatar mr-3 flex-shrink-0">@Initial(member.FullName)</span>
+                            <div class="min-w-0 mr-auto">
+                                <a class="font-weight-bold text-decoration-none" asp-controller="Users" asp-action="Details" asp-route-id="@member.Id">@member.FullName</a>
+                                @if (member.Id == Model.ManagerId)
+                                {
+                                    <span class="badge badge-primary ml-1">Trưởng phòng</span>
+                                }
+                                @if (!member.IsActive)
+                                {
+                                    <span class="badge badge-warning ml-1">Đã vô hiệu</span>
+                                }
+                                <div class="small text-muted text-break">@member.Email@(member.Position != null ? " · " + member.Position : "")</div>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </div>
+</div>
