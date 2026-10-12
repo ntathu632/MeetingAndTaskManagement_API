@@ -1,3 +1,13 @@
-﻿@{
-    Layout = "_Layout";
+@using MeetingAndTaskManagement_Web.ApiClients
+@using MeetingAndTaskManagement_Web.Navigation
+@{
+    // Admin có khu quản trị riêng: báo cáo, hồ sơ và đổi mật khẩu của Admin hiển thị trong khung quản trị (SB Admin 2), không chuyển sang giao diện người dùng.
+    // Lần đăng nhập đầu phải đổi mật khẩu thì giữ khung đơn giản (BR-AUTH-06)
+    var viewStartUser = Context.Items[CurrentUserFilter.ItemKey] as MeetingAndTaskManagement_Contracts.DTO.Auth.CurrentUserDTO;
+    var viewStartController = ViewContext.RouteData.Values["controller"] as string;
+    var viewStartAction = ViewContext.RouteData.Values["action"] as string;
+    var adminOwnPage = viewStartController == "Reports" || (viewStartController == "Account" && viewStartAction is "Profile" or "ChangePassword");
+    Layout = viewStartUser is { Role: MenuBuilder.AdminRole, MustChangePassword: false } && adminOwnPage
+        ? "~/Areas/Admin/Views/Shared/_AdminLayout.cshtml"
+        : "_Layout";
 }

@@ -169,3 +169,16 @@ input[type="date"].form-control { min-width: 10.5rem; }
 .btn-outline-danger:hover, .btn-outline-danger:active, .btn-outline-danger:focus { color: #fff; background-color: #B5473A; border-color: #B5473A; }
 .btn-outline-success { color: #4F6B50; border-color: var(--ms-sage); background-color: var(--ms-surface); }
 .btn-outline-success:hover, .btn-outline-success:active, .btn-outline-success:focus { color: #fff; background-color: #5E7E60; border-color: #5E7E60; }
+
+/* ---------- Trang báo cáo, hồ sơ, đổi mật khẩu của Admin dùng chung view với giao diện người dùng (Bootstrap 5) ---------- */
+.text-end { text-align: right !important; }
+.text-start { text-align: left !important; }
+.form-select {
+  display: block; width: 100%; height: calc(1.5em + 0.75rem + 2px); padding: 0.375rem 1.75rem 0.375rem 0.75rem;
+  font-size: 1rem; line-height: 1.5; color: var(--ms-navy); vertical-align: middle;
+  background: var(--ms-surface) url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' width='4' height='5' viewBox='0 0 4 5'%3e%3cpath fill='%23343a40' d='M2 0L0 2h4zm0 5L0 3h4z'/%3e%3c/svg%3e") no-repeat right 0.75rem center/8px 10px;
+  border: 1px solid var(--ms-line); border-radius: var(--ms-radius-sm); -webkit-appearance: none; appearance: none;
+}
+.badge.bg-secondary, .bg-secondary { background-color: #8A94A0 !important; color: #fff; }
+.badge.bg-warning { background-color: var(--ms-caramel) !important; color: var(--ms-navy) !important; }
+.badge.bg-light { background-color: var(--ms-beige) !important; color: var(--ms-navy) !important; }

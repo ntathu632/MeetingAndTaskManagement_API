@@ -24,7 +24,7 @@
         ("Reports", _) => "fa-chart-bar",
         _ => "fa-circle"
     };
-    bool IsActive(MenuItem item) => item.Controller == controller && (item.Controller != "System" || item.Action == action);
+    bool IsActive(MenuItem item) => item.Controller == controller && (item.Controller is not ("System" or "Reports") || item.Action == action);
 }
 <!DOCTYPE html>
 <html lang="vi">
@@ -67,14 +67,14 @@
                 @foreach (var item in reportItems)
                 {
                     var url = PageAvailability.Exists(item.Controller, item.Action, item.Area) ? Url.Action(item.Action, item.Controller, new { area = item.Area }) : null;
-                    <li class="nav-item">
+                    <li class="nav-item @(IsActive(item) ? "active" : "")">
                         <a class="nav-link @(url == null ? "disabled" : "")" href="@(url ?? "#")"><i class="fas fa-fw @Icon(item)"></i><span>@item.Label</span></a>
                     </li>
                 }
             }
 
             <hr class="sidebar-divider" />
-            <div class="sidebar-heading">Giao diện người dùng</div>
+            <div class="sidebar-heading">Mở giao diện người dùng</div>
             <li class="nav-item">
                 <a class="nav-link" asp-area="" asp-controller="Calendar" asp-action="Index"><i class="fas fa-fw fa-calendar-alt"></i><span>Lịch họp</span></a>
             </li>
