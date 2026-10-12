@@ -8,8 +8,9 @@ namespace MeetingAndTaskManagement_API.Data.Seed
     // BR-SYS-02, FR-SYS-03: mỗi phần chỉ tạo khi chưa có nên chạy lại nhiều lần không bị trùng
     public static class DbInitializer
     {
-        private const string AdminEmail = "admin@mtms.local";
-        private const string AdminPassword = "Quantrihethong2026";
+        // Mặc định cho máy phát triển; máy chủ thật đặt Seed:AdminEmail và Seed:AdminPassword trong cấu hình (NFR-SEC-09, BR-SYS-02)
+        private const string DefaultAdminEmail = "admin@mtms.local";
+        private const string DevelopmentAdminPassword = "Quantrihethong2026";
         private const string AdminFullName = "Quản trị viên";
 
         private const string TechnicalDepartmentCode = "KT";
@@ -25,7 +26,7 @@ namespace MeetingAndTaskManagement_API.Data.Seed
             await context.Database.MigrateAsync();
 
             await SeedRolesAsync(roleManager);
-            var admin = await SeedAdminAsync(userManager);
+            var admin = await SeedAdminAsync(userManager, scope.ServiceProvider.GetRequiredService<IConfiguration>(), scope.ServiceProvider.GetRequiredService<IHostEnvironment>());
             await SeedSystemSettingsAsync(context, admin.Id);
             await SeedDepartmentsAsync(context, admin.Id);
             await SeedEquipmentAsync(context, admin.Id);
@@ -100,22 +101,34 @@ namespace MeetingAndTaskManagement_API.Data.Seed
             }
         }
 
-        private static async Task<AppUser> SeedAdminAsync(UserManager<AppUser> userManager)
+        private static async Task<AppUser> SeedAdminAsync(UserManager<AppUser> userManager, IConfiguration configuration, IHostEnvironment environment)
         {
-            var admin = await userManager.FindByEmailAsync(AdminEmail);
+            var adminEmail = configuration["Seed:AdminEmail"] ?? DefaultAdminEmail;
+            var admin = await userManager.FindByEmailAsync(adminEmail);
             if (admin != null)
             {
                 return admin;
             }
 
+            // Ngoài môi trường phát triển bắt buộc phải cấu hình mật khẩu Admin, không dùng mật khẩu ghi trong mã
+            var adminPassword = configuration["Seed:AdminPassword"];
+            if (string.IsNullOrWhiteSpace(adminPassword))
+            {
+                if (!environment.IsDevelopment())
+                {
+                    throw new InvalidOperationException("Chưa cấu hình Seed:AdminPassword: cần đặt mật khẩu cho tài khoản Admin đầu tiên trong cấu hình máy chủ.");
+                }
+                adminPassword = DevelopmentAdminPassword;
+            }
+
             admin = new AppUser
             {
-                UserName = AdminEmail,
-                Email = AdminEmail,
+                UserName = adminEmail,
+                Email = adminEmail,
                 FullName = AdminFullName,
                 MustChangePassword = false
             };
-            EnsureSucceeded(await userManager.CreateAsync(admin, AdminPassword));
+            EnsureSucceeded(await userManager.CreateAsync(admin, adminPassword));
             EnsureSucceeded(await userManager.AddToRoleAsync(admin, nameof(Role.Admin)));
             return admin;
         }

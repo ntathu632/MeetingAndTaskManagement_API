@@ -5,7 +5,9 @@
 @{
     // Khu quản trị dùng mẫu SB Admin 2 (Bootstrap 4) với bảng màu và phông của trang chủ MeetSpace
     var currentUser = Context.Items[CurrentUserFilter.ItemKey] as CurrentUserDTO;
-    var groups = currentUser == null ? new List<MenuGroup>() : MenuBuilder.Build(currentUser).ToList();
+    // Chưa đổi mật khẩu bắt buộc thì chưa có menu chức năng (BR-AUTH-06)
+    var showMenu = currentUser is { MustChangePassword: false };
+    var groups = !showMenu ? new List<MenuGroup>() : MenuBuilder.Build(currentUser!).ToList();
     var adminItems = groups.Where(g => g.Title == "Quản trị").SelectMany(g => g.Items).ToList();
     var reportItems = groups.Where(g => g.Title == "Báo cáo").SelectMany(g => g.Items).ToList();
     var controller = ViewContext.RouteData.Values["controller"] as string;
@@ -46,9 +48,12 @@
             </a>
 
             <hr class="sidebar-divider my-0" />
+            @if (showMenu)
+            {
             <li class="nav-item @(controller == "Home" ? "active" : "")">
                 <a class="nav-link" asp-area="Admin" asp-controller="Home" asp-action="Index"><i class="fas fa-fw fa-tachometer-alt"></i><span>Tổng quan</span></a>
             </li>
+            }
 
             <hr class="sidebar-divider" />
             <div class="sidebar-heading">Quản trị</div>
@@ -86,7 +91,6 @@
                     <button id="sidebarToggleTop" class="btn btn-link d-md-none rounded-circle mr-3" type="button" aria-label="Mở menu">
                         <i class="fa fa-bars"></i>
                     </button>
-                    <span class="d-none d-sm-inline text-muted small">@ViewData["Title"]</span>
 
                     <ul class="navbar-nav ml-auto">
                         @if (currentUser != null)
@@ -95,7 +99,10 @@
                                 <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                                     <span class="mr-2 d-none d-lg-inline text-right">
                                         <span class="ms-user-name">@currentUser.FullName</span>
-                                        <span class="ms-user-role">@MenuBuilder.RoleDisplayName(currentUser.Role)</span>
+                                        @if (!string.Equals(currentUser.FullName, MenuBuilder.RoleDisplayName(currentUser.Role), StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            <span class="ms-user-role">@MenuBuilder.RoleDisplayName(currentUser.Role)</span>
+                                        }
                                     </span>
                                     <span class="ms-avatar">@initial</span>
                                 </a>

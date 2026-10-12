@@ -1,77 +1,123 @@
 @model UserImportViewModel
 @{
     ViewData["Title"] = "Import người dùng";
+    var result = Model.Result;
 }
 
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-    <h1 class="h4 mb-0">Import người dùng từ Excel</h1>
-    <a class="btn btn-outline-secondary" asp-action="Index">Về danh sách</a>
+<div class="d-sm-flex align-items-center justify-content-between mb-4">
+    <div>
+        <h1 class="h3 mb-1">Import người dùng từ Excel</h1>
+        <p class="text-muted mb-0">Tạo nhiều tài khoản cùng lúc từ một tệp .xlsx.</p>
+    </div>
+    <a class="btn btn-outline-secondary mt-3 mt-sm-0" asp-action="Index"><i class="fas fa-arrow-left fa-sm mr-1"></i>Về danh sách</a>
 </div>
 
 <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
 
-<div class="row mb-4">
-    <div class="col-lg-7">
-        <p>Chọn tệp <strong>.xlsx</strong> (tối đa 10 MB, tối đa 500 dòng). Dòng đầu là tiêu đề; các dòng sau theo thứ tự cột:</p>
-        <ol>
-            <li>Họ tên</li>
-            <li>Email</li>
-            <li>Số điện thoại (có thể trống)</li>
-            <li>Chức danh (có thể trống)</li>
-            <li>Mã phòng ban (ví dụ KT, KD, BGD; bắt buộc với Manager và Member)</li>
-            <li>Vai trò (Admin, Manager hoặc Member)</li>
-        </ol>
-        <form asp-action="Import" method="post" enctype="multipart/form-data" class="d-flex flex-column flex-sm-row gap-2">
-            <label for="file" class="sr-only">Tệp Excel</label>
-            <input id="file" name="file" type="file" accept=".xlsx" class="form-control" required />
-            <button type="submit" class="btn btn-primary">Import</button>
-        </form>
+<div class="row">
+    <div class="col-lg-7 mb-4">
+        <div class="card h-100">
+            <div class="card-header py-3"><i class="fas fa-file-upload mr-2 text-primary"></i>Chọn tệp</div>
+            <div class="card-body">
+                <form asp-action="Import" method="post" enctype="multipart/form-data">
+                    <label for="file" class="small text-muted mb-1">Tệp Excel (.xlsx, tối đa 10 MB, tối đa 500 dòng)</label>
+                    <input id="file" name="file" type="file" accept=".xlsx" class="form-control-file mb-3" required />
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-upload fa-sm mr-1"></i>Import</button>
+                </form>
+                <hr />
+                <p class="small text-muted mb-0">Mỗi dòng hợp lệ được tạo như thêm tài khoản thường: hệ thống tạo mật khẩu tạm và gửi email. Dòng lỗi được liệt kê kèm lý do, không ảnh hưởng các dòng khác.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5 mb-4">
+        <div class="card h-100">
+            <div class="card-header py-3"><i class="fas fa-table mr-2 text-primary"></i>Cấu trúc tệp</div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0 small">
+                    <thead><tr><th style="width: 3rem">Cột</th><th>Nội dung</th></tr></thead>
+                    <tbody>
+                        <tr><td>A</td><td>Họ tên</td></tr>
+                        <tr><td>B</td><td>Email</td></tr>
+                        <tr><td>C</td><td>Số điện thoại <span class="text-muted">(có thể trống)</span></td></tr>
+                        <tr><td>D</td><td>Chức danh <span class="text-muted">(có thể trống)</span></td></tr>
+                        <tr><td>E</td><td>Mã phòng ban <span class="text-muted">(KT, KD, BGD… bắt buộc với Quản lý, Nhân viên)</span></td></tr>
+                        <tr><td>F</td><td>Vai trò <span class="text-muted">(Admin, Manager hoặc Member)</span></td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer small text-muted bg-transparent">Dòng 1 là tiêu đề, dữ liệu bắt đầu từ dòng 2.</div>
+        </div>
     </div>
 </div>
 
-@if (Model.Result != null)
+@if (result != null)
 {
-    var result = Model.Result;
-    <div class="alert @(result.FailedCount == 0 ? "alert-success" : "alert-warning")">
-        Đã tạo <strong>@result.CreatedCount</strong> tài khoản, <strong>@result.FailedCount</strong> dòng lỗi.
+    <div class="row">
+        <div class="col-md-6 mb-4">
+            <div class="card ms-stat-card sage h-100 py-2"><div class="card-body">
+                <div class="ms-stat-label mb-1">Đã tạo</div>
+                <div class="ms-stat-value">@result.CreatedCount</div>
+                <div class="small text-muted">tài khoản mới</div>
+            </div></div>
+        </div>
+        <div class="col-md-6 mb-4">
+            <div class="card ms-stat-card brown h-100 py-2"><div class="card-body">
+                <div class="ms-stat-label mb-1">Dòng lỗi</div>
+                <div class="ms-stat-value @(result.FailedCount > 0 ? "text-danger" : "")">@result.FailedCount</div>
+                <div class="small text-muted">@(result.FailedCount == 0 ? "Tất cả các dòng đều hợp lệ" : "Xem lý do bên dưới")</div>
+            </div></div>
+        </div>
     </div>
 
     @if (result.Failed.Count > 0)
     {
-        <h2 class="h6">Dòng lỗi</h2>
-        <div class="table-responsive mb-3">
-            <table class="table table-sm">
-                <thead><tr><th>Dòng</th><th>Email</th><th>Lý do</th></tr></thead>
-                <tbody>
-                @foreach (var item in result.Failed)
-                {
-                    <tr><td>@item.Row</td><td>@item.Email</td><td>@item.Reason</td></tr>
-                }
-                </tbody>
-            </table>
+        <div class="card mb-4 border-danger">
+            <div class="card-header py-3 text-danger"><i class="fas fa-exclamation-triangle mr-2"></i>Dòng lỗi (@result.FailedCount)</div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0 small">
+                    <thead><tr><th style="width: 4rem">Dòng</th><th>Email</th><th>Lý do</th></tr></thead>
+                    <tbody>
+                        @foreach (var item in result.Failed)
+                        {
+                            <tr><td>@item.Row</td><td class="text-break">@item.Email</td><td>@item.Reason</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
         </div>
     }
 
     @if (result.Created.Count > 0)
     {
-        <h2 class="h6">Tài khoản đã tạo</h2>
-        <div class="table-responsive">
-            <table class="table table-sm">
-                <thead><tr><th>Dòng</th><th>Họ tên</th><th>Email</th><th>Mật khẩu tạm</th><th>Gửi email</th></tr></thead>
-                <tbody>
-                @foreach (var item in result.Created)
-                {
-                    <tr>
-                        <td>@item.Row</td>
-                        <td><a asp-action="Details" asp-route-id="@item.UserId">@item.FullName</a></td>
-                        <td>@item.Email</td>
-                        <td><code>@item.TemporaryPassword</code></td>
-                        <td>@(item.EmailSent ? "Đã gửi" : "Chưa gửi, hãy chuyển mật khẩu cho người dùng")</td>
-                    </tr>
-                }
-                </tbody>
-            </table>
+        <div class="card mb-4">
+            <div class="card-header py-3"><i class="fas fa-user-check mr-2 text-primary"></i>Tài khoản đã tạo (@result.CreatedCount)</div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0 small">
+                    <thead><tr><th style="width: 4rem">Dòng</th><th>Họ tên</th><th>Email</th><th>Mật khẩu tạm</th><th>Gửi email</th></tr></thead>
+                    <tbody>
+                        @foreach (var item in result.Created)
+                        {
+                            <tr>
+                                <td>@item.Row</td>
+                                <td><a asp-action="Details" asp-route-id="@item.UserId">@item.FullName</a></td>
+                                <td class="text-break">@item.Email</td>
+                                <td><code>@item.TemporaryPassword</code></td>
+                                <td>
+                                    @if (item.EmailSent)
+                                    {
+                                        <span class="badge badge-success">Đã gửi</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge badge-warning">Chưa gửi</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer small text-muted bg-transparent">Mật khẩu tạm chỉ hiện một lần ở trang này; người dùng phải đổi mật khẩu ở lần đăng nhập đầu. Dòng "Chưa gửi" cần chuyển mật khẩu cho người dùng theo cách khác.</div>
         </div>
-        <p class="text-muted small">Mật khẩu tạm chỉ hiện một lần ở trang này; người dùng phải đổi mật khẩu ở lần đăng nhập đầu.</p>
     }
 }
