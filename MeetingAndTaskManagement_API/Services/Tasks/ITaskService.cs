@@ -16,6 +16,8 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
         Task<TaskGetResult> ReviewAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, ReviewTaskRequestDTO request);
         Task<TaskGetResult> UpdateProgressAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion, UpdateTaskProgressRequestDTO request);
         Task<PagedResultDTO<TaskHistoryDTO>> GetHistoryAsync(int id, int userId, bool isAdmin, int page, int pageSize);
+        // Quyền tải tệp lên, xóa mọi tệp của công việc; null khi công việc không tồn tại hoặc người dùng không xem được (FR-TSK-13, SRS 3B.3)
+        Task<(bool CanUpload, bool CanDeleteAny)?> GetAttachmentAccessAsync(int taskId, int userId, bool isAdmin);
         Task<PagedResultDTO<TaskCommentDTO>> GetCommentsAsync(int taskId, int userId, bool isAdmin, int page, int pageSize);
         Task<TaskCommentDTO> AddCommentAsync(int taskId, int userId, bool isAdmin, SaveTaskCommentRequestDTO request);
         Task<TaskCommentDTO> UpdateCommentAsync(int taskId, int commentId, int userId, bool isAdmin, SaveTaskCommentRequestDTO request);

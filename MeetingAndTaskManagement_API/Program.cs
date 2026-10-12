@@ -172,6 +172,7 @@ builder.Services.AddSingleton<IAttachmentStorage, LocalAttachmentStorage>();
 builder.Services.AddScoped<IAttachmentRepository, SQLAttachmentRepository>();
 builder.Services.AddScoped<IAttachmentService, AttachmentService>();
 builder.Services.AddScoped<IAttachmentTarget, MeetingAttachmentTarget>();
+builder.Services.AddScoped<IAttachmentTarget, TaskAttachmentTarget>();
 builder.Services.AddScoped<IDashboardRepository, SQLDashboardRepository>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<ICalendarRepository, SQLCalendarRepository>();

@@ -376,6 +376,14 @@
     </div>
 </div>
 
+@if (ViewData["Attachments"] is MeetingAndTaskManagement_Web.Models.Attachments.AttachmentListViewModel attachments)
+{
+    <div class="card mb-3" id="tep-dinh-kem">
+        <div class="card-header fw-semibold">Tệp đính kèm (@attachments.List.Items.Count)</div>
+        <partial name="_AttachmentList" model="attachments" />
+    </div>
+}
+
 <div class="card mb-3" id="lich-su">
     <div class="card-header fw-semibold">Lịch sử thay đổi</div>
     <div class="card-body">
@@ -405,3 +413,7 @@
         }
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/js/attachments.js" asp-append-version="true"></script>
+}

@@ -421,6 +421,23 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
             return names != null && int.TryParse(value, out var id) && names.TryGetValue(id, out var name) ? name : null;
         }
 
+        // FR-TSK-13, SRS 3B.3: người xem được công việc tải tệp lên; người giao và Admin xóa được mọi tệp, người khác chỉ xóa tệp của mình
+        // (AttachmentService xử lý). Dự án đã lưu trữ chặn mọi thao tác ghi (BR-PRJ-05)
+        public async Task<(bool CanUpload, bool CanDeleteAny)?> GetAttachmentAccessAsync(int taskId, int userId, bool isAdmin)
+        {
+            var task = await _taskRepository.GetByIdAsync(taskId);
+            if (task == null || !await CanViewAsync(task, userId, isAdmin))
+            {
+                return null;
+            }
+            if (task.Project is { IsArchived: true })
+            {
+                return (false, false);
+            }
+
+            return (true, IsAssigner(task, userId) || isAdmin);
+        }
+
         // FR-TSK-11: người xem được công việc xem bình luận, cũ nhất trước
         public async Task<PagedResultDTO<TaskCommentDTO>> GetCommentsAsync(int taskId, int userId, bool isAdmin, int page, int pageSize)
         {

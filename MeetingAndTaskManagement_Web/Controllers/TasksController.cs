@@ -1,4 +1,5 @@
 using MeetingAndTaskManagement_Contracts.DTO;
+using MeetingAndTaskManagement_Contracts.DTO.Attachments;
 using MeetingAndTaskManagement_Contracts.DTO.Auth;
 using MeetingAndTaskManagement_Contracts.DTO.Projects;
 using MeetingAndTaskManagement_Contracts.DTO.Tasks;
@@ -7,6 +8,7 @@ using MeetingAndTaskManagement_Contracts.Enums;
 using MeetingAndTaskManagement_Contracts.Errors;
 using MeetingAndTaskManagement_Web.ApiClients;
 using MeetingAndTaskManagement_Web.Models;
+using MeetingAndTaskManagement_Web.Models.Attachments;
 using MeetingAndTaskManagement_Web.Models.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -111,6 +113,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 watcherOptions = users.Items.Where(u => !taken.Contains(u.Id)).Select(u => new SelectListItem(u.FullName, u.Id.ToString())).ToList();
             }
 
+            ViewData["Attachments"] = await LoadAttachmentsAsync(id);
             return View(new TaskDetailsViewModel
             {
                 Task = result.Value,
@@ -560,6 +563,26 @@ namespace MeetingAndTaskManagement_Web.Controllers
             try
             {
                 return await _apiClient.GetWithETagAsync<TaskDTO>($"tasks/{id}");
+            }
+            catch (ApiException exception) when (exception.Status == StatusCodes.Status404NotFound)
+            {
+                return null;
+            }
+        }
+
+        // FR-TSK-13: tệp đính kèm hiển thị bằng partial dùng chung _AttachmentList; lỗi tải danh sách không làm hỏng cả trang
+        private async Task<AttachmentListViewModel?> LoadAttachmentsAsync(int taskId)
+        {
+            try
+            {
+                var list = await _apiClient.GetAsync<AttachmentListDTO>($"attachments?entityType={AttachmentEntityType.Task}&entityId={taskId}");
+                return new AttachmentListViewModel
+                {
+                    EntityType = AttachmentEntityType.Task,
+                    EntityId = taskId,
+                    List = list,
+                    ReturnUrl = Url.Action(nameof(Details), new { id = taskId }) ?? "/"
+                };
             }
             catch (ApiException exception) when (exception.Status == StatusCodes.Status404NotFound)
             {
