@@ -22,7 +22,7 @@
             <li>Vai trò (Admin, Manager hoặc Member)</li>
         </ol>
         <form asp-action="Import" method="post" enctype="multipart/form-data" class="d-flex flex-column flex-sm-row gap-2">
-            <label for="file" class="visually-hidden">Tệp Excel</label>
+            <label for="file" class="sr-only">Tệp Excel</label>
             <input id="file" name="file" type="file" accept=".xlsx" class="form-control" required />
             <button type="submit" class="btn btn-primary">Import</button>
         </form>

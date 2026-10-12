@@ -68,7 +68,7 @@ else
     <div class="col-lg-6">
         <div class="mb-3">
             <label asp-for="Form.ToUserId" class="form-label">Người nhận</label>
-            <select asp-for="Form.ToUserId" asp-items="Model.Recipients" class="form-select">
+            <select asp-for="Form.ToUserId" asp-items="Model.Recipients" class="custom-select">
                 <option value="">-- Chọn người nhận --</option>
             </select>
             <span asp-validation-for="Form.ToUserId" class="text-danger"></span>

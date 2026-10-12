@@ -1,0 +1,171 @@
+/* Khu quản trị MeetSpace: dùng mẫu SB Admin 2 (Bootstrap 4, wwwroot/lib/sb-admin-2) và đổi sang bảng màu, phông của trang chủ. Nạp sau sb-admin-2.min.css. */
+
+/* ---------- Font (tự host, cùng tệp với meetspace.css) ---------- */
+/* ---------- Font ---------- */
+@font-face {
+  font-family: "Nunito";
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url("../fonts/nunito-vietnamese-wght-normal.woff2") format("woff2");
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: "Nunito";
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url("../fonts/nunito-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Nunito";
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url("../fonts/nunito-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 400; font-display: swap; src: url("../fonts/be-vietnam-pro-vietnamese-400-normal.woff2") format("woff2"); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 400; font-display: swap; src: url("../fonts/be-vietnam-pro-latin-ext-400-normal.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 400; font-display: swap; src: url("../fonts/be-vietnam-pro-latin-400-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 500; font-display: swap; src: url("../fonts/be-vietnam-pro-vietnamese-500-normal.woff2") format("woff2"); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 500; font-display: swap; src: url("../fonts/be-vietnam-pro-latin-ext-500-normal.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 500; font-display: swap; src: url("../fonts/be-vietnam-pro-latin-500-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 600; font-display: swap; src: url("../fonts/be-vietnam-pro-vietnamese-600-normal.woff2") format("woff2"); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 600; font-display: swap; src: url("../fonts/be-vietnam-pro-latin-ext-600-normal.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 600; font-display: swap; src: url("../fonts/be-vietnam-pro-latin-600-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+/* ---------- Màu và token (cùng bảng màu với trang chủ MeetSpace) ---------- */
+:root {
+  --ms-cream: #FBF7F0;
+  --ms-dusty-blue: #7198B8;
+  --ms-brown: #79573F;
+  --ms-caramel: #D6AC76;
+  --ms-soft-blue: #DCE8F2;
+  --ms-sage: #90A991;
+  --ms-navy: #35495B;
+  --ms-beige: #EDE2D3;
+  --ms-primary: #4A719E;
+  --ms-primary-hover: #3D5F87;
+  --ms-surface: #FFFFFF;
+  --ms-line: #E6DCCD;
+  --ms-muted: #6B7785;
+  --ms-radius: 16px;
+  --ms-radius-sm: 12px;
+  --ms-shadow: 0 2px 10px rgba(121, 87, 63, 0.08);
+  --ms-font-body: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ms-font-head: "Nunito", "Be Vietnam Pro", system-ui, sans-serif;
+}
+
+/* ---------- Nền tảng ---------- */
+body, #page-top {
+  font-family: var(--ms-font-body);
+  color: var(--ms-navy);
+  background-color: var(--ms-cream);
+}
+#content-wrapper, #content { background-color: var(--ms-cream) !important; }
+h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 {
+  font-family: var(--ms-font-head);
+  font-weight: 800;
+  color: var(--ms-brown);
+}
+a { color: var(--ms-primary); }
+a:hover { color: var(--ms-primary-hover); }
+.text-primary { color: var(--ms-primary) !important; }
+.text-gray-800, .text-gray-900 { color: var(--ms-brown) !important; }
+.text-muted { color: var(--ms-muted) !important; }
+.bg-primary { background-color: var(--ms-primary) !important; }
+
+/* ---------- Nút, form ---------- */
+.btn { font-weight: 500; border-radius: var(--ms-radius-sm); }
+.btn-primary { background-color: var(--ms-primary); border-color: var(--ms-primary); color: #fff; }
+.btn-primary:hover, .btn-primary:focus, .btn-primary:active { background-color: var(--ms-primary-hover) !important; border-color: var(--ms-primary-hover) !important; color: #fff; }
+.btn-outline-primary { color: var(--ms-primary); border-color: var(--ms-primary); }
+.btn-outline-primary:hover, .btn-outline-primary:active { background-color: var(--ms-primary); border-color: var(--ms-primary); color: #fff; }
+.btn-outline-secondary { color: var(--ms-navy); border-color: var(--ms-line); background-color: var(--ms-surface); }
+.btn-outline-secondary:hover, .btn-outline-secondary:active, .btn-outline-secondary:focus { background-color: var(--ms-beige); border-color: var(--ms-line); color: var(--ms-navy); }
+.btn:focus, .form-control:focus, .custom-select:focus, .custom-control-input:focus ~ .custom-control-label::before {
+  box-shadow: 0 0 0 0.2rem rgba(113, 152, 184, 0.35);
+  border-color: var(--ms-dusty-blue);
+}
+.form-control, .custom-select { background-color: var(--ms-surface); border-color: var(--ms-line); border-radius: var(--ms-radius-sm); color: var(--ms-navy); }
+label, .col-form-label { font-weight: 500; color: var(--ms-navy); }
+.custom-control-input:checked ~ .custom-control-label::before { background-color: var(--ms-primary); border-color: var(--ms-primary); }
+.form-check-input:checked { background-color: var(--ms-primary); }
+
+/* ---------- Thẻ, bảng, thông báo ---------- */
+.card { background-color: var(--ms-surface); border: 1px solid var(--ms-line); border-radius: var(--ms-radius); box-shadow: var(--ms-shadow) !important; }
+.card-header { background-color: transparent; border-bottom: 1px solid var(--ms-line); font-weight: 600; color: var(--ms-brown); }
+.list-group-item { background-color: transparent; border-color: var(--ms-line); }
+.table { color: var(--ms-navy); }
+.table thead th { background-color: var(--ms-beige); border-color: var(--ms-line); color: var(--ms-brown); font-weight: 600; }
+.table td, .table th { border-color: var(--ms-line); }
+.alert { border-radius: var(--ms-radius-sm); }
+.badge-light { background-color: var(--ms-beige); color: var(--ms-navy); }
+.dropdown-menu { border-color: var(--ms-line); border-radius: var(--ms-radius-sm); box-shadow: 0 6px 20px rgba(53, 73, 91, 0.12); }
+.page-item.active .page-link { background-color: var(--ms-primary); border-color: var(--ms-primary); }
+.page-link { color: var(--ms-primary); }
+
+/* ---------- Thanh bên (kiểu SB Admin 2, màu kem và xanh bụi) ---------- */
+.sidebar { background-color: var(--ms-surface); border-right: 1px solid var(--ms-line); }
+.sidebar .sidebar-brand { color: var(--ms-brown); height: 4.5rem; text-decoration: none; }
+.sidebar .sidebar-brand-text { font-family: var(--ms-font-head); font-weight: 800; font-size: 1.15rem; color: var(--ms-brown); text-transform: none; letter-spacing: 0; }
+.sidebar .sidebar-brand-text small { display: block; font-family: var(--ms-font-body); font-weight: 500; font-size: 0.7rem; color: var(--ms-muted); letter-spacing: 0.06em; text-transform: uppercase; }
+.sidebar hr.sidebar-divider { border-top: 1px solid var(--ms-line); }
+.sidebar .sidebar-heading { color: var(--ms-muted); font-size: 0.68rem; }
+.sidebar .nav-item .nav-link { color: var(--ms-navy); border-radius: var(--ms-radius-sm); margin: 0.1rem 0.5rem; padding: 0.55rem 0.9rem; width: auto; font-size: 0.9rem; }
+.sidebar .nav-item .nav-link i { color: var(--ms-dusty-blue); }
+.sidebar .nav-item .nav-link:hover { background-color: var(--ms-soft-blue); color: var(--ms-primary); }
+.sidebar .nav-item.active .nav-link { background-color: var(--ms-soft-blue); color: var(--ms-primary); font-weight: 600; }
+.sidebar .nav-item.active .nav-link i { color: var(--ms-primary); }
+.sidebar .nav-item .nav-link.disabled { color: var(--ms-muted); opacity: 0.6; pointer-events: none; }
+.sidebar #sidebarToggle { background-color: var(--ms-beige); }
+.sidebar #sidebarToggle::after { color: var(--ms-brown); }
+.sidebar.toggled .nav-item .nav-link { margin: 0.1rem 0; padding: 0.75rem 1rem; }
+
+/* ---------- Thanh trên ---------- */
+.topbar { background-color: var(--ms-cream) !important; border-bottom: 1px solid var(--ms-line); box-shadow: none !important; }
+.topbar .nav-link { color: var(--ms-navy); }
+.topbar #sidebarToggleTop { color: var(--ms-primary); }
+.topbar .ms-user-name { font-weight: 600; color: var(--ms-brown); }
+.topbar .ms-user-role { font-size: 0.75rem; color: var(--ms-muted); display: block; line-height: 1.1; }
+.ms-avatar { display: inline-flex; width: 2.2rem; height: 2.2rem; align-items: center; justify-content: center; border-radius: 50%; background-color: var(--ms-soft-blue); color: var(--ms-primary); font-family: var(--ms-font-head); font-weight: 800; }
+
+/* ---------- Thẻ số liệu ở trang tổng quan ---------- */
+.ms-stat-card { border-left: 0.25rem solid var(--ms-dusty-blue) !important; }
+.ms-stat-card.sage { border-left-color: var(--ms-sage) !important; }
+.ms-stat-card.caramel { border-left-color: var(--ms-caramel) !important; }
+.ms-stat-card.brown { border-left-color: var(--ms-brown) !important; }
+.ms-stat-label { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ms-primary); }
+.ms-stat-value { font-family: var(--ms-font-head); font-weight: 800; font-size: 1.8rem; color: var(--ms-brown); }
+.ms-stat-icon { font-size: 2rem; color: var(--ms-beige); }
+
+/* ---------- Chân trang ---------- */
+footer.sticky-footer { background-color: transparent; border-top: 1px solid var(--ms-line); }
+footer.sticky-footer .copyright { color: var(--ms-muted); }
+.scroll-to-top { background-color: var(--ms-primary); }
+
+/* ---------- Tiện ích kiểu Bootstrap 5 dùng trong các view quản trị (SB Admin 2 là Bootstrap 4) ---------- */
+.gap-1 { gap: 0.25rem; }
+.gap-2 { gap: 0.5rem; }
+.gap-3 { gap: 1rem; }
+.fw-semibold { font-weight: 600; }
+.d-grid { display: grid; gap: 0.5rem; }
+.row.g-2 { margin-left: -0.25rem; margin-right: -0.25rem; row-gap: 0.5rem; }
+.row.g-2 > [class*="col"] { padding-left: 0.25rem; padding-right: 0.25rem; }
+.row.g-3 { margin-left: -0.5rem; margin-right: -0.5rem; row-gap: 1rem; }
+.row.g-3 > [class*="col"] { padding-left: 0.5rem; padding-right: 0.5rem; }
+.form-control-color { width: 3.5rem; height: 2.6rem; padding: 0.25rem; }
+.form-label { font-weight: 500; margin-bottom: 0.4rem; }
+.form-text { display: block; margin-top: 0.25rem; font-size: 0.8rem; color: var(--ms-muted); }
+
+/* ---------- Tinh chỉnh sau khi xem trên trình duyệt ---------- */
+input[type="date"].form-control { min-width: 10.5rem; }
+.btn-outline-warning { color: #8A5A1F; border-color: var(--ms-caramel); background-color: var(--ms-surface); }
+.btn-outline-warning:hover, .btn-outline-warning:active, .btn-outline-warning:focus { color: #fff; background-color: #B07A33; border-color: #B07A33; }
+.btn-outline-danger { color: #B5473A; border-color: #E0A39B; background-color: var(--ms-surface); }
+.btn-outline-danger:hover, .btn-outline-danger:active, .btn-outline-danger:focus { color: #fff; background-color: #B5473A; border-color: #B5473A; }
+.btn-outline-success { color: #4F6B50; border-color: var(--ms-sage); background-color: var(--ms-surface); }
+.btn-outline-success:hover, .btn-outline-success:active, .btn-outline-success:focus { color: #fff; background-color: #5E7E60; border-color: #5E7E60; }

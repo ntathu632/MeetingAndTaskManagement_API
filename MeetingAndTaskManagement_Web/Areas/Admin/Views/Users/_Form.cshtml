@@ -28,7 +28,7 @@
 </div>
 <div class="mb-3">
     <label asp-for="DepartmentId" class="form-label"></label>
-    <select asp-for="DepartmentId" asp-items="Model.DepartmentOptions" class="form-select">
+    <select asp-for="DepartmentId" asp-items="Model.DepartmentOptions" class="custom-select">
         <option value="">— Không thuộc phòng ban nào —</option>
     </select>
     <span asp-validation-for="DepartmentId" class="text-danger"></span>
@@ -38,7 +38,7 @@
 {
     <div class="mb-3">
         <label asp-for="Role" class="form-label"></label>
-        <select asp-for="Role" asp-items="Model.RoleOptions" class="form-select">
+        <select asp-for="Role" asp-items="Model.RoleOptions" class="custom-select">
             <option value="">— Chọn vai trò —</option>
         </select>
         <span asp-validation-for="Role" class="text-danger"></span>

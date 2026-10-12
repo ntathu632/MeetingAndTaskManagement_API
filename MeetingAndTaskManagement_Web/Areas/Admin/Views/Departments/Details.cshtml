@@ -5,7 +5,7 @@
 }
 
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-    <h1 class="h4 mb-0">@Model.Name <span class="badge bg-secondary align-middle">@Model.Code</span></h1>
+    <h1 class="h4 mb-0">@Model.Name <span class="badge badge-secondary align-middle">@Model.Code</span></h1>
     <div class="d-flex gap-2">
         <a class="btn btn-outline-secondary" asp-action="Edit" asp-route-id="@Model.Id">Sửa</a>
         <a class="btn btn-outline-secondary" asp-action="Index">Quay lại</a>
@@ -36,7 +36,7 @@ else
                     <span class="fw-semibold">@member.FullName</span>
                     @if (!member.IsActive)
                     {
-                        <span class="badge bg-warning text-dark">Đã vô hiệu</span>
+                        <span class="badge badge-warning">Đã vô hiệu</span>
                     }
                     <br /><span class="small text-muted">@member.Email@(member.Position != null ? " · " + member.Position : "")</span>
                 </span>

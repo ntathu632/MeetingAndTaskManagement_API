@@ -20,14 +20,14 @@
 </div>
 <div class="mb-3">
     <label asp-for="ParentId" class="form-label"></label>
-    <select asp-for="ParentId" asp-items="Model.ParentOptions" class="form-select">
+    <select asp-for="ParentId" asp-items="Model.ParentOptions" class="custom-select">
         <option value="">— Không có (cấp cao nhất) —</option>
     </select>
     <span asp-validation-for="ParentId" class="text-danger"></span>
 </div>
 <div class="mb-3">
     <label asp-for="ManagerId" class="form-label"></label>
-    <select asp-for="ManagerId" asp-items="Model.ManagerOptions" class="form-select">
+    <select asp-for="ManagerId" asp-items="Model.ManagerOptions" class="custom-select">
         <option value="">— Chưa chỉ định —</option>
     </select>
     <span asp-validation-for="ManagerId" class="text-danger"></span>

@@ -9,8 +9,8 @@
 
 <form method="get" asp-action="ActivityLogs" class="row g-2 mb-3">
     <div class="col-12 col-md-6 col-lg-3">
-        <label for="UserId" class="visually-hidden">Người thực hiện</label>
-        <select id="UserId" name="UserId" class="form-select">
+        <label for="UserId" class="sr-only">Người thực hiện</label>
+        <select id="UserId" name="UserId" class="custom-select">
             <option value="">Mọi người dùng</option>
             @foreach (var option in Model.UserOptions)
             {
@@ -19,8 +19,8 @@
         </select>
     </div>
     <div class="col-12 col-md-6 col-lg-3">
-        <label for="Action" class="visually-hidden">Hành động</label>
-        <select id="Action" name="Action" class="form-select">
+        <label for="Action" class="sr-only">Hành động</label>
+        <select id="Action" name="Action" class="custom-select">
             <option value="">Mọi hành động</option>
             @foreach (var option in Model.ActionOptions)
             {
@@ -29,19 +29,19 @@
         </select>
     </div>
     <div class="col-12 col-md-6 col-lg-3">
-        <label for="AdminOverride" class="visually-hidden">Thao tác ngoài vai trò</label>
-        <select id="AdminOverride" name="AdminOverride" class="form-select">
+        <label for="AdminOverride" class="sr-only">Thao tác ngoài vai trò</label>
+        <select id="AdminOverride" name="AdminOverride" class="custom-select">
             <option value="" selected="@(string.IsNullOrEmpty(filter.AdminOverride))">Mọi thao tác</option>
             <option value="true" selected="@(filter.AdminOverride == "true")">Chỉ Admin thao tác ngoài vai trò</option>
             <option value="false" selected="@(filter.AdminOverride == "false")">Không gồm Admin ngoài vai trò</option>
         </select>
     </div>
     <div class="col-6 col-md-3 col-lg-1">
-        <label for="From" class="visually-hidden">Từ ngày</label>
+        <label for="From" class="sr-only">Từ ngày</label>
         <input id="From" name="From" type="date" value="@filter.From?.ToString("yyyy-MM-dd")" class="form-control" aria-label="Từ ngày" />
     </div>
     <div class="col-6 col-md-3 col-lg-1">
-        <label for="To" class="visually-hidden">Đến ngày</label>
+        <label for="To" class="sr-only">Đến ngày</label>
         <input id="To" name="To" type="date" value="@filter.To?.ToString("yyyy-MM-dd")" class="form-control" aria-label="Đến ngày" />
     </div>
     <div class="col-12 col-lg-1 d-grid">
@@ -63,7 +63,7 @@ else
                     <span class="fw-semibold">@ActivityLabels.Action(log.Action)</span>
                     @if (log.IsAdminOverride)
                     {
-                        <span class="badge bg-warning text-dark">Admin ngoài vai trò</span>
+                        <span class="badge badge-warning">Admin ngoài vai trò</span>
                     }
                 </div>
                 <div class="small text-muted mt-1">

@@ -39,7 +39,7 @@
 
             <div class="mb-3">
                 <label asp-for="DefaultReminderMinutes" class="form-label">Nhắc họp mặc định cho tài khoản mới</label>
-                <select asp-for="DefaultReminderMinutes" class="form-select">
+                <select asp-for="DefaultReminderMinutes" class="custom-select">
                     @foreach (var minutes in MeetingAndTaskManagement_Contracts.DTO.System.SystemSettingsDTO.ReminderChoices)
                     {
                         <option value="@minutes" selected="@(minutes == Model.DefaultReminderMinutes)">@minutes phút trước khi họp</option>

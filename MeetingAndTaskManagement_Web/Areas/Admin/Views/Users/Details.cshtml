@@ -19,11 +19,11 @@
         @Model.FullName
         @if (isAnonymized)
         {
-            <span class="badge bg-secondary align-middle">Đã ẩn danh</span>
+            <span class="badge badge-secondary align-middle">Đã ẩn danh</span>
         }
         else if (Model.IsActive == false)
         {
-            <span class="badge bg-warning text-dark align-middle">Đã vô hiệu</span>
+            <span class="badge badge-warning align-middle">Đã vô hiệu</span>
         }
     </h1>
     <a class="btn btn-outline-secondary" asp-action="Index">Quay lại</a>
@@ -54,8 +54,8 @@ else
 
     <form asp-action="ChangeRole" asp-route-id="@Model.Id" method="post" class="row g-2 mb-3">
         <div class="col-12 col-sm-auto">
-            <label for="role" class="visually-hidden">Vai trò</label>
-            <select id="role" name="role" class="form-select" asp-items="@(new SelectList(roleOptions, "Value", "Text", Model.Role))"></select>
+            <label for="role" class="sr-only">Vai trò</label>
+            <select id="role" name="role" class="custom-select" asp-items="@(new SelectList(roleOptions, "Value", "Text", Model.Role))"></select>
         </div>
         <div class="col-12 col-sm-auto d-grid">
             <button type="submit" class="btn btn-outline-primary">Đổi vai trò</button>

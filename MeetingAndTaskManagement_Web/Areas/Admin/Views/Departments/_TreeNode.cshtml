@@ -2,7 +2,7 @@
 
 <li>
     <div class="dept-row d-flex flex-wrap align-items-center gap-2 border rounded p-2 mb-2">
-        <span class="badge bg-secondary">@Model.Code</span>
+        <span class="badge badge-secondary">@Model.Code</span>
         <a class="fw-semibold text-decoration-none" asp-action="Details" asp-route-id="@Model.Id">@Model.Name</a>
         @if (Model.ManagerName != null)
         {

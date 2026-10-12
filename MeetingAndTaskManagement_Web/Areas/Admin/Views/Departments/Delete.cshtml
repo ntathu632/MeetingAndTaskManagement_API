@@ -9,7 +9,7 @@
     <div class="col-lg-6">
         <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
 
-        <p>Bạn có chắc muốn xóa phòng ban <strong>@Model.Name</strong> (<span class="badge bg-secondary">@Model.Code</span>)?</p>
+        <p>Bạn có chắc muốn xóa phòng ban <strong>@Model.Name</strong> (<span class="badge badge-secondary">@Model.Code</span>)?</p>
         <p class="small text-muted">Chỉ xóa được phòng ban không còn thành viên đang hoạt động và không còn phòng ban con.</p>
 
         <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="d-flex flex-column flex-sm-row gap-2">

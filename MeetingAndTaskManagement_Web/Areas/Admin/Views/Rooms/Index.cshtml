@@ -10,12 +10,12 @@
 
 <form method="get" asp-action="Index" class="row g-2 mb-3">
     <div class="col-12 col-md-6">
-        <label for="Keyword" class="visually-hidden">Từ khóa</label>
+        <label for="Keyword" class="sr-only">Từ khóa</label>
         <input id="Keyword" name="Keyword" value="@Model.Filter.Keyword" class="form-control" placeholder="Tìm theo tên hoặc vị trí" />
     </div>
     <div class="col-6 col-md-4">
-        <label for="Status" class="visually-hidden">Trạng thái</label>
-        <select id="Status" name="Status" class="form-select">
+        <label for="Status" class="sr-only">Trạng thái</label>
+        <select id="Status" name="Status" class="custom-select">
             <option value="" selected="@(string.IsNullOrEmpty(Model.Filter.Status))">Mọi trạng thái</option>
             <option value="active" selected="@(Model.Filter.Status == "active")">Đang hoạt động</option>
             <option value="inactive" selected="@(Model.Filter.Status == "inactive")">Ngừng hoạt động</option>
@@ -38,10 +38,10 @@ else
             <li class="list-group-item">
                 <div class="d-flex flex-wrap align-items-center gap-2">
                     <span class="fw-semibold">@room.Name</span>
-                    <span class="badge bg-light text-dark border">@room.Capacity chỗ</span>
+                    <span class="badge badge-light border">@room.Capacity chỗ</span>
                     @if (!room.IsActive)
                     {
-                        <span class="badge bg-warning text-dark">Ngừng hoạt động</span>
+                        <span class="badge badge-warning">Ngừng hoạt động</span>
                     }
                 </div>
                 @if (!string.IsNullOrEmpty(room.Location))
@@ -53,7 +53,7 @@ else
                     <div class="d-flex flex-wrap gap-1 mt-2">
                         @foreach (var item in room.Equipment)
                         {
-                            <span class="badge @(item.IsActive ? "bg-secondary" : "bg-light text-muted border")">@item.Name</span>
+                            <span class="badge @(item.IsActive ? "badge-secondary" : "badge-light text-muted border")">@item.Name</span>
                         }
                     </div>
                 }

@@ -3,78 +3,148 @@
 @using MeetingAndTaskManagement_Web.Navigation
 @inject PageAvailability PageAvailability
 @{
-    // Khu quản trị có khung riêng, tách khỏi giao diện người dùng (chỉ làm bố cục, phần chi tiết do Thư làm)
+    // Khu quản trị dùng mẫu SB Admin 2 (Bootstrap 4) với bảng màu và phông của trang chủ MeetSpace
     var currentUser = Context.Items[CurrentUserFilter.ItemKey] as CurrentUserDTO;
-    var adminItems = currentUser == null
-        ? new List<MenuItem>()
-        : MenuBuilder.Build(currentUser).Where(g => g.Title == "Quản trị").SelectMany(g => g.Items).ToList();
+    var groups = currentUser == null ? new List<MenuGroup>() : MenuBuilder.Build(currentUser).ToList();
+    var adminItems = groups.Where(g => g.Title == "Quản trị").SelectMany(g => g.Items).ToList();
+    var reportItems = groups.Where(g => g.Title == "Báo cáo").SelectMany(g => g.Items).ToList();
     var controller = ViewContext.RouteData.Values["controller"] as string;
+    var action = ViewContext.RouteData.Values["action"] as string;
+    var initial = currentUser?.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault()?[..1].ToUpperInvariant() ?? "?";
+
+    string Icon(MenuItem item) => (item.Controller, item.Action) switch
+    {
+        ("Users", _) => "fa-users",
+        ("Departments", _) => "fa-sitemap",
+        ("Rooms", _) => "fa-door-open",
+        ("Labels", _) => "fa-tags",
+        ("Equipment", _) => "fa-tv",
+        ("System", "ActivityLogs") => "fa-clipboard-list",
+        ("System", "Settings") => "fa-cog",
+        ("Reports", _) => "fa-chart-bar",
+        _ => "fa-circle"
+    };
+    bool IsActive(MenuItem item) => item.Controller == controller && (item.Controller != "System" || item.Action == action);
 }
 <!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <meta name="theme-color" content="#FBF7F0" />
     <title>@ViewData["Title"] - Quản trị MeetSpace</title>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/MeetingAndTaskManagement_Web.styles.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/lib/sb-admin-2/vendor/fontawesome-free/css/all.min.css" />
+    <link rel="stylesheet" href="~/lib/sb-admin-2/css/sb-admin-2.min.css" />
+    <link rel="stylesheet" href="~/css/admin-meetspace.css" asp-append-version="true" />
 </head>
-<body>
-    <nav class="navbar navbar-dark bg-dark">
-        <div class="container-fluid">
-            <a class="navbar-brand" asp-area="Admin" asp-controller="Home" asp-action="Index">MeetSpace · Quản trị</a>
-            <div class="d-flex align-items-center gap-2">
-                <a class="btn btn-sm btn-outline-light" asp-area="" asp-controller="Calendar" asp-action="Index">Lịch họp</a>
-                @if (currentUser != null)
-                {
-                    <span class="navbar-text d-none d-md-inline">@currentUser.FullName</span>
-                    <form asp-area="" asp-controller="Account" asp-action="Logout" method="post" class="mb-0">
-                        <button type="submit" class="btn btn-sm btn-light">Đăng xuất</button>
-                    </form>
-                }
-                <button class="navbar-toggler d-lg-none" type="button" data-bs-toggle="collapse" data-bs-target="#adminMenu" aria-controls="adminMenu" aria-label="Mở menu quản trị">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-            </div>
-        </div>
-    </nav>
+<body id="page-top">
+    <div id="wrapper">
+        <ul class="navbar-nav sidebar sidebar-light accordion" id="accordionSidebar">
+            <a class="sidebar-brand d-flex align-items-center justify-content-center" asp-area="Admin" asp-controller="Home" asp-action="Index">
+                <div class="sidebar-brand-icon"><i class="fas fa-calendar-check text-primary"></i></div>
+                <div class="sidebar-brand-text mx-2">MeetSpace<small>Quản trị</small></div>
+            </a>
 
-    <div class="container-fluid">
-        <div class="row">
-            <nav id="adminMenu" class="col-lg-2 collapse d-lg-block bg-light border-end min-vh-100 py-3" aria-label="Menu quản trị">
-                <ul class="nav flex-column">
+            <hr class="sidebar-divider my-0" />
+            <li class="nav-item @(controller == "Home" ? "active" : "")">
+                <a class="nav-link" asp-area="Admin" asp-controller="Home" asp-action="Index"><i class="fas fa-fw fa-tachometer-alt"></i><span>Tổng quan</span></a>
+            </li>
+
+            <hr class="sidebar-divider" />
+            <div class="sidebar-heading">Quản trị</div>
+            @foreach (var item in adminItems)
+            {
+                var url = PageAvailability.Exists(item.Controller, item.Action, item.Area) ? Url.Action(item.Action, item.Controller, new { area = item.Area }) : null;
+                <li class="nav-item @(IsActive(item) ? "active" : "")">
+                    <a class="nav-link @(url == null ? "disabled" : "")" href="@(url ?? "#")"><i class="fas fa-fw @Icon(item)"></i><span>@item.Label</span></a>
+                </li>
+            }
+
+            @if (reportItems.Count > 0)
+            {
+                <hr class="sidebar-divider" />
+                <div class="sidebar-heading">Báo cáo</div>
+                @foreach (var item in reportItems)
+                {
+                    var url = PageAvailability.Exists(item.Controller, item.Action, item.Area) ? Url.Action(item.Action, item.Controller, new { area = item.Area }) : null;
                     <li class="nav-item">
-                        <a class="nav-link @(controller == "Home" ? "active fw-semibold" : "")" asp-area="Admin" asp-controller="Home" asp-action="Index">Tổng quan quản trị</a>
+                        <a class="nav-link @(url == null ? "disabled" : "")" href="@(url ?? "#")"><i class="fas fa-fw @Icon(item)"></i><span>@item.Label</span></a>
                     </li>
-                    @foreach (var item in adminItems)
-                    {
-                        var url = PageAvailability.Exists(item.Controller, item.Action, item.Area)
-                            ? Url.Action(item.Action, item.Controller, new { area = item.Area })
-                            : null;
-                        <li class="nav-item">
-                            @if (url == null)
-                            {
-                                <span class="nav-link disabled">@item.Label</span>
-                            }
-                            else
-                            {
-                                <a class="nav-link @(item.Controller == controller ? "active fw-semibold" : "")" href="@url">@item.Label</a>
-                            }
-                        </li>
-                    }
-                </ul>
-            </nav>
-            <main role="main" class="col-lg-10 p-3">
-                <partial name="_Flash" />
-                @RenderBody()
-            </main>
+                }
+            }
+
+            <hr class="sidebar-divider" />
+            <div class="sidebar-heading">Giao diện người dùng</div>
+            <li class="nav-item">
+                <a class="nav-link" asp-area="" asp-controller="Calendar" asp-action="Index"><i class="fas fa-fw fa-calendar-alt"></i><span>Lịch họp</span></a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" asp-area="" asp-controller="Meetings" asp-action="Index"><i class="fas fa-fw fa-users-cog"></i><span>Cuộc họp</span></a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" asp-area="" asp-controller="Tasks" asp-action="Index"><i class="fas fa-fw fa-tasks"></i><span>Công việc</span></a>
+            </li>
+
+            <hr class="sidebar-divider d-none d-md-block" />
+            <div class="text-center d-none d-md-inline">
+                <button class="rounded-circle border-0" id="sidebarToggle" type="button" aria-label="Thu gọn menu"></button>
+            </div>
+        </ul>
+
+        <div id="content-wrapper" class="d-flex flex-column">
+            <div id="content">
+                <nav class="navbar navbar-expand navbar-light topbar mb-4 static-top">
+                    <button id="sidebarToggleTop" class="btn btn-link d-md-none rounded-circle mr-3" type="button" aria-label="Mở menu">
+                        <i class="fa fa-bars"></i>
+                    </button>
+                    <span class="d-none d-sm-inline text-muted small">@ViewData["Title"]</span>
+
+                    <ul class="navbar-nav ml-auto">
+                        @if (currentUser != null)
+                        {
+                            <li class="nav-item dropdown no-arrow">
+                                <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                    <span class="mr-2 d-none d-lg-inline text-right">
+                                        <span class="ms-user-name">@currentUser.FullName</span>
+                                        <span class="ms-user-role">@MenuBuilder.RoleDisplayName(currentUser.Role)</span>
+                                    </span>
+                                    <span class="ms-avatar">@initial</span>
+                                </a>
+                                <div class="dropdown-menu dropdown-menu-right shadow animated--grow-in" aria-labelledby="userDropdown">
+                                    <div class="px-3 py-2 small text-muted">@currentUser.Email</div>
+                                    <div class="dropdown-divider"></div>
+                                    <a class="dropdown-item" asp-area="" asp-controller="Account" asp-action="Profile"><i class="fas fa-user fa-sm fa-fw mr-2 text-gray-400"></i>Hồ sơ cá nhân</a>
+                                    <a class="dropdown-item" asp-area="" asp-controller="Account" asp-action="ChangePassword"><i class="fas fa-key fa-sm fa-fw mr-2 text-gray-400"></i>Đổi mật khẩu</a>
+                                    <div class="dropdown-divider"></div>
+                                    <form asp-area="" asp-controller="Account" asp-action="Logout" method="post" class="mb-0">
+                                        <button type="submit" class="dropdown-item"><i class="fas fa-sign-out-alt fa-sm fa-fw mr-2 text-gray-400"></i>Đăng xuất</button>
+                                    </form>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                </nav>
+
+                <div class="container-fluid">
+                    <partial name="_Flash" />
+                    @RenderBody()
+                </div>
+            </div>
+
+            <footer class="sticky-footer">
+                <div class="container my-auto">
+                    <div class="copyright text-center my-auto"><span>&copy; 2026 - MeetSpace</span></div>
+                </div>
+            </footer>
         </div>
     </div>
 
+    <a class="scroll-to-top rounded" href="#page-top" aria-label="Lên đầu trang"><i class="fas fa-angle-up"></i></a>
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/lib/sb-admin-2/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script src="~/lib/sb-admin-2/vendor/jquery-easing/jquery.easing.min.js"></script>
+    <script src="~/lib/sb-admin-2/js/sb-admin-2.min.js"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
