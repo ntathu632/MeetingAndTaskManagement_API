@@ -1,0 +1,22 @@
+@using MeetingAndTaskManagement_Contracts.DTO.Auth
+@using MeetingAndTaskManagement_Web.Navigation
+@model CurrentUserDTO
+@inject PageAvailability PageAvailability
+@* Toàn bộ chức năng theo vai trò (cùng nguồn với thanh bên), hiện trong menu người dùng trên máy tính *@
+@foreach (var group in MenuBuilder.Build(Model))
+{
+    @if (group.Title != null)
+    {
+        <li class="d-none d-lg-block"><h6 class="dropdown-header text-uppercase">@group.Title</h6></li>
+    }
+    @foreach (var item in group.Items)
+    {
+        // Trang chưa được làm thì không có link: hiện mờ, tự bật khi có trang
+        var url = PageAvailability.Exists(item.Controller, item.Action, item.Area)
+            ? Url.Action(item.Action, item.Controller, new { area = item.Area })
+            : null;
+        <li class="d-none d-lg-block">
+            <a class="dropdown-item @(url == null ? "disabled" : "")" href="@(url ?? "#")">@item.Label</a>
+        </li>
+    }
+}

@@ -118,6 +118,10 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 query.Add(new("capacity", form.Capacity.ToString()));
             }
             query.AddRange(form.EquipmentIds.Select(e => new KeyValuePair<string, string?>("equipmentIds", e.ToString())));
+            if (!string.IsNullOrWhiteSpace(form.Location))
+            {
+                query.Add(new("location", form.Location));
+            }
 
             try
             {
@@ -130,6 +134,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
                         End = form.End?.ToString("yyyy-MM-ddTHH:mm"),
                         form.Capacity,
                         form.EquipmentIds,
+                        form.Location,
                         page
                     })!);
             }

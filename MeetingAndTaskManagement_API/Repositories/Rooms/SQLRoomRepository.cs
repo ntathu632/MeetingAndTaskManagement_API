@@ -100,7 +100,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Rooms
                 .ToListAsync();
         }
 
-        public async Task<(List<Room> Items, int TotalItems)> SearchAvailableAsync(DateTime startUtc, DateTime endUtc, int? minCapacity, List<int> equipmentIds, int page, int pageSize)
+        public async Task<(List<Room> Items, int TotalItems)> SearchAvailableAsync(DateTime startUtc, DateTime endUtc, int? minCapacity, List<int> equipmentIds, int page, int pageSize, string? location = null)
         {
             var query = _dbContext.Rooms.AsNoTracking()
                 .Where(r => r.IsActive
@@ -109,6 +109,10 @@ namespace MeetingAndTaskManagement_API.Repositories.Rooms
             if (minCapacity != null)
             {
                 query = query.Where(r => r.Capacity >= minCapacity);
+            }
+            if (!string.IsNullOrWhiteSpace(location))
+            {
+                query = query.Where(r => r.Location == location);
             }
             foreach (var equipmentId in equipmentIds.Distinct())
             {

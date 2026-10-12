@@ -12,198 +12,302 @@
     var defaultEnd = next.AddHours(1).ToString("HH:mm");
     // Khung giờ tìm phòng: 07:00 đến 20:00, cách nhau 30 phút
     var slots = Enumerable.Range(14, 27).Select(i => TimeSpan.FromMinutes(i * 30)).Select(t => $"{t.Hours:00}:{t.Minutes:00}").ToList();
-    string[] chipClasses = { "blue", "sage", "caramel", "blue" };
+    string[] tones = { "blue", "sage", "caramel", "blue" };
+    var availablePercent = Model.TotalRooms == 0 ? 0 : (int)Math.Round(Model.AvailableRooms * 100.0 / Model.TotalRooms);
+
+    // Biểu đồ tình trạng phòng: trục từ 08:00 đến 18:00 giờ Việt Nam
+    const double ChartStart = 8, ChartEnd = 18;
+    double ChartPos(DateTime utc)
+    {
+        var vn = VietnamTime.FromUtc(utc);
+        return Math.Clamp((vn.Hour + vn.Minute / 60.0 - ChartStart) / (ChartEnd - ChartStart) * 100, 0, 100);
+    }
+    string Pct(double value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 }
 
-@* ---------- Banner chính ---------- *@
-@* Điện thoại: ảnh banner (đã có sẵn tiêu đề và mô tả trong ảnh), hai nút bấm nằm ngay dưới ảnh *@
-<section class="ms-hero-m d-md-none">
-    <h1 class="visually-hidden">Những cuộc họp hiệu quả hơn cho đội ngũ phần mềm</h1>
-    <picture>
-        <source srcset="~/images/home/hero-banner-mobile.webp" type="image/webp" />
-        <img class="ms-hero-m-image" src="~/images/home/hero-banner-mobile.png" width="2000" height="941"
-             alt="Những cuộc họp hiệu quả hơn cho đội ngũ phần mềm. Đặt phòng họp nhanh chóng, linh hoạt và thông minh, giúp các team kết nối, thảo luận và tạo ra những sản phẩm tuyệt vời hơn." />
-    </picture>
-    <div class="ms-hero-actions">
-        <a class="btn btn-primary ms-btn-lg" asp-controller="Meetings" asp-action="Create">Đặt phòng ngay <span aria-hidden="true">→</span></a>
-        <a class="btn ms-btn-soft ms-btn-lg" asp-controller="Rooms" asp-action="Index">Xem lịch phòng</a>
-    </div>
-</section>
+<div class="ms-dash">
 
-@* Máy tính bảng, máy tính: ảnh banner bản web, hai nút bấm nằm ngay dưới ảnh *@
-<section class="ms-hero-m d-none d-md-block">
-    <h1 class="visually-hidden">Những cuộc họp hiệu quả hơn cho đội ngũ phần mềm</h1>
-    <img class="ms-hero-m-image" src="~/images/home/hero-banner-web.webp" width="2000" height="941"
-         alt="Những cuộc họp hiệu quả hơn cho đội ngũ phần mềm. Đặt phòng họp nhanh chóng, linh hoạt và thông minh, giúp các team kết nối, thảo luận và tạo ra những sản phẩm tuyệt vời hơn." />
-    <div class="ms-hero-actions">
-        <a class="btn btn-primary ms-btn-lg" asp-controller="Meetings" asp-action="Create">Đặt phòng ngay <span aria-hidden="true">→</span></a>
-        <a class="btn ms-btn-soft ms-btn-lg" asp-controller="Rooms" asp-action="Index">Xem lịch phòng</a>
-    </div>
-</section>
+    @* ---------- Banner chính ---------- *@
+    <div class="ms-dash-hero">
+        @* Điện thoại: ảnh banner (đã có sẵn tiêu đề và mô tả trong ảnh), hai nút bấm nằm ngay dưới ảnh *@
+        <section class="ms-hero-m d-md-none">
+            <h1 class="visually-hidden">Những cuộc họp hiệu quả hơn cho đội ngũ phần mềm</h1>
+            <picture>
+                <source srcset="~/images/home/hero-banner-mobile.webp" type="image/webp" />
+                <img class="ms-hero-m-image" src="~/images/home/hero-banner-mobile.png" width="2000" height="941"
+                     alt="Những cuộc họp hiệu quả hơn cho đội ngũ phần mềm. Đặt phòng họp nhanh chóng, linh hoạt và thông minh, giúp các team kết nối, thảo luận và tạo ra những sản phẩm tuyệt vời hơn." />
+            </picture>
+            <div class="ms-hero-actions">
+                <a class="btn btn-primary ms-btn-lg" asp-controller="Meetings" asp-action="Create">Đặt phòng ngay <span aria-hidden="true">→</span></a>
+                <a class="btn ms-btn-soft ms-btn-lg" asp-controller="Rooms" asp-action="Index">Xem lịch phòng</a>
+            </div>
+        </section>
 
-@* ---------- Số liệu ---------- *@
-<section class="ms-stats" aria-label="Số liệu tổng quan">
-    <div class="ms-stat">
-        <span class="ms-stat-icon blue"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4.5A1.5 1.5 0 0 1 6.5 3h8A1.5 1.5 0 0 1 16 4.5V21M3 21h18M12.5 12h.01" /><path d="M16 7h2.5A1.5 1.5 0 0 1 20 8.5V21" /></svg></span>
-        <div class="ms-stat-label">Tổng số phòng</div>
-        <div class="ms-stat-value">@Model.TotalRooms <small>phòng</small></div>
+        @* Máy tính bảng, máy tính: chữ và nút bấm nằm bên trái, bên phải là chỗ chờ ảnh banner bản web *@
+        <section class="ms-hero d-none d-md-grid">
+            <div class="ms-hero-text">
+                <h1 class="ms-hero-title">Những cuộc họp hiệu quả hơn cho đội ngũ phần mềm</h1>
+                <p class="ms-hero-sub">Đặt phòng họp nhanh chóng, linh hoạt và thông minh, giúp các team kết nối, thảo luận và tạo ra những sản phẩm tuyệt vời hơn.</p>
+                <div class="ms-hero-actions ms-hero-actions-inline">
+                    <a class="btn btn-primary ms-btn-lg" asp-controller="Meetings" asp-action="Create">Đặt phòng ngay <span aria-hidden="true">→</span></a>
+                    <a class="btn ms-btn-soft ms-btn-lg" asp-controller="Rooms" asp-action="Index">Xem lịch phòng</a>
+                </div>
+            </div>
+            @* Chỗ chờ ảnh banner bản web (ảnh phòng họp, tỉ lệ khoảng 3:1): thay bằng tệp ảnh do người dùng cung cấp *@
+            <div class="ms-hero-image ms-image-slot" role="img" aria-label="Chỗ chờ ảnh banner"><span>Ảnh banner</span></div>
+        </section>
     </div>
-    <div class="ms-stat">
-        <span class="ms-stat-icon sage"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4.5A1.5 1.5 0 0 1 6.5 3h8A1.5 1.5 0 0 1 16 4.5V21M3 21h18" /><path d="m9 12 2 2 3.5-4" /></svg></span>
-        <div class="ms-stat-label">Phòng khả dụng</div>
-        <div class="ms-stat-value">@Model.AvailableRooms <small>phòng</small></div>
-    </div>
-    <div class="ms-stat">
-        <span class="ms-stat-icon blue"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01" /></svg></span>
-        <div class="ms-stat-label">Cuộc họp hôm nay</div>
-        <div class="ms-stat-value">@Model.MyMeetingsToday <small>cuộc họp</small></div>
-    </div>
-    <div class="ms-stat">
-        <span class="ms-stat-icon caramel"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9V3z" /><path d="M15 3.5A9 9 0 0 1 20.5 9H15V3.5z" /></svg></span>
-        <div class="ms-stat-label">Tỷ lệ sử dụng</div>
-        <div class="ms-stat-value">@Model.UtilizationPercent%
+
+    @* ---------- Số liệu ---------- *@
+    <section class="ms-stats ms-dash-stats" aria-label="Số liệu tổng quan">
+        <div class="ms-stat">
+            <span class="ms-stat-icon blue"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4.5A1.5 1.5 0 0 1 6.5 3h8A1.5 1.5 0 0 1 16 4.5V21M3 21h18M12.5 12h.01" /><path d="M16 7h2.5A1.5 1.5 0 0 1 20 8.5V21" /></svg></span>
+            <div class="ms-stat-body">
+                <div class="ms-stat-label">Tổng số phòng</div>
+                <div class="ms-stat-value">@Model.TotalRooms <small>phòng</small></div>
+            </div>
+            <span class="ms-stat-extra" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="1.5" /><path d="M9 7h.01M12 7h.01M15 7h.01M9 11h.01M12 11h.01M15 11h.01M9 15h.01M12 15h.01M15 15h.01M10.5 21v-3h3v3" /></svg></span>
+        </div>
+        <div class="ms-stat">
+            <span class="ms-stat-icon sage"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4.5A1.5 1.5 0 0 1 6.5 3h8A1.5 1.5 0 0 1 16 4.5V21M3 21h18" /><path d="m9 12 2 2 3.5-4" /></svg></span>
+            <div class="ms-stat-body">
+                <div class="ms-stat-label">Phòng khả dụng</div>
+                <div class="ms-stat-value">@Model.AvailableRooms <small>phòng</small></div>
+            </div>
+            <span class="ms-stat-extra" title="Tỷ lệ phòng đang trống"><span class="ms-pill up">↗ @availablePercent%</span></span>
+        </div>
+        <div class="ms-stat">
+            <span class="ms-stat-icon blue"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01" /></svg></span>
+            <div class="ms-stat-body">
+                <div class="ms-stat-label">Cuộc họp hôm nay</div>
+                <div class="ms-stat-value">@Model.MyMeetingsToday <small>cuộc họp</small></div>
+            </div>
+            <span class="ms-stat-extra" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2" /><path d="M3.5 19c.5-3 2.8-4.8 5.5-4.8s5 1.8 5.5 4.8M16 5.2a3 3 0 0 1 0 5.6M18 14.6c1.7.6 2.8 2 3.2 4.4" /></svg></span>
+        </div>
+        <div class="ms-stat">
+            <span class="ms-stat-icon caramel"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9V3z" /><path d="M15 3.5A9 9 0 0 1 20.5 9H15V3.5z" /></svg></span>
+            <div class="ms-stat-body">
+                <div class="ms-stat-label">Tỷ lệ sử dụng</div>
+                <div class="ms-stat-value">@Model.UtilizationPercent%
+                    @if (Model.UtilizationDelta != 0)
+                    {
+                        <small class="ms-delta @(Model.UtilizationDelta > 0 ? "up" : "down") d-xl-none" title="So với hôm qua">@(Model.UtilizationDelta > 0 ? "↑" : "↓") @Math.Abs(Model.UtilizationDelta)%</small>
+                    }
+                </div>
+            </div>
             @if (Model.UtilizationDelta != 0)
             {
-                <small class="ms-delta @(Model.UtilizationDelta > 0 ? "up" : "down")" title="So với hôm qua">@(Model.UtilizationDelta > 0 ? "↑" : "↓") @Math.Abs(Model.UtilizationDelta)%</small>
+                <span class="ms-stat-extra" title="So với hôm qua"><span class="ms-pill @(Model.UtilizationDelta > 0 ? "up" : "down")">@(Model.UtilizationDelta > 0 ? "↑" : "↓") @Math.Abs(Model.UtilizationDelta)%</span></span>
             }
         </div>
-    </div>
-</section>
+    </section>
 
-@* ---------- Đặt phòng nhanh ---------- *@
-<section class="ms-panel ms-quick">
-    <div class="ms-panel-head">
-        <span class="ms-panel-icon"><svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4M12 13v4M10 15h4" /></svg></span>
-        <div>
-            <h2 class="ms-panel-title">Đặt phòng nhanh</h2>
-            <p class="ms-panel-sub">Tìm phòng họp phù hợp cho team của bạn chỉ trong vài giây.</p>
+    @* ---------- Đặt phòng nhanh ---------- *@
+    <section class="ms-panel ms-quick ms-dash-quick">
+        <div class="ms-panel-head">
+            <span class="ms-panel-icon"><svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4M12 13v4M10 15h4" /></svg></span>
+            <div>
+                <h2 class="ms-panel-title">Đặt phòng nhanh</h2>
+                <p class="ms-panel-sub">Tìm phòng họp phù hợp cho team của bạn chỉ trong vài giây.</p>
+            </div>
         </div>
-    </div>
-    <form id="quickBookForm" class="ms-quick-form" asp-controller="Rooms" asp-action="Available" method="get">
-        <input type="hidden" name="Start" />
-        <input type="hidden" name="End" />
-        <div class="ms-quick-field">
-            <label for="quickDate" class="form-label">Ngày họp</label>
-            <input id="quickDate" type="date" class="form-control" value="@defaultDate.ToString("yyyy-MM-dd")" min="@defaultDate.ToString("yyyy-MM-dd")" required />
-        </div>
-        <div class="ms-quick-field">
-            <label for="quickStart" class="form-label">Bắt đầu</label>
-            <select id="quickStart" class="form-select">
-                @foreach (var slot in slots)
-                {
-                    <option value="@slot" selected="@(slot == defaultStart)">@slot</option>
-                }
-            </select>
-        </div>
-        <div class="ms-quick-field">
-            <label for="quickEnd" class="form-label">Kết thúc</label>
-            <select id="quickEnd" class="form-select">
-                @foreach (var slot in slots)
-                {
-                    <option value="@slot" selected="@(slot == defaultEnd)">@slot</option>
-                }
-            </select>
-        </div>
-        <div class="ms-quick-field">
-            <label for="quickCapacity" class="form-label">Số người</label>
-            <select id="quickCapacity" name="Capacity" class="form-select">
-                <option value="3">1 - 3 người</option>
-                <option value="6" selected>4 - 6 người</option>
-                <option value="10">7 - 10 người</option>
-                <option value="20">11 - 20 người</option>
-                <option value="30">Trên 20 người</option>
-            </select>
-        </div>
-        <div id="quickBookError" class="text-danger small d-none" role="alert"></div>
-        <button type="submit" class="btn btn-primary ms-btn-lg ms-quick-submit">Tìm phòng phù hợp <span aria-hidden="true">→</span></button>
-    </form>
-</section>
-
-@* ---------- Lịch họp hôm nay ---------- *@
-<section class="ms-panel">
-    <div class="ms-panel-bar">
-        <h2 class="ms-panel-title"><span class="ms-title-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg></span>Lịch họp hôm nay</h2>
-        <a asp-controller="Calendar" asp-action="Index" class="ms-link-all">Xem tất cả →</a>
-    </div>
-    @if (Model.TodaySchedule.Count == 0)
-    {
-        <p class="text-muted mb-0 py-2">Hôm nay bạn chưa có cuộc họp nào.</p>
-    }
-    else
-    {
-        <ol class="ms-timeline">
-            @for (var index = 0; index < Model.TodaySchedule.Count; index++)
-            {
-                var item = Model.TodaySchedule[index];
-                var tone = chipClasses[index % chipClasses.Length];
-                <li class="ms-timeline-item">
-                    <div class="ms-timeline-time">
-                        <span>@VietnamTime.Time(item.StartTime)</span>
-                        <span class="text-muted">@VietnamTime.Time(item.EndTime)</span>
+        <form id="quickBookForm" class="ms-quick-form" asp-controller="Rooms" asp-action="Available" method="get">
+            <input type="hidden" name="Start" />
+            <input type="hidden" name="End" />
+            <div class="ms-quick-field">
+                <label for="quickDate" class="form-label">Ngày họp</label>
+                <input id="quickDate" type="date" class="form-control" value="@defaultDate.ToString("yyyy-MM-dd")" min="@defaultDate.ToString("yyyy-MM-dd")" required />
+            </div>
+            <div class="ms-quick-field">
+                <label for="quickStart" class="form-label">Bắt đầu</label>
+                <select id="quickStart" class="form-select">
+                    @foreach (var slot in slots)
+                    {
+                        <option value="@slot" selected="@(slot == defaultStart)">@slot</option>
+                    }
+                </select>
+            </div>
+            <div class="ms-quick-field">
+                <label for="quickEnd" class="form-label">Kết thúc</label>
+                <select id="quickEnd" class="form-select">
+                    @foreach (var slot in slots)
+                    {
+                        <option value="@slot" selected="@(slot == defaultEnd)">@slot</option>
+                    }
+                </select>
+            </div>
+            <div class="ms-quick-field">
+                <label for="quickCapacity" class="form-label">Số người</label>
+                <select id="quickCapacity" name="Capacity" class="form-select">
+                    <option value="3">1 - 3 người</option>
+                    <option value="6" selected>4 - 6 người</option>
+                    <option value="10">7 - 10 người</option>
+                    <option value="20">11 - 20 người</option>
+                    <option value="30">Trên 20 người</option>
+                </select>
+            </div>
+            @* Thiết bị và địa điểm chỉ có trên máy tính (thiết kế điện thoại chỉ có ngày, giờ, số người) *@
+            <div class="ms-quick-field ms-quick-equipment d-none d-lg-block">
+                <label for="quickEquipmentButton" class="form-label">Thiết bị cần thiết</label>
+                <div class="dropdown">
+                    <button id="quickEquipmentButton" type="button" class="form-select text-start" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" data-empty-label="Không yêu cầu">Không yêu cầu</button>
+                    <div class="dropdown-menu w-100 p-2" id="quickEquipmentMenu">
+                        @foreach (var option in Model.EquipmentOptions)
+                        {
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="EquipmentIds" id="quickEquipment@(option.Id)" value="@option.Id" data-label="@option.Name" />
+                                <label class="form-check-label" for="quickEquipment@(option.Id)">@option.Name</label>
+                            </div>
+                        }
                     </div>
-                    <span class="ms-timeline-dot @tone" aria-hidden="true"></span>
-                    <a class="ms-timeline-card @tone" asp-controller="Meetings" asp-action="Details" asp-route-id="@item.Id">
-                        <span class="ms-timeline-main">
-                            <span class="ms-timeline-title">@item.Title</span>
-                            @if (!string.IsNullOrWhiteSpace(item.Context))
+                </div>
+            </div>
+            <div class="ms-quick-field ms-quick-location d-none d-lg-block">
+                <label for="quickLocation" class="form-label">Địa điểm</label>
+                <select id="quickLocation" name="Location" class="form-select">
+                    <option value="">Tất cả địa điểm</option>
+                    @foreach (var location in Model.Locations)
+                    {
+                        <option value="@location">@location</option>
+                    }
+                </select>
+            </div>
+            <div id="quickBookError" class="text-danger small d-none" role="alert"></div>
+            <button type="submit" class="btn btn-primary ms-btn-lg ms-quick-submit">Tìm phòng phù hợp <span aria-hidden="true">→</span></button>
+        </form>
+    </section>
+
+    @* ---------- Cột bên: lịch họp hôm nay và tình trạng phòng ---------- *@
+    <div class="ms-dash-side">
+        <section class="ms-panel">
+            <div class="ms-panel-bar">
+                <h2 class="ms-panel-title"><span class="ms-title-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg></span>Lịch họp hôm nay</h2>
+                <a asp-controller="Calendar" asp-action="Index" class="ms-link-all">Xem tất cả →</a>
+            </div>
+            @if (Model.TodaySchedule.Count == 0)
+            {
+                <p class="text-muted mb-0 py-2">Hôm nay bạn chưa có cuộc họp nào.</p>
+            }
+            else
+            {
+                <ol class="ms-timeline">
+                    @for (var index = 0; index < Model.TodaySchedule.Count; index++)
+                    {
+                        var item = Model.TodaySchedule[index];
+                        var tone = tones[index % tones.Length];
+                        <li class="ms-timeline-item">
+                            <div class="ms-timeline-time">
+                                <span>@VietnamTime.Time(item.StartTime)</span>
+                                <span class="text-muted">@VietnamTime.Time(item.EndTime)</span>
+                            </div>
+                            <span class="ms-timeline-dot @tone" aria-hidden="true"></span>
+                            <a class="ms-timeline-card @tone" asp-controller="Meetings" asp-action="Details" asp-route-id="@item.Id">
+                                <span class="ms-timeline-main">
+                                    <span class="ms-timeline-title">@item.Title</span>
+                                    @if (!string.IsNullOrWhiteSpace(item.Context))
+                                    {
+                                        <span class="ms-timeline-context">@item.Context</span>
+                                    }
+                                </span>
+                                @if (!string.IsNullOrWhiteSpace(item.RoomName))
+                                {
+                                    <span class="ms-chip @tone">@item.RoomName</span>
+                                }
+                            </a>
+                        </li>
+                    }
+                </ol>
+            }
+        </section>
+
+        @* Biểu đồ tình trạng phòng: chỉ có trên máy tính (thiết kế điện thoại không có) *@
+        @if (Model.FeaturedRooms.Count > 0)
+        {
+            <section class="ms-panel ms-chart d-none d-lg-block" aria-label="Tình trạng phòng họp hôm nay">
+                <div class="ms-panel-bar">
+                    <h2 class="ms-panel-title"><span class="ms-title-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20V10M12 20V4M18 20v-7" /></svg></span>Tình trạng phòng họp</h2>
+                    <span class="ms-chart-date">Hôm nay, @nowVn.ToString("dd/MM/yyyy")</span>
+                </div>
+                <div class="ms-chart-axis" aria-hidden="true">
+                    @foreach (var hour in new[] { 8, 10, 12, 14, 16, 18 })
+                    {
+                        <span style="left: @Pct((hour - ChartStart) / (ChartEnd - ChartStart) * 100)%">@hour:00</span>
+                    }
+                </div>
+                @for (var index = 0; index < Model.FeaturedRooms.Count; index++)
+                {
+                    var room = Model.FeaturedRooms[index];
+                    <div class="ms-chart-row">
+                        <span class="ms-chart-name">@room.Name</span>
+                        <span class="ms-chart-track">
+                            @foreach (var slot in room.Bookings)
                             {
-                                <span class="ms-timeline-context">@item.Context</span>
+                                var left = ChartPos(slot.StartTime);
+                                var right = ChartPos(slot.EndTime);
+                                if (right > left)
+                                {
+                                    <span class="ms-chart-bar @tones[index % tones.Length]" style="left: @Pct(left)%; width: @Pct(right - left)%" title="@VietnamTime.Time(slot.StartTime) - @VietnamTime.Time(slot.EndTime)"></span>
+                                }
                             }
                         </span>
-                        @if (!string.IsNullOrWhiteSpace(item.RoomName))
-                        {
-                            <span class="ms-chip @tone">@item.RoomName</span>
-                        }
-                    </a>
-                </li>
-            }
-        </ol>
-    }
-</section>
-
-@* ---------- Phòng họp nổi bật ---------- *@
-<section class="ms-panel">
-    <div class="ms-panel-bar">
-        <h2 class="ms-panel-title"><span class="ms-title-icon caramel"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3z" /></svg></span>Phòng họp nổi bật</h2>
-        <a asp-controller="Rooms" asp-action="Index" class="ms-link-all">Xem tất cả →</a>
-    </div>
-    @if (Model.FeaturedRooms.Count == 0)
-    {
-        <p class="text-muted mb-0 py-2">Chưa có phòng họp nào đang hoạt động.</p>
-    }
-    else
-    {
-        <div class="ms-room-grid">
-            @foreach (var room in Model.FeaturedRooms)
-            {
-                <a class="ms-room-card" asp-controller="Rooms" asp-action="Schedule" asp-route-id="@room.Id">
-                    @if (!string.IsNullOrEmpty(room.ImageFile))
-                    {
-                        <img class="ms-room-photo" src="~/images/rooms/@room.ImageFile" width="1280" height="717" loading="lazy" alt="Phòng họp @room.Name" />
-                    }
-                    else
-                    {
-                        <div class="ms-room-photo ms-image-slot" role="img" aria-label="Chưa có ảnh @room.Name"><span>Chưa có ảnh</span></div>
-                    }
-                    <span class="ms-room-status @(room.IsBusyNow ? "busy" : "free")">@(room.IsBusyNow ? "Đang họp" : "Trống")</span>
-                    <div class="ms-room-body">
-                        <div class="ms-room-name">@room.Name</div>
-                        <div class="ms-room-capacity">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2" /><path d="M3.5 19c.5-3 2.8-4.8 5.5-4.8s5 1.8 5.5 4.8M16 5.2a3 3 0 0 1 0 5.6M18 14.6c1.7.6 2.8 2 3.2 4.4" /></svg>
-                            @room.Capacity người
-                        </div>
-                        <div class="ms-room-tags">
-                            @foreach (var tag in room.Equipment.Take(3))
-                            {
-                                <span class="ms-tag">@tag</span>
-                            }
-                        </div>
                     </div>
-                </a>
-            }
+                }
+            </section>
+        }
+    </div>
+
+    @* ---------- Phòng họp nổi bật ---------- *@
+    <section class="ms-panel ms-dash-rooms">
+        <div class="ms-panel-bar">
+            <h2 class="ms-panel-title"><span class="ms-title-icon caramel"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3z" /></svg></span>Phòng họp nổi bật</h2>
+            <a asp-controller="Rooms" asp-action="Index" class="ms-link-all">Xem tất cả phòng →</a>
         </div>
-    }
-</section>
+        @if (Model.FeaturedRooms.Count == 0)
+        {
+            <p class="text-muted mb-0 py-2">Chưa có phòng họp nào đang hoạt động.</p>
+        }
+        else
+        {
+            <div class="ms-room-grid">
+                @foreach (var room in Model.FeaturedRooms)
+                {
+                    var soon = room.IsBusyNow && room.MinutesUntilFree is <= 30;
+                    <article class="ms-room-card">
+                        @if (!string.IsNullOrEmpty(room.ImageFile))
+                        {
+                            <img class="ms-room-photo" src="~/images/rooms/@room.ImageFile" width="1280" height="717" loading="lazy" alt="Phòng họp @room.Name" />
+                        }
+                        else
+                        {
+                            <div class="ms-room-photo ms-image-slot" role="img" aria-label="Chưa có ảnh @room.Name"><span>Chưa có ảnh</span></div>
+                        }
+                        <span class="ms-room-status @(!room.IsBusyNow ? "free" : soon ? "soon" : "busy")">@(!room.IsBusyNow ? "Trống" : soon ? $"Sắp trống ({room.MinutesUntilFree} phút)" : "Đang họp")</span>
+                        <div class="ms-room-body">
+                            <h3 class="ms-room-name"><a class="stretched-link" asp-controller="Rooms" asp-action="Schedule" asp-route-id="@room.Id">@room.Name</a></h3>
+                            <div class="ms-room-capacity">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2" /><path d="M3.5 19c.5-3 2.8-4.8 5.5-4.8s5 1.8 5.5 4.8M16 5.2a3 3 0 0 1 0 5.6M18 14.6c1.7.6 2.8 2 3.2 4.4" /></svg>
+                                @room.Capacity người
+                            </div>
+                            <div class="ms-room-tags">
+                                @foreach (var tag in room.Equipment.Take(3))
+                                {
+                                    <span class="ms-tag">@tag</span>
+                                }
+                            </div>
+                            <div class="ms-room-actions d-none d-lg-flex">
+                                @if (!room.IsBusyNow)
+                                {
+                                    <a class="btn btn-primary btn-sm" asp-controller="Meetings" asp-action="Create" asp-route-roomId="@room.Id">Đặt phòng</a>
+                                }
+                                <a class="ms-link-all" asp-controller="Rooms" asp-action="Schedule" asp-route-id="@room.Id">Xem chi tiết →</a>
+                            </div>
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+</div>
 
 @* FR-RPT-01: công việc của tôi (việc sắp đến hạn, quá hạn, số việc theo trạng thái) *@
 @if (ViewData["TaskDashboard"] is MeetingAndTaskManagement_Contracts.DTO.Dashboard.TaskDashboardDTO taskDashboard)

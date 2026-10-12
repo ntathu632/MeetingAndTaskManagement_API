@@ -242,18 +242,19 @@ a:hover { color: var(--ms-primary-hover); }
 body.has-bottom-nav { padding-bottom: calc(var(--ms-bottom-nav-height) + env(safe-area-inset-bottom)); margin-bottom: 0; }
 body.has-bottom-nav .footer { display: none; }
 
-@media (min-width: 768px) {
+@media (min-width: 992px) {
   .ms-bottom-nav { display: none; }
   body.has-bottom-nav { padding-bottom: 0; margin-bottom: 60px; }
   body.has-bottom-nav .footer { display: block; }
 
-  .ms-header { padding: 0.75rem 1.5rem; }
-  .ms-header-inner { display: flex; align-items: center; gap: 1.5rem; }
-  /* Màn hình rộng: logo, ô tìm kiếm và nhóm chuông/avatar nằm cùng một hàng */
+  .ms-header { padding: 0.6rem 1.5rem; }
+  .ms-header-inner { display: flex; align-items: center; gap: 1rem; }
+  /* Máy tính: logo, điều hướng chính, ô tìm kiếm và nhóm chuông / người dùng nằm cùng một hàng */
   .ms-header-row { display: contents; }
-  .ms-brand { order: 0; }
-  .ms-header-search { order: 1; flex: 1 1 auto; max-width: 32rem; margin: 0 auto; }
-  .ms-header-actions { order: 2; margin-left: auto; }
+  .ms-brand { order: 0; margin-right: 0.5rem; }
+  .ms-topnav { order: 1; }
+  .ms-header-search { order: 2; flex: 0 1 18rem; margin: 0 0 0 auto; }
+  .ms-header-actions { order: 3; margin-left: 0.25rem !important; gap: 0.5rem !important; }
 }
 
 /* ---------- Khối dùng chung ---------- */
@@ -405,10 +406,26 @@ body.has-bottom-nav .footer { display: none; }
 .ms-auth-link { font-weight: 500; text-decoration: none; }
 .ms-auth-link:hover { text-decoration: underline; }
 .ms-auth-foot { text-align: center; color: var(--ms-muted); font-size: 0.85rem; margin: 1.5rem 0 0; }
+/* Nhãn ô nhập: ẩn trên điện thoại (ô nhập đã có gợi ý), hiện phía trên ô nhập trên máy tính */
+.ms-field-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+/* Máy tính bảng: thẻ đăng nhập ở giữa */
 @media (min-width: 768px) {
-  .ms-auth { padding-top: 3rem; }
-  .ms-auth-body .ms-auth { min-height: auto; margin-top: 2.5rem; margin-bottom: 2.5rem; background: var(--ms-surface); border: 1px solid var(--ms-line); border-radius: 24px; box-shadow: var(--ms-shadow); padding: 2rem 2rem 1.75rem; }
+  .ms-auth { padding-top: 2.5rem; min-height: auto; }
+  .ms-auth-card { max-width: 32rem; margin: 0 auto 2.5rem; background: var(--ms-surface); border: 1px solid var(--ms-line); border-radius: 24px; box-shadow: var(--ms-shadow); padding: 2rem 2rem 1.75rem; }
+}
+
+/* Máy tính: thẻ lớn chia đôi, form bên trái và ảnh minh họa bên phải */
+@media (min-width: 992px) {
+  .ms-auth { max-width: 76rem; padding: 2rem 2rem 2.5rem; }
+  .ms-auth-brand { margin-bottom: 1.5rem; }
+  .ms-auth-card { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); max-width: none; margin: 0; padding: 0; overflow: hidden; border-radius: 28px; }
+  .ms-auth-panel { padding: 3.25rem 3.25rem 2.5rem; }
+  .ms-auth-title { font-size: 3.2rem; }
+  .ms-auth-sub { font-size: 1.05rem; margin-bottom: 2rem; }
+  .ms-field-label { position: static; display: block; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; margin-bottom: 0.4rem; font-weight: 500; font-size: 0.9rem; }
+  .ms-auth-aside { position: relative; min-height: 34rem; }
+  .ms-auth-aside .ms-image-slot { position: absolute; inset: 0; border-radius: 0; border-width: 0 0 0 1.5px; }
 }
 
 /* Banner trang chủ trên điện thoại: ảnh có sẵn chữ, nút bấm nằm dưới ảnh trong cùng một thẻ */
@@ -418,3 +435,161 @@ body.has-bottom-nav .footer { display: none; }
 
 /* Ảnh phòng trên thẻ phòng nổi bật */
 img.ms-room-photo { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+
+/* ---------- Điều hướng ngang và khối người dùng (máy tính) ---------- */
+.ms-topnav { align-items: center; gap: 0.25rem; }
+.ms-topnav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 1rem;
+  border-radius: 999px;
+  color: var(--ms-navy);
+  font-weight: 500;
+  font-size: 0.95rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.ms-topnav a svg { width: 1.25rem; height: 1.25rem; }
+.ms-topnav a:hover { background-color: var(--ms-beige); color: var(--ms-navy); }
+.ms-topnav a.active { background-color: var(--ms-soft-blue); color: var(--ms-primary); font-weight: 600; }
+
+.ms-user-btn { display: inline-flex; align-items: center; gap: 0.6rem; border: 0; background: transparent; padding: 0.2rem 0.4rem; border-radius: var(--ms-radius-sm); color: var(--ms-navy); text-align: left; }
+.ms-user-btn:hover, .ms-user-btn:focus-visible { background-color: var(--ms-beige); }
+.ms-user-text { flex-direction: column; line-height: 1.25; min-width: 0; max-width: 11rem; }
+.ms-user-name { font-weight: 600; font-size: 0.88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-user-dept { font-size: 0.74rem; color: var(--ms-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-user-chevron { flex: 0 0 auto; color: var(--ms-muted); }
+.ms-user-menu { min-width: 16rem; max-height: 80vh; overflow-y: auto; }
+span.ms-avatar-btn { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+
+/* ---------- Khung trang chủ: một cột trên điện thoại, hai cột trên máy tính ---------- */
+.ms-dash { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.ms-dash > * { min-width: 0; margin-bottom: 0; }
+.ms-dash .ms-hero-m, .ms-dash .ms-hero, .ms-dash .ms-stats, .ms-dash .ms-panel { margin-bottom: 0; }
+.ms-dash-side { display: flex; flex-direction: column; gap: 1rem; }
+.ms-dash-side .ms-panel { margin-bottom: 0; }
+
+@media (min-width: 992px) {
+  .ms-dash { grid-template-columns: minmax(0, 1fr) 21rem; grid-template-areas: "hero hero" "stats side" "quick side" "rooms side"; align-items: start; }
+  .ms-dash-hero { grid-area: hero; }
+  .ms-dash-stats { grid-area: stats; }
+  .ms-dash-quick { grid-area: quick; }
+  .ms-dash-side { grid-area: side; }
+  .ms-dash-rooms { grid-area: rooms; }
+}
+
+/* Banner máy tính: chữ và nút bên trái, ảnh bên phải; thấp hơn bản điện thoại */
+.ms-hero-actions-inline { grid-column: auto; display: flex; flex-wrap: wrap; gap: 0.75rem; }
+@media (min-width: 768px) {
+  .ms-hero { padding: 1.75rem 2rem; }
+  .ms-hero-image { grid-row: auto; grid-column: 2; min-height: 12rem; aspect-ratio: auto; }
+  .ms-hero-title { font-size: 2rem; }
+}
+
+/* Ô số liệu trên máy tính: biểu tượng bên trái, số ở giữa, chi tiết bên phải */
+.ms-stat-extra { display: none; }
+@media (min-width: 992px) {
+  .ms-stat { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; padding: 0.9rem 1rem; }
+  .ms-stat-icon { margin-bottom: 0; }
+  .ms-stat-label { min-height: 0; font-size: 0.82rem; }
+  .ms-stat-value { font-size: 1.7rem; }
+  .ms-stat-value small { display: inline; }
+}
+@media (min-width: 1200px) {
+  .ms-stat-extra { display: inline-flex; align-items: center; color: #B9B2A6; }
+}
+.ms-pill { display: inline-flex; align-items: center; font-size: 0.78rem; font-weight: 600; padding: 0.2rem 0.55rem; border-radius: 999px; }
+.ms-pill.up { background: #E3EFE4; color: #3F7A47; }
+.ms-pill.down { background: #F6E1DF; color: #B0413A; }
+
+/* Đặt phòng nhanh trên máy tính: hàng 1 ngày, giờ, số người; hàng 2 thiết bị, địa điểm, nút */
+.ms-quick-equipment .form-select { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-quick-equipment .dropdown-menu .form-check { padding: 0.2rem 0.5rem 0.2rem 2rem; }
+@media (min-width: 992px) {
+  .ms-quick-form { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ms-quick-equipment { grid-column: span 2; }
+  .ms-quick-location { grid-column: span 1; }
+  .ms-quick-submit { grid-column: span 1; align-self: end; }
+}
+
+/* Biểu đồ tình trạng phòng họp */
+.ms-chart-date { font-size: 0.8rem; color: var(--ms-muted); white-space: nowrap; }
+.ms-chart-axis { position: relative; height: 1.1rem; margin: 0 0 0.25rem 5.6rem; font-size: 0.7rem; color: var(--ms-muted); }
+.ms-chart-axis span { position: absolute; transform: translateX(-50%); }
+.ms-chart-row { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.55rem; }
+.ms-chart-name { flex: 0 0 5rem; font-size: 0.82rem; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-chart-track { position: relative; flex: 1 1 auto; height: 1.15rem; border-radius: 0.4rem; background: repeating-linear-gradient(90deg, #F1ECE3 0, #F1ECE3 calc(10% - 2px), #fff calc(10% - 2px), #fff 10%); }
+.ms-chart-bar { position: absolute; top: 0; bottom: 0; border-radius: 0.4rem; background: var(--ms-dusty-blue); opacity: 0.85; }
+.ms-chart-bar.sage { background: var(--ms-sage); }
+.ms-chart-bar.caramel { background: var(--ms-caramel); }
+
+/* Thẻ phòng nổi bật: trạng thái, nút */
+.ms-room-name { margin: 0; }
+.ms-room-name a { color: inherit; text-decoration: none; }
+.ms-room-status.soon { color: #8A5E22; background: #FBEFD9; }
+.ms-room-actions { align-items: center; gap: 0.75rem; margin-top: 0.7rem; position: relative; z-index: 2; }
+.ms-room-actions .btn { font-weight: 600; }
+@media (min-width: 992px) {
+  .ms-room-grid { grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); }
+}
+
+/* Máy tính: lề nội dung rộng hơn, thẻ phòng nổi bật trải đều, nút không xuống dòng */
+@media (min-width: 992px) {
+  .app-content { padding: 1.5rem 2rem !important; }
+  .ms-dash { max-width: 96rem; margin-left: auto; margin-right: auto; }
+  .ms-room-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ms-room-actions { flex-wrap: wrap; gap: 0.4rem 0.75rem; }
+  .ms-room-actions .btn { white-space: nowrap; }
+  .ms-room-actions .ms-link-all { white-space: nowrap; }
+}
+
+/* Máy tính bảng (768 đến 991 px): bốn ô một hàng, nút tìm phòng ở hàng riêng cho đỡ chật */
+@media (min-width: 768px) and (max-width: 991.98px) {
+  .ms-quick-form { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ms-quick-submit { grid-column: 1 / -1; }
+}
+
+/* Đăng nhập trên máy tính: thẻ co giãn gần hết bề ngang và chiều cao màn hình như thiết kế, chữ và ô nhập to hơn */
+@media (min-width: 992px) {
+  .ms-auth { max-width: none; padding: 1.75rem clamp(1.5rem, 4vw, 5rem) 2rem; }
+  .ms-auth-brand { margin-bottom: 1.25rem; }
+  .ms-auth-brand .ms-logo-slot { width: 3rem; height: 3rem; border-radius: 0.9rem; }
+  .ms-auth-brand .ms-brand-name { font-size: 1.9rem; }
+  .ms-auth-card { grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); min-height: calc(100vh - 9.5rem); }
+  .ms-auth-panel { display: flex; flex-direction: column; justify-content: center; padding: clamp(2.5rem, 4.5vw, 5rem); }
+  .ms-auth-title { font-size: clamp(3.2rem, 4.2vw, 4.6rem); }
+  .ms-auth-sub { font-size: clamp(1.05rem, 1.25vw, 1.3rem); }
+  .ms-field-label { font-size: 1rem; margin-bottom: 0.5rem; }
+  .ms-field-input.form-control { padding: 1.15rem 0.9rem; font-size: 1.05rem; }
+  .ms-auth-form .form-check-label { font-size: 1rem; }
+  .ms-auth-link { font-size: 1rem; }
+  .ms-auth-panel .ms-btn-lg { padding: 1.05rem 1.2rem; font-size: 1.15rem; }
+  .ms-auth-foot { font-size: 0.95rem; }
+  .ms-auth-aside { min-height: 0; }
+}
+
+/* Cửa sổ thấp: thu gọn khoảng cách để thẻ đăng nhập vừa một màn hình */
+@media (min-width: 992px) and (max-height: 860px) {
+  .ms-auth { padding-top: 1rem; padding-bottom: 1rem; }
+  .ms-auth-brand { margin-bottom: 0.75rem; }
+  .ms-auth-card { min-height: calc(100vh - 7.5rem); }
+  .ms-auth-panel { padding-top: 1.75rem; padding-bottom: 1.5rem; }
+  .ms-auth-title { font-size: 3rem; margin-bottom: 0.25rem; }
+  .ms-auth-sub { margin-bottom: 1.1rem; }
+  .ms-field-label { margin-bottom: 0.3rem; }
+  .ms-field-input.form-control { padding-top: 0.9rem; padding-bottom: 0.9rem; }
+  .ms-auth-panel .ms-btn-lg { padding-top: 0.85rem; padding-bottom: 0.85rem; }
+  .ms-auth-foot { margin-top: 1rem; }
+}
+
+/* Ảnh minh họa trang đăng nhập */
+img.ms-auth-image { display: block; height: auto; aspect-ratio: 16 / 9; object-fit: cover; object-position: 50% 38%; }
+.ms-auth-aside img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
+
+/* Logo MeetSpace: ảnh PNG nền trong suốt (đã tách nền kem của ảnh gốc) */
+.ms-brand-logo { display: block; height: 2.6rem; width: auto; }
+@media (min-width: 992px) {
+  .ms-brand-logo { height: 3rem; }
+  .ms-auth-brand .ms-brand-logo { height: 3.6rem; }
+}

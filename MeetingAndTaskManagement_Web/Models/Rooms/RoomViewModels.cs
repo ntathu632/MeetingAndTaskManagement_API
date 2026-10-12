@@ -46,6 +46,8 @@ namespace MeetingAndTaskManagement_Web.Models.Rooms
         public int? Capacity { get; set; }
 
         public List<int> EquipmentIds { get; set; } = new();
+        // Chỉ phòng ở địa điểm này (chọn từ trang chủ); trống = mọi địa điểm
+        public string? Location { get; set; }
         public int Page { get; set; } = 1;
     }
 

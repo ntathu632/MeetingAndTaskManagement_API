@@ -20,9 +20,19 @@ namespace MeetingAndTaskManagement_API.Repositories.Dashboard
             var rooms = await _dbContext.Rooms.AsNoTracking()
                 .Where(r => r.IsActive)
                 .OrderBy(r => r.Name)
-                .Select(r => new { r.Id, r.Name, r.Capacity, r.ImageFile, Equipment = r.RoomEquipments.Select(e => e.Equipment.Name).OrderBy(n => n).ToList() })
+                .Select(r => new { r.Id, r.Name, r.Capacity, r.Location, r.ImageFile, Equipment = r.RoomEquipments.Select(e => e.Equipment.Name).OrderBy(n => n).ToList() })
                 .ToListAsync();
-            return rooms.Select(r => new DashboardRoomRow(r.Id, r.Name, r.Capacity, r.ImageFile, r.Equipment)).ToList();
+            return rooms.Select(r => new DashboardRoomRow(r.Id, r.Name, r.Capacity, r.Location, r.ImageFile, r.Equipment)).ToList();
+        }
+
+        public async Task<List<(int Id, string Name)>> GetActiveEquipmentAsync()
+        {
+            var items = await _dbContext.Equipment.AsNoTracking()
+                .Where(e => e.IsActive)
+                .OrderBy(e => e.Name)
+                .Select(e => new { e.Id, e.Name })
+                .ToListAsync();
+            return items.Select(e => (e.Id, e.Name)).ToList();
         }
 
         public Task<List<RoomBookingRow>> GetRoomBookingsAsync(DateTime fromUtc, DateTime toUtc)

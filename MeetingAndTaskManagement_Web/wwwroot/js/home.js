@@ -32,3 +32,19 @@
         form.elements['End'].value = date.value + 'T' + end.value;
     });
 })();
+
+// "Thiết bị cần thiết": nhãn của nút liệt kê các thiết bị đã chọn
+(function () {
+    var button = document.getElementById('quickEquipmentButton');
+    var menu = document.getElementById('quickEquipmentMenu');
+    if (!button || !menu) {
+        return;
+    }
+
+    function refresh() {
+        var names = Array.prototype.map.call(menu.querySelectorAll('input:checked'), function (input) { return input.dataset.label; });
+        button.textContent = names.length > 0 ? names.join(', ') : button.dataset.emptyLabel;
+    }
+    menu.addEventListener('change', refresh);
+    refresh();
+})();

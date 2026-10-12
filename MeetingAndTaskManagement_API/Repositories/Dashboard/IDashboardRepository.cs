@@ -1,6 +1,6 @@
 namespace MeetingAndTaskManagement_API.Repositories.Dashboard
 {
-    public record DashboardRoomRow(int Id, string Name, int Capacity, string? ImageFile, List<string> Equipment);
+    public record DashboardRoomRow(int Id, string Name, int Capacity, string? Location, string? ImageFile, List<string> Equipment);
 
     public record RoomBookingRow(int RoomId, DateTime Start, DateTime End);
 
@@ -10,6 +10,9 @@ namespace MeetingAndTaskManagement_API.Repositories.Dashboard
     {
         // Phòng đang hoạt động kèm tên thiết bị
         Task<List<DashboardRoomRow>> GetActiveRoomsAsync();
+
+        // Thiết bị đang dùng (cho ô chọn thiết bị)
+        Task<List<(int Id, string Name)>> GetActiveEquipmentAsync();
 
         // Cuộc họp đang giữ phòng (Scheduled, InProgress, Closed) giao với [fromUtc, toUtc)
         Task<List<RoomBookingRow>> GetRoomBookingsAsync(DateTime fromUtc, DateTime toUtc);

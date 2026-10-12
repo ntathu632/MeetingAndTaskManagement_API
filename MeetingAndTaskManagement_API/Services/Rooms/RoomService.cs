@@ -129,7 +129,7 @@ namespace MeetingAndTaskManagement_API.Services.Rooms
 
             var page = query.Page < 1 ? 1 : query.Page;
             var pageSize = query.PageSize < 1 ? RoomAvailabilityQueryDTO.DefaultPageSize : Math.Min(query.PageSize, RoomAvailabilityQueryDTO.MaxPageSize);
-            var (items, totalItems) = await _roomRepository.SearchAvailableAsync(start, end, query.Capacity, query.EquipmentIds, page, pageSize);
+            var (items, totalItems) = await _roomRepository.SearchAvailableAsync(start, end, query.Capacity, query.EquipmentIds, page, pageSize, query.Location);
 
             return new PagedResultDTO<RoomDTO>
             {

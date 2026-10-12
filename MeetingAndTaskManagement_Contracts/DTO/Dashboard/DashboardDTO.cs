@@ -15,6 +15,9 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Dashboard
         public int UtilizationDelta { get; set; }
         public List<DashboardMeetingDTO> TodaySchedule { get; set; } = new();
         public List<DashboardRoomDTO> FeaturedRooms { get; set; } = new();
+        // Lựa chọn cho ô "Đặt phòng nhanh": thiết bị đang dùng và các địa điểm của phòng đang hoạt động
+        public List<DashboardOptionDTO> EquipmentOptions { get; set; } = new();
+        public List<string> Locations { get; set; } = new();
     }
 
     public class DashboardMeetingDTO
@@ -36,6 +39,25 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Dashboard
         // Tên tệp ảnh trong images/rooms của ứng dụng Web; null nếu chưa có ảnh
         public string? ImageFile { get; set; }
         public bool IsBusyNow { get; set; }
+        // Phòng đang họp thì còn bao nhiêu phút nữa trống (làm tròn lên); null nếu phòng đang trống
+        public int? MinutesUntilFree { get; set; }
+        // Các khung giờ phòng được đặt trong hôm nay (cho biểu đồ tình trạng phòng)
+        public List<DashboardSlotDTO> Bookings { get; set; } = new();
         public List<string> Equipment { get; set; } = new();
+    }
+}
+
+namespace MeetingAndTaskManagement_Contracts.DTO.Dashboard
+{
+    public class DashboardOptionDTO
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+    }
+
+    public class DashboardSlotDTO
+    {
+        public DateTime StartTime { get; set; }
+        public DateTime EndTime { get; set; }
     }
 }

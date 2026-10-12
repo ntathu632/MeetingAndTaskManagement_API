@@ -515,7 +515,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
                     .OrderBy(m => m.StartTime).ToList());
             }
 
-            public Task<(List<Room> Items, int TotalItems)> SearchAvailableAsync(DateTime startUtc, DateTime endUtc, int? minCapacity, List<int> equipmentIds, int page, int pageSize)
+            public Task<(List<Room> Items, int TotalItems)> SearchAvailableAsync(DateTime startUtc, DateTime endUtc, int? minCapacity, List<int> equipmentIds, int page, int pageSize, string? location = null)
             {
                 var query = _rooms.Where(r => r.IsActive
                     && !Meetings.Any(m => m.RoomId == r.Id && HoldingStatuses.Contains(m.Status) && m.StartTime < endUtc && startUtc < m.EndTime));

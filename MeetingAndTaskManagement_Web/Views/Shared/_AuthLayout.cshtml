@@ -12,9 +12,7 @@
 <body class="ms-auth-body">
     <main role="main" class="ms-auth">
         <a class="ms-brand ms-auth-brand" asp-controller="Home" asp-action="Index" aria-label="MeetSpace">
-            @* Chỗ chờ logo: thay bằng tệp logo MeetSpace *@
-            <span class="ms-logo-slot" aria-hidden="true"></span>
-            <span class="ms-brand-name">MeetSpace</span>
+            <img class="ms-brand-logo" src="~/images/brand/meetspace-logo.png" width="394" height="116" alt="MeetSpace" />
         </a>
         <partial name="_Flash" />
         @RenderBody()

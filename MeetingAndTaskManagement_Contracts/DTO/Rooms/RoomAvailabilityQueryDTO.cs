@@ -12,6 +12,8 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Rooms
         public int? Capacity { get; set; }
         // Phòng phải có đủ mọi thiết bị trong danh sách
         public List<int> EquipmentIds { get; set; } = new();
+        // Chỉ phòng ở địa điểm này (khớp đúng giá trị Location của phòng); bỏ trống = mọi địa điểm
+        public string? Location { get; set; }
         public int Page { get; set; } = 1;
         public int PageSize { get; set; } = DefaultPageSize;
     }

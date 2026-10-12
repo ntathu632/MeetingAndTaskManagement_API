@@ -18,7 +18,7 @@ namespace MeetingAndTaskManagement_Web.Navigation
             {
                 new(null, new List<MenuItem>
                 {
-                    new("Dashboard", "Home", "Index"),
+                    new("Tổng quan", "Home", "Index"),
                     new("Lịch", "Calendar", "Index"),
                     new("Cuộc họp", "Meetings", "Index"),
                     new("Phòng họp", "Rooms", "Index"),

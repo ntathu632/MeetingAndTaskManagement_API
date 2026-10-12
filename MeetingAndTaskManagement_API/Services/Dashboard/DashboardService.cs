@@ -56,6 +56,12 @@ namespace MeetingAndTaskManagement_API.Services.Dashboard
                     Capacity = r.Capacity,
                     ImageFile = r.ImageFile,
                     IsBusyNow = busyNow.Contains(r.Id),
+                    MinutesUntilFree = bookings.Where(b => b.RoomId == r.Id && b.Start <= now && now < b.End)
+                        .Select(b => (int?)Math.Ceiling((b.End - now).TotalMinutes)).FirstOrDefault(),
+                    Bookings = bookings.Where(b => b.RoomId == r.Id && b.Start < tomorrowStart && todayStart < b.End)
+                        .OrderBy(b => b.Start)
+                        .Select(b => new DashboardSlotDTO { StartTime = b.Start, EndTime = b.End })
+                        .ToList(),
                     Equipment = r.Equipment
                 })
                 .ToList();
@@ -76,7 +82,9 @@ namespace MeetingAndTaskManagement_API.Services.Dashboard
                     RoomName = m.RoomName,
                     Context = m.ProjectName ?? m.OrganizerDepartment
                 }).ToList(),
-                FeaturedRooms = featured
+                FeaturedRooms = featured,
+                EquipmentOptions = (await _repository.GetActiveEquipmentAsync()).Select(e => new DashboardOptionDTO { Id = e.Id, Name = e.Name }).ToList(),
+                Locations = rooms.Select(r => r.Location).Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => l!).Distinct().OrderBy(l => l).ToList()
             };
         }
 

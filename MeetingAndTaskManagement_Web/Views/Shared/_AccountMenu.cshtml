@@ -10,11 +10,21 @@
 }
 
 <div class="dropdown">
-    <button class="ms-avatar-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Tài khoản của @Model.FullName">
-        <span class="ms-avatar-initial">@initial</span>
-        <img src="@Url.Action("Avatar", "Account", new { id = Model.Id })" alt="" onerror="this.remove()" />
+    <button class="ms-user-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Tài khoản của @Model.FullName">
+        <span class="ms-avatar-btn">
+            <span class="ms-avatar-initial">@initial</span>
+            <img src="@Url.Action("Avatar", "Account", new { id = Model.Id })" alt="" onerror="this.remove()" />
+        </span>
+        <span class="ms-user-text d-none d-lg-flex">
+            <span class="ms-user-name">@Model.FullName</span>
+            @if (!string.IsNullOrWhiteSpace(Model.DepartmentName))
+            {
+                <span class="ms-user-dept">@Model.DepartmentName</span>
+            }
+        </span>
+        <svg class="ms-user-chevron d-none d-lg-block" xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
     </button>
-    <ul class="dropdown-menu dropdown-menu-end">
+    <ul class="dropdown-menu dropdown-menu-end ms-user-menu">
         <li>
             <div class="px-3 py-1 small text-muted">
                 <div class="fw-semibold text-body">@Model.FullName</div>
@@ -25,9 +35,12 @@
         <li><hr class="dropdown-divider" /></li>
         @if (!Model.MustChangePassword)
         {
-            <li class="d-md-none">
+            @* Điện thoại, máy tính bảng: mở thanh bên; máy tính: liệt kê ngay trong menu *@
+            <li class="d-lg-none">
                 <button type="button" class="dropdown-item" data-bs-toggle="collapse" data-bs-target="#appSidebar" aria-controls="appSidebar">Tất cả chức năng</button>
             </li>
+            <partial name="_AllFeatures" model="Model" />
+            <li class="d-none d-lg-block"><hr class="dropdown-divider" /></li>
         }
         <li>
             <a class="dropdown-item @(profileUrl == null ? "disabled" : "")" href="@(profileUrl ?? "#")">Hồ sơ cá nhân</a>
