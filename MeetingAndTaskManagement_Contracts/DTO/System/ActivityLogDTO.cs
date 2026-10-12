@@ -7,6 +7,8 @@ namespace MeetingAndTaskManagement_Contracts.DTO.System
         public int? UserId { get; set; }
         // Null khi không có người thực hiện (đăng nhập sai bằng email không tồn tại)
         public string? UserName { get; set; }
+        // Phòng ban của người thực hiện, để phân biệt người trùng tên; null khi không có phòng ban hoặc đã ẩn danh
+        public string? UserDepartment { get; set; }
         public string Action { get; set; } = string.Empty;
         public string? EntityType { get; set; }
         public int? EntityId { get; set; }

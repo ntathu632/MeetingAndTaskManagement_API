@@ -151,7 +151,7 @@ namespace MeetingAndTaskManagement_API.Services.Projects
                 project.IsArchived = archived;
                 project.ArchivedAt = archived ? Now() : null;
                 await SaveAsync();
-                await _activityLogService.LogAsync(archived ? ActivityActions.ProjectArchived : ActivityActions.ProjectUnarchived, userId, EntityType, project.Id, null, adminOverride);
+                await _activityLogService.LogAsync(archived ? ActivityActions.ProjectArchived : ActivityActions.ProjectUnarchived, userId, EntityType, project.Id, archived ? $"Lưu trữ dự án \"{project.Name}\"" : $"Bỏ lưu trữ dự án \"{project.Name}\"", adminOverride);
             }
 
             return await GetAsync(id, userId, isAdmin);

@@ -148,6 +148,16 @@ namespace MeetingAndTaskManagement_API.Tests.Services.System
             public List<ActivityLog> Logs { get; } = new();
             public bool FailOnSave { get; set; }
 
+            public Task<List<ActivityDailyCount>> GetDailyCountsAsync(DateTime fromUtc, DateTime toUtc)
+            {
+                throw new NotSupportedException();
+            }
+
+            public Task<(List<UserActivitySummary> Items, int TotalItems)> GetUserSummariesAsync(int page, int pageSize)
+            {
+                throw new NotSupportedException();
+            }
+
             public Task<(List<ActivityLog> Items, int TotalItems)> SearchAsync(ActivityLogSearchCriteria criteria)
             {
                 var query = Logs.AsEnumerable();

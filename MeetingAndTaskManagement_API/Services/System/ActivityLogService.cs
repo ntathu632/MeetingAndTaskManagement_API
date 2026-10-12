@@ -76,6 +76,12 @@ namespace MeetingAndTaskManagement_API.Services.System
                 throw new AppException(ErrorCodes.ValidationError, "Ngày kết thúc không được trước ngày bắt đầu");
             }
 
+            var search = string.IsNullOrWhiteSpace(query.Search) ? null : query.Search.Trim();
+            if (search != null && search.Length > 100)
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Từ khóa tìm kiếm tối đa 100 ký tự");
+            }
+
             var criteria = new ActivityLogSearchCriteria(
                 query.UserId,
                 query.Action,
@@ -83,12 +89,56 @@ namespace MeetingAndTaskManagement_API.Services.System
                 query.From == null ? null : ToUtc(query.From.Value),
                 query.To == null ? null : ToUtc(query.To.Value.AddDays(1)),
                 page,
-                pageSize);
+                pageSize,
+                search,
+                query.DepartmentId);
 
             var (items, totalItems) = await _activityLogRepository.SearchAsync(criteria);
             return new PagedResultDTO<ActivityLogDTO>
             {
                 Items = items.Select(ToDTO).ToList(),
+                Page = page,
+                PageSize = pageSize,
+                TotalItems = totalItems,
+                TotalPages = (int)Math.Ceiling(totalItems / (double)pageSize)
+            };
+        }
+
+        public async Task<List<ActivityLogDailyDTO>> GetDailyAsync(int days)
+        {
+            days = Math.Clamp(days, 1, 31);
+            var today = DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime.Add(VietnamOffset));
+            var first = today.AddDays(-(days - 1));
+            var counts = (await _activityLogRepository.GetDailyCountsAsync(ToUtc(first), ToUtc(today.AddDays(1))))
+                .ToDictionary(c => DateOnly.FromDateTime(c.Day));
+
+            return Enumerable.Range(0, days).Select(offset =>
+            {
+                var date = first.AddDays(offset);
+                counts.TryGetValue(date, out var count);
+                return new ActivityLogDailyDTO { Date = date, Total = count?.Total ?? 0, Logins = count?.Logins ?? 0, LoginsFailed = count?.LoginsFailed ?? 0 };
+            }).ToList();
+        }
+
+        public async Task<PagedResultDTO<ActivityLogUserSummaryDTO>> GetUserSummariesAsync(int page, int pageSize)
+        {
+            page = page < 1 ? 1 : page;
+            pageSize = pageSize < 1 ? ActivityLogQueryDTO.DefaultPageSize : Math.Min(pageSize, ActivityLogQueryDTO.MaxPageSize);
+
+            var (items, totalItems) = await _activityLogRepository.GetUserSummariesAsync(page, pageSize);
+            return new PagedResultDTO<ActivityLogUserSummaryDTO>
+            {
+                Items = items.Select(s => new ActivityLogUserSummaryDTO
+                {
+                    UserId = s.User.Id,
+                    FullName = DisplayName(s.User),
+                    Position = s.User.Position,
+                    DepartmentName = s.DepartmentName,
+                    IsActive = s.User.IsActive,
+                    TotalActions = s.TotalActions,
+                    LastAction = s.LastAction,
+                    LastActionAt = s.LastActionAt
+                }).ToList(),
                 Page = page,
                 PageSize = pageSize,
                 TotalItems = totalItems,
@@ -130,6 +180,7 @@ namespace MeetingAndTaskManagement_API.Services.System
                 Id = log.Id,
                 UserId = log.UserId,
                 UserName = log.User == null ? null : DisplayName(log.User),
+                UserDepartment = log.User == null || log.User.IsAnonymized ? null : log.User.Department?.Name,
                 Action = log.Action,
                 EntityType = log.EntityType,
                 EntityId = log.EntityId,

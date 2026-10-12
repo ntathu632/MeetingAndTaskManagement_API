@@ -25,5 +25,19 @@ namespace MeetingAndTaskManagement_API.Controllers
         {
             return Ok(await _activityLogService.GetListAsync(query));
         }
+
+        // Số thao tác từng ngày trong N ngày gần nhất (mặc định 7, tối đa 31), cho biểu đồ ở Tổng quan
+        [HttpGet("daily")]
+        public async Task<ActionResult<List<ActivityLogDailyDTO>>> GetDaily([FromQuery] int days = 7)
+        {
+            return Ok(await _activityLogService.GetDailyAsync(days));
+        }
+
+        // Mỗi người dùng một dòng: số thao tác và lần hoạt động gần nhất; xem chi tiết dùng GET /admin/activity-logs?userId=
+        [HttpGet("users")]
+        public async Task<ActionResult<PagedResultDTO<ActivityLogUserSummaryDTO>>> GetUserSummaries([FromQuery] int page = 1, [FromQuery] int pageSize = ActivityLogQueryDTO.DefaultPageSize)
+        {
+            return Ok(await _activityLogService.GetUserSummariesAsync(page, pageSize));
+        }
     }
 }

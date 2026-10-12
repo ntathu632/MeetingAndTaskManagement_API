@@ -88,7 +88,7 @@ namespace MeetingAndTaskManagement_API.Services.Users
                 throw new InvalidOperationException($"Không gán được vai trò: {string.Join("; ", roleResult.Errors.Select(e => e.Description))}");
             }
 
-            await _activityLogService.LogCurrentUserAsync(ActivityActions.UserCreated, EntityType, user.Id, $"Vai trò {role}");
+            await _activityLogService.LogCurrentUserAsync(ActivityActions.UserCreated, EntityType, user.Id, $"Tạo tài khoản mới, vai trò {role}");
 
             // Gửi email lỗi thì tài khoản vẫn được tạo; Admin biết qua EmailSent và vẫn thấy mật khẩu tạm trong phản hồi
             var (subject, body) = AccountEmailTemplates.TemporaryPassword(user.FullName, request.Email, temporaryPassword);
@@ -134,7 +134,7 @@ namespace MeetingAndTaskManagement_API.Services.Users
             {
                 await _sessionRevocationService.RevokeAllAsync(user);
             }
-            await _activityLogService.LogCurrentUserAsync(ActivityActions.UserUpdated, EntityType, id, emailChanged ? "Đổi email" : null);
+            await _activityLogService.LogCurrentUserAsync(ActivityActions.UserUpdated, EntityType, id, emailChanged ? "Cập nhật thông tin tài khoản, có đổi email" : "Cập nhật thông tin tài khoản");
 
             return await _userService.GetAsync(id, isAdmin: true);
         }
@@ -170,7 +170,7 @@ namespace MeetingAndTaskManagement_API.Services.Users
             // BR-USR-02: vô hiệu người đang là trưởng phòng thì bỏ trống vị trí đó
             await VacateManagerPositionsAsync(id);
             await _sessionRevocationService.RevokeAllAsync(user);
-            await _activityLogService.LogAsync(ActivityActions.UserDeactivated, currentUserId, EntityType, id);
+            await _activityLogService.LogAsync(ActivityActions.UserDeactivated, currentUserId, EntityType, id, "Vô hiệu hóa tài khoản");
         }
 
         // FR-USR-12, BR-USR-06: xóa dữ liệu cá nhân, giữ bản ghi để dữ liệu nghiệp vụ vẫn trỏ về được
@@ -207,7 +207,7 @@ namespace MeetingAndTaskManagement_API.Services.Users
 
             await VacateManagerPositionsAsync(id);
             await _sessionRevocationService.RevokeAllAsync(user);
-            await _activityLogService.LogAsync(ActivityActions.UserAnonymized, currentUserId, EntityType, id);
+            await _activityLogService.LogAsync(ActivityActions.UserAnonymized, currentUserId, EntityType, id, "Ẩn danh hóa tài khoản");
         }
 
         private async Task VacateManagerPositionsAsync(int userId)
@@ -229,7 +229,7 @@ namespace MeetingAndTaskManagement_API.Services.Users
             user.AccessFailedCount = 0;
             user.LockoutEnd = null;
             ThrowIfFailed(await _userManager.UpdateAsync(user));
-            await _activityLogService.LogCurrentUserAsync(ActivityActions.UserActivated, EntityType, id);
+            await _activityLogService.LogCurrentUserAsync(ActivityActions.UserActivated, EntityType, id, "Kích hoạt lại tài khoản");
         }
 
         // FR-USR-04: mỗi người đúng một vai trò; đổi vai trò thì thu hồi mọi phiên
@@ -276,7 +276,7 @@ namespace MeetingAndTaskManagement_API.Services.Users
             user.MustChangePassword = true;
             ThrowIfFailed(await _userManager.UpdateAsync(user));
             await _sessionRevocationService.RevokeAllAsync(user);
-            await _activityLogService.LogCurrentUserAsync(ActivityActions.PasswordReset, EntityType, id);
+            await _activityLogService.LogCurrentUserAsync(ActivityActions.PasswordReset, EntityType, id, "Quản trị viên đặt mật khẩu tạm, người dùng phải đổi khi đăng nhập");
 
             var (subject, body) = AccountEmailTemplates.PasswordReset(user.FullName, user.Email ?? string.Empty, temporaryPassword);
             var emailSent = await _emailService.TrySendAsync(user.Email ?? string.Empty, subject, body);

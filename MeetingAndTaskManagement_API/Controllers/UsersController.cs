@@ -20,9 +20,11 @@ namespace MeetingAndTaskManagement_API.Controllers
         private readonly IProfileService _profileService;
         private readonly IUserTransferService _userTransferService;
         private readonly IUserImportService _userImportService;
+        private readonly IUserExportService _userExportService;
 
-        public UsersController(IUserService userService, IUserAccountService userAccountService, IProfileService profileService, IUserTransferService userTransferService, IUserImportService userImportService)
+        public UsersController(IUserService userService, IUserAccountService userAccountService, IProfileService profileService, IUserTransferService userTransferService, IUserImportService userImportService, IUserExportService userExportService)
         {
+            _userExportService = userExportService;
             _userTransferService = userTransferService;
             _userImportService = userImportService;
             _userService = userService;
@@ -77,6 +79,31 @@ namespace MeetingAndTaskManagement_API.Controllers
 
             await using var stream = file.OpenReadStream();
             return Ok(await _userImportService.ImportAsync(stream, file.FileName, file.Length));
+        }
+
+        // Xuất Excel người dùng khớp bộ lọc, mỗi phòng ban một sheet
+        [HttpGet("export")]
+        [Authorize(Roles = nameof(Role.Admin))]
+        public async Task<IActionResult> Export([FromQuery] UserQueryDTO query)
+        {
+            var content = await _userExportService.ExportAsync(query);
+            return File(content, UserExcelWriter.ContentType, $"nguoi-dung-{DateTime.UtcNow.AddHours(7):yyyyMMdd}.xlsx");
+        }
+
+        // FR-USR-08: xem trước tệp import, kiểm tra từng dòng nhưng chưa tạo tài khoản nào
+        [HttpPost("import/preview")]
+        [Authorize(Roles = nameof(Role.Admin))]
+        [Consumes("multipart/form-data")]
+        [RequestSizeLimit(UserImportLimits.MaxFileBytes + 1024 * 1024)]
+        public async Task<ActionResult<UserImportPreviewDTO>> PreviewImport(IFormFile? file)
+        {
+            if (file == null || file.Length == 0)
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Vui lòng chọn tệp Excel cần import");
+            }
+
+            await using var stream = file.OpenReadStream();
+            return Ok(await _userImportService.PreviewAsync(stream, file.FileName, file.Length));
         }
 
         // FR-USR-02

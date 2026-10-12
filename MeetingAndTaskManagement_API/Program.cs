@@ -157,6 +157,7 @@ builder.Services.AddScoped<IUserAccountService, UserAccountService>();
 builder.Services.AddScoped<IUserTransferRepository, SQLUserTransferRepository>();
 builder.Services.AddScoped<IUserTransferService, UserTransferService>();
 builder.Services.AddScoped<IUserImportService, UserImportService>();
+builder.Services.AddScoped<IUserExportService, UserExportService>();
 builder.Services.AddScoped<IProfileService, ProfileService>();
 builder.Services.AddScoped<IEquipmentService, EquipmentService>();
 builder.Services.AddScoped<ILabelService, LabelService>();

@@ -10,6 +10,8 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Users
         public int? DepartmentId { get; set; }
         public string? Role { get; set; }
         public bool? IsActive { get; set; }
+        // Chỉ Admin dùng: true = tài khoản còn mật khẩu tạm chưa đổi
+        public bool? MustChangePassword { get; set; }
         public int Page { get; set; } = 1;
         public int PageSize { get; set; } = DefaultPageSize;
         // fullName | email | createdAt

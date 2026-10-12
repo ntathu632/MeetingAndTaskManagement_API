@@ -8,6 +8,7 @@ using MeetingAndTaskManagement_API.Repositories.Minutes;
 using MeetingAndTaskManagement_API.Services.Minutes;
 using MeetingAndTaskManagement_Contracts.DTO.Minutes;
 using MeetingAndTaskManagement_API.Tests.Services.Notifications;
+using MeetingAndTaskManagement_API.Tests.Services.System;
 using MeetingAndTaskManagement_Contracts.DTO.Meetings;
 using MeetingAndTaskManagement_Contracts.Enums;
 using MeetingAndTaskManagement_Contracts.Errors;
@@ -45,7 +46,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         }
 
         private static MeetingService NewService(FakeMeetingRepository repository, INotificationService? notifications = null) =>
-            new(repository, new FixedTimeProvider(Now), notifications ?? new RecordingNotificationService());
+            new(repository, new FixedTimeProvider(Now), notifications ?? new RecordingNotificationService(), new RecordingActivityLogService());
 
         private static CreateMeetingRequestDTO Request(Action<CreateMeetingRequestDTO>? change = null)
         {
@@ -1160,7 +1161,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         {
             var (repository, _, meeting) = await CreateMeetingAsync();
             // 17:30 UTC ngày 12/10 đã là 00:30 ngày 13/10 ở Việt Nam
-            var lateEvening = new MeetingService(repository, new FixedTimeProvider(new DateTimeOffset(2026, 10, 12, 17, 30, 0, TimeSpan.Zero)), new RecordingNotificationService());
+            var lateEvening = new MeetingService(repository, new FixedTimeProvider(new DateTimeOffset(2026, 10, 12, 17, 30, 0, TimeSpan.Zero)), new RecordingNotificationService(), new RecordingActivityLogService());
 
             // Cuộc họp bắt đầu 16:30 UTC ngày 13/10 = 23:30 ngày 13/10 ở Việt Nam: hôm nay (13/10) đã tới ngày bắt đầu
             meeting.StartTime = new DateTime(2026, 10, 13, 16, 30, 0, DateTimeKind.Utc);

@@ -27,5 +27,15 @@ namespace MeetingAndTaskManagement_API.Tests.Services.System
         {
             throw new NotSupportedException();
         }
+
+        public Task<List<ActivityLogDailyDTO>> GetDailyAsync(int days)
+        {
+            throw new NotSupportedException();
+        }
+
+        public Task<PagedResultDTO<ActivityLogUserSummaryDTO>> GetUserSummariesAsync(int page, int pageSize)
+        {
+            throw new NotSupportedException();
+        }
     }
 }

@@ -1,10 +1,12 @@
 using System.ComponentModel.DataAnnotations;
 using ClosedXML.Excel;
 using MeetingAndTaskManagement_API.Exceptions;
+using MeetingAndTaskManagement_API.Models.Domain;
 using MeetingAndTaskManagement_API.Repositories.Users;
 using MeetingAndTaskManagement_Contracts.DTO.Users;
 using MeetingAndTaskManagement_Contracts.Enums;
 using MeetingAndTaskManagement_Contracts.Errors;
+using Microsoft.AspNetCore.Identity;
 
 namespace MeetingAndTaskManagement_API.Services.Users
 {
@@ -16,34 +18,82 @@ namespace MeetingAndTaskManagement_API.Services.Users
 
         private readonly IUserAccountService _userAccountService;
         private readonly IDepartmentRepository _departmentRepository;
+        private readonly UserManager<AppUser> _userManager;
 
-        public UserImportService(IUserAccountService userAccountService, IDepartmentRepository departmentRepository)
+        public UserImportService(IUserAccountService userAccountService, IDepartmentRepository departmentRepository, UserManager<AppUser> userManager)
         {
             _userAccountService = userAccountService;
             _departmentRepository = departmentRepository;
+            _userManager = userManager;
+        }
+
+        // FR-USR-08: xem trước, kiểm tra từng dòng (mã phòng ban, vai trò, định dạng, email trùng trong tệp hoặc đã có trong hệ thống)
+        public async Task<UserImportPreviewDTO> PreviewAsync(Stream content, string fileName, long length)
+        {
+            var rows = await ReadFileAsync(content, fileName, length);
+            var departments = (await _departmentRepository.GetAllAsync())
+                .ToDictionary(d => d.Code, d => d, StringComparer.OrdinalIgnoreCase);
+
+            var preview = new UserImportPreviewDTO();
+            var seenEmails = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var row in rows)
+            {
+                var request = new CreateUserRequestDTO
+                {
+                    FullName = row.Name,
+                    Email = row.Email,
+                    PhoneNumber = row.Phone,
+                    Position = row.Position,
+                    Role = row.Role
+                };
+                var item = new UserImportPreviewRowDTO
+                {
+                    Row = row.Number,
+                    FullName = request.FullName,
+                    Email = request.Email,
+                    PhoneNumber = request.PhoneNumber,
+                    Position = request.Position,
+                    DepartmentCode = string.IsNullOrWhiteSpace(row.DepartmentCode) ? null : row.DepartmentCode.Trim(),
+                    Role = row.Role
+                };
+
+                if (item.DepartmentCode != null)
+                {
+                    if (departments.TryGetValue(item.DepartmentCode, out var department))
+                    {
+                        request.DepartmentId = department.Id;
+                        item.DepartmentName = department.Name;
+                    }
+                    else
+                    {
+                        item.Error = $"Mã phòng ban \"{row.DepartmentCode}\" không tồn tại";
+                    }
+                }
+
+                if (item.Error == null)
+                {
+                    item.Error = Validate(request);
+                    item.Role = request.Role;
+                }
+                if (item.Error == null && !seenEmails.Add(request.Email))
+                {
+                    item.Error = "Email trùng với một dòng phía trên trong tệp";
+                }
+                else if (item.Error == null && await _userManager.FindByEmailAsync(request.Email) != null)
+                {
+                    item.Error = "Email đã được sử dụng";
+                }
+
+                preview.Rows.Add(item);
+            }
+
+            return preview;
         }
 
         // FR-USR-08: chỉ nhận .xlsx tối đa 10 MB (kiểm tra cả phần mở rộng lẫn chữ ký tệp)
         public async Task<UserImportResultDTO> ImportAsync(Stream content, string fileName, long length)
         {
-            if (length > UserImportLimits.MaxFileBytes)
-            {
-                throw new AppException(ErrorCodes.FileTooLarge);
-            }
-            if (!string.Equals(Path.GetExtension(fileName), ".xlsx", StringComparison.OrdinalIgnoreCase))
-            {
-                throw new AppException(ErrorCodes.FileTypeNotAllowed);
-            }
-
-            using var buffer = new MemoryStream();
-            await content.CopyToAsync(buffer);
-            var bytes = buffer.ToArray();
-            if (bytes.Length < ZipSignature.Length || !bytes.AsSpan(0, ZipSignature.Length).SequenceEqual(ZipSignature))
-            {
-                throw new AppException(ErrorCodes.FileTypeNotAllowed);
-            }
-
-            var rows = ReadRows(bytes);
+            var rows = await ReadFileAsync(content, fileName, length);
             var departments = (await _departmentRepository.GetAllAsync())
                 .ToDictionary(d => d.Code, d => d.Id, StringComparer.OrdinalIgnoreCase);
 
@@ -96,6 +146,29 @@ namespace MeetingAndTaskManagement_API.Services.Users
             }
 
             return result;
+        }
+
+        // Kiểm tra loại tệp, kích thước, chữ ký rồi đọc các dòng dữ liệu
+        private static async Task<List<ImportRow>> ReadFileAsync(Stream content, string fileName, long length)
+        {
+            if (length > UserImportLimits.MaxFileBytes)
+            {
+                throw new AppException(ErrorCodes.FileTooLarge);
+            }
+            if (!string.Equals(Path.GetExtension(fileName), ".xlsx", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new AppException(ErrorCodes.FileTypeNotAllowed);
+            }
+
+            using var buffer = new MemoryStream();
+            await content.CopyToAsync(buffer);
+            var bytes = buffer.ToArray();
+            if (bytes.Length < ZipSignature.Length || !bytes.AsSpan(0, ZipSignature.Length).SequenceEqual(ZipSignature))
+            {
+                throw new AppException(ErrorCodes.FileTypeNotAllowed);
+            }
+
+            return ReadRows(bytes);
         }
 
         private static string? Validate(CreateUserRequestDTO request)

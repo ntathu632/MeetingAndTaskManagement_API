@@ -29,7 +29,8 @@ namespace MeetingAndTaskManagement_API.Services.Users
                 ParseSortField(query.SortBy),
                 ParseDescending(query.SortDir),
                 page,
-                pageSize);
+                pageSize,
+                isAdmin ? query.MustChangePassword : null);
 
             var (items, totalItems) = await _userRepository.SearchAsync(criteria);
             return new PagedResultDTO<UserDTO>

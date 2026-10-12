@@ -17,7 +17,8 @@ namespace MeetingAndTaskManagement_API.Repositories.Users
         UserSortField SortBy,
         bool Descending,
         int Page,
-        int PageSize);
+        int PageSize,
+        bool? MustChangePassword = null);
 
     public record UserWithRole(AppUser User, string Role);
 

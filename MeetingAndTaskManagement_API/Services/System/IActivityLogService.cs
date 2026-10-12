@@ -14,5 +14,11 @@ namespace MeetingAndTaskManagement_API.Services.System
 
         // FR-SYS-01: chỉ Admin xem (kiểm ở Controller)
         Task<PagedResultDTO<ActivityLogDTO>> GetListAsync(ActivityLogQueryDTO query);
+
+        // Tóm tắt hoạt động theo từng người dùng (mỗi người một dòng); chỉ Admin xem (kiểm ở Controller)
+        Task<PagedResultDTO<ActivityLogUserSummaryDTO>> GetUserSummariesAsync(int page, int pageSize);
+
+        // Số thao tác từng ngày trong N ngày gần nhất (gồm hôm nay, giờ Việt Nam), đủ N ngày kể cả ngày không có thao tác
+        Task<List<ActivityLogDailyDTO>> GetDailyAsync(int days);
     }
 }

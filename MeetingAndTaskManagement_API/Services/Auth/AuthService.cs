@@ -226,7 +226,7 @@ namespace MeetingAndTaskManagement_API.Services.Auth
             await _refreshTokenRepository.SaveChangesAsync();
 
             _userAuthStateService.Invalidate(userId);
-            await _activityLogService.LogAsync(ActivityActions.PasswordChanged, userId, EntityType, userId);
+            await _activityLogService.LogAsync(ActivityActions.PasswordChanged, userId, EntityType, userId, "Tự đổi mật khẩu");
         }
 
         // FR-AUTH-04: không tiết lộ email có tồn tại hay không; tài khoản bị vô hiệu hoặc đã ẩn danh hóa không nhận email

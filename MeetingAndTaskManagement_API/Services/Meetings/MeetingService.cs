@@ -2,6 +2,7 @@ using MeetingAndTaskManagement_API.Exceptions;
 using MeetingAndTaskManagement_API.Models.Domain;
 using MeetingAndTaskManagement_API.Repositories.Meetings;
 using MeetingAndTaskManagement_API.Services.Notifications;
+using MeetingAndTaskManagement_API.Services.System;
 using MeetingAndTaskManagement_Contracts.DTO;
 using MeetingAndTaskManagement_Contracts.DTO.Meetings;
 using MeetingAndTaskManagement_Contracts.Enums;
@@ -25,12 +26,22 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
         private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
 
         private readonly INotificationService _notificationService;
+        private readonly IActivityLogService _activityLogService;
+        private const string EntityType = "Meeting";
 
-        public MeetingService(IMeetingRepository meetingRepository, TimeProvider timeProvider, INotificationService notificationService)
+        public MeetingService(IMeetingRepository meetingRepository, TimeProvider timeProvider, INotificationService notificationService, IActivityLogService activityLogService)
         {
             _meetingRepository = meetingRepository;
             _timeProvider = timeProvider;
             _notificationService = notificationService;
+            _activityLogService = activityLogService;
+        }
+
+        // BR-SYS-01: ghi nhật ký sau khi thao tác đã lưu; Admin không giữ vai trò người tổ chức hoặc chủ trì thì đánh dấu thao tác ngoài vai trò
+        private Task LogAsync(string action, Meeting meeting, int userId, bool isAdmin, string detail)
+        {
+            var adminOverride = isAdmin && meeting.OrganizerId != userId && meeting.ChairId != userId;
+            return _activityLogService.LogAsync(action, userId, EntityType, meeting.Id, detail, adminOverride);
         }
 
         // FR-MTG-01, 02, 03, 04, 14, 18, 20, 21, 23
@@ -39,7 +50,7 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
             var prepared = await PrepareNewMeetingAsync(organizerId, request, isAdmin);
             if (prepared.Series != null)
             {
-                return await CreateSeriesAsync(organizerId, request, prepared.Meeting, prepared.Series);
+                return await CreateSeriesAsync(organizerId, request, prepared.Meeting, prepared.Series, isAdmin);
             }
 
             var meeting = prepared.Meeting;
@@ -64,6 +75,8 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
                 return meeting.Id;
             });
 
+            await LogAsync(ActivityActions.MeetingCreated, meeting, organizerId, isAdmin,
+                $"Tạo cuộc họp \"{meeting.Title}\" lúc {FormatTime(meeting.StartTime)}" + (meeting.Status == MeetingStatus.Draft ? " (bản nháp)" : ""));
             if (meeting.Status == MeetingStatus.Scheduled)
             {
                 await NotifyInvitedAsync(meeting, meeting.Participants.Select(p => p.UserId), organizerId);
@@ -75,7 +88,7 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
         }
 
         // FR-MTG-14, BR-MTG-12: sinh sẵn mọi buổi thành bản ghi riêng ở trạng thái Đã lên lịch. Một buổi trùng phòng → không buổi nào được tạo
-        private async Task<MeetingCreateResult> CreateSeriesAsync(int organizerId, CreateMeetingRequestDTO request, Meeting first, PreparedSeries series)
+        private async Task<MeetingCreateResult> CreateSeriesAsync(int organizerId, CreateMeetingRequestDTO request, Meeting first, PreparedSeries series, bool isAdmin)
         {
             var occurrences = BuildOccurrences(first, series);
             await _meetingRepository.RunWithRoomLockAsync(first.RoomId, async () =>
@@ -99,6 +112,8 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
                 return first.Id;
             });
 
+            await LogAsync(ActivityActions.MeetingCreated, first, organizerId, isAdmin,
+                $"Tạo chuỗi {occurrences.Count} cuộc họp lặp lại \"{first.Title}\", buổi đầu lúc {FormatTime(first.StartTime)}");
             await NotifyInvitedAsync(first, first.Participants.Select(p => p.UserId), organizerId, occurrences.Count);
             return new MeetingCreateResult(
                 new MeetingCreatedDTO { Id = first.Id, SeriesId = first.SeriesId ?? first.Series?.Id, OccurrenceCount = occurrences.Count, Status = first.Status },
@@ -472,6 +487,8 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
                 throw new AppException(ErrorCodes.ConcurrencyConflict);
             }
 
+            await LogAsync(ActivityActions.MeetingUpdated, meeting, userId, isAdmin, $"Sửa cuộc họp \"{meeting.Title}\" (lúc {FormatTime(meeting.StartTime)})");
+
             // BR-MTG-06, BR-MTG-07: Nháp không gửi thông báo; người mới vào do đổi chủ trì / thư ký nhận lời mời thay vì thông báo sửa
             if (meeting.Status == MeetingStatus.Scheduled)
             {
@@ -713,6 +730,8 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
                 throw new AppException(ErrorCodes.ConcurrencyConflict);
             }
 
+            await LogAsync(ActivityActions.MeetingCancelled, selected, userId, isAdmin,
+                $"Hủy {targets.Count} buổi của \"{selected.Title}\" từ {FormatTime(selected.StartTime)}" + (string.IsNullOrWhiteSpace(request.Reason) ? "" : $". Lý do: {request.Reason}"));
             var reason = string.IsNullOrWhiteSpace(request.Reason) ? string.Empty : $" Lý do: {request.Reason}";
             var recipients = targets.SelectMany(m => m.Participants.Select(p => p.UserId)).Distinct();
             await NotifyAsync(NotificationTypes.MeetingCancelled, recipients, userId, selected,
@@ -1110,7 +1129,6 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
         }
 
         // Khung chung cho các chuyển trạng thái ở bảng 6.12 (người tổ chức, chủ trì, Admin): 404 → 403 → 409 trạng thái → 412 phiên bản.
-        // Chưa làm: nhật ký
         private async Task<MeetingGetResult> TransitionAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion,
             MeetingStatus from, MeetingStatus to, Action<Meeting, DateTime>? apply)
         {
@@ -1131,6 +1149,16 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
             {
                 throw new AppException(ErrorCodes.ConcurrencyConflict);
             }
+
+            var (action, verb) = (from, to) switch
+            {
+                (MeetingStatus.Scheduled, MeetingStatus.InProgress) => (ActivityActions.MeetingStarted, "Bắt đầu"),
+                (MeetingStatus.InProgress, MeetingStatus.Closed) => (ActivityActions.MeetingClosed, "Kết thúc"),
+                (MeetingStatus.Closed, MeetingStatus.InProgress) => (ActivityActions.MeetingReopened, "Mở lại"),
+                _ => (ActivityActions.MeetingCancelled, "Hủy")
+            };
+            await LogAsync(action, meeting, userId, isAdmin,
+                $"{verb} cuộc họp \"{meeting.Title}\"" + (to == MeetingStatus.Cancelled && !string.IsNullOrWhiteSpace(meeting.CancelReason) ? $". Lý do: {meeting.CancelReason}" : ""));
 
             if (to == MeetingStatus.Cancelled)
             {
@@ -1221,6 +1249,8 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
                 throw new AppException(ErrorCodes.ConcurrencyConflict);
             }
 
+            await LogAsync(ActivityActions.MeetingPublished, meeting, userId, isAdmin,
+                $"Gửi lời mời cuộc họp \"{meeting.Title}\" lúc {FormatTime(meeting.StartTime)} tới {meeting.Participants.Count} người");
             await NotifyInvitedAsync(meeting, meeting.Participants.Select(p => p.UserId), userId);
 
             return await GetAsync(id, userId, isAdmin);
@@ -1245,6 +1275,8 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
             {
                 throw new AppException(ErrorCodes.ConcurrencyConflict);
             }
+
+            await LogAsync(ActivityActions.MeetingDraftDeleted, meeting, userId, isAdmin, $"Xóa cuộc họp nháp \"{meeting.Title}\"");
         }
 
         // Người không xem được thì 404; xem được nhưng không có quyền thao tác thì 403 (3B.1).

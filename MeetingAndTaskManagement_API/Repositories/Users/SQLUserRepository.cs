@@ -35,6 +35,10 @@ namespace MeetingAndTaskManagement_API.Repositories.Users
             {
                 query = query.Where(x => x.User.IsActive == criteria.IsActive);
             }
+            if (criteria.MustChangePassword != null)
+            {
+                query = query.Where(x => x.User.MustChangePassword == criteria.MustChangePassword);
+            }
 
             var totalItems = await query.CountAsync();
 

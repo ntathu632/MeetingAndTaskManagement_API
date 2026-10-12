@@ -26,8 +26,16 @@ namespace MeetingAndTaskManagement_API.Data.Seed
             await context.Database.MigrateAsync();
 
             await SeedRolesAsync(roleManager);
-            var admin = await SeedAdminAsync(userManager, scope.ServiceProvider.GetRequiredService<IConfiguration>(), scope.ServiceProvider.GetRequiredService<IHostEnvironment>());
+            var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+            var admin = await SeedAdminAsync(userManager, configuration, scope.ServiceProvider.GetRequiredService<IHostEnvironment>());
             await SeedSystemSettingsAsync(context, admin.Id);
+
+            // Seed:DemoData = false khi chạy thật: chỉ tạo vai trò, tài khoản Admin và cấu hình hệ thống; phòng ban, phòng họp, người dùng do Admin tạo. Mặc định vẫn tạo dữ liệu mẫu
+            if (!configuration.GetValue("Seed:DemoData", true))
+            {
+                return;
+            }
+
             await SeedDepartmentsAsync(context, admin.Id);
             await SeedEquipmentAsync(context, admin.Id);
             await SeedRoomsAsync(context, admin.Id);
