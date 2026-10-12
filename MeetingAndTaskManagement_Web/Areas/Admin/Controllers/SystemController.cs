@@ -4,6 +4,7 @@ using MeetingAndTaskManagement_Contracts.DTO.Users;
 using MeetingAndTaskManagement_Contracts.Enums;
 using MeetingAndTaskManagement_Web.ApiClients;
 using MeetingAndTaskManagement_Web.Areas.Admin.Models;
+using MeetingAndTaskManagement_Web.Controllers;
 using MeetingAndTaskManagement_Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,7 +13,7 @@ using Microsoft.AspNetCore.WebUtilities;
 
 namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
 {
-    // SCR-27: nhật ký hoạt động (FR-SYS-01). Chỉ xem, không sửa, không xóa
+    // SCR-27: nhật ký hoạt động (FR-SYS-01), chỉ xem, không sửa, không xóa. SCR-28: cấu hình hệ thống (FR-SYS-02)
     [Area("Admin")]
     [Authorize(Roles = "Admin")]
     public class SystemController : Controller
@@ -26,6 +27,35 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
         public SystemController(ApiClient apiClient)
         {
             _apiClient = apiClient;
+        }
+
+        // SCR-28 (FR-SYS-02): giờ làm việc, ngày làm việc, thời gian nhắc họp mặc định
+        [HttpGet]
+        public async Task<IActionResult> Settings()
+        {
+            return View(await _apiClient.GetAsync<SystemSettingsDTO>("admin/settings"));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Settings(SystemSettingsDTO model)
+        {
+            model.WorkingDays ??= new List<int>();
+            if (ModelState.IsValid)
+            {
+                try
+                {
+                    await _apiClient.PutAsync<SystemSettingsDTO>("admin/settings", model);
+                    TempData[AccountController.SuccessMessageKey] = "Đã lưu cấu hình hệ thống";
+                    return RedirectToAction(nameof(Settings));
+                }
+                catch (ApiException exception) when (ModelState.TryAddApiProblem(exception))
+                {
+                    // Lỗi đã nằm trong ModelState, hiển thị lại form
+                }
+            }
+
+            return View(model);
         }
 
         public async Task<IActionResult> ActivityLogs([FromQuery] ActivityLogFilterViewModel filter)

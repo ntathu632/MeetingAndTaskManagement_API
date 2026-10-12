@@ -1,0 +1,40 @@
+@using MeetingAndTaskManagement_Contracts.DTO.Dashboard
+@using MeetingAndTaskManagement_Web.Models.Tasks
+@model TaskDashboardDTO
+@* Phần công việc của dashboard cá nhân (FR-RPT-01): việc sắp đến hạn, việc quá hạn, số việc theo trạng thái. Chỉ làm bố cục, phần trình bày do Thư hoàn thiện *@
+<section class="mt-4" aria-label="Công việc của tôi">
+    <h2 class="h5 mb-3">Công việc của tôi</h2>
+
+    <div class="row g-3 mb-3">
+        @foreach (var item in Model.TasksByStatus)
+        {
+            <div class="col-6 col-md-3">
+                <a class="card text-decoration-none h-100" asp-controller="Tasks" asp-action="Index" asp-route-status="@item.Status">
+                    <div class="card-body">
+                        <div class="text-muted small">@TaskLabels.Status(item.Status)</div>
+                        <div class="h3 mb-0">@item.Count</div>
+                    </div>
+                </a>
+            </div>
+        }
+    </div>
+
+    <div class="row g-3">
+        <div class="col-12 col-lg-6">
+            <div class="card h-100">
+                <div class="card-header fw-semibold">Sắp đến hạn (hôm nay, ngày mai) <span class="badge bg-secondary">@Model.DueSoon.TotalItems</span></div>
+                <div class="card-body">
+                    <partial name="_DashboardTaskList" model="Model.DueSoon" view-data='new ViewDataDictionary(ViewData) { ["Empty"] = "Không có việc nào sắp đến hạn." }' />
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-lg-6">
+            <div class="card h-100">
+                <div class="card-header fw-semibold text-danger">Quá hạn <span class="badge bg-danger">@Model.Overdue.TotalItems</span></div>
+                <div class="card-body">
+                    <partial name="_DashboardTaskList" model="Model.Overdue" view-data='new ViewDataDictionary(ViewData) { ["Empty"] = "Không có việc nào quá hạn." }' />
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

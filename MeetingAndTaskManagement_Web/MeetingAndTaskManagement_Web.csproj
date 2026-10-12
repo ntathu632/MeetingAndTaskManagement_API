@@ -4,6 +4,10 @@
     <ProjectReference Include="..\MeetingAndTaskManagement_Contracts\MeetingAndTaskManagement_Contracts.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Serilog.AspNetCore" Version="8.0.3" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>

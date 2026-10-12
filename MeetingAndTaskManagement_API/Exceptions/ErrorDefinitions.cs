@@ -43,6 +43,8 @@ namespace MeetingAndTaskManagement_API.Exceptions
             [ErrorCodes.TooManyParticipants] = (StatusCodes.Status400BadRequest, "Vượt quá 500 người tham dự"),
             [ErrorCodes.MeetingNotEditable] = (StatusCodes.Status409Conflict, "Không thể thực hiện thao tác ở trạng thái hiện tại của cuộc họp"),
             [ErrorCodes.ConcurrencyConflict] = (StatusCodes.Status412PreconditionFailed, "Dữ liệu vừa được người khác cập nhật"),
+            [ErrorCodes.RateLimited] = (StatusCodes.Status429TooManyRequests, "Bạn thao tác quá nhanh, vui lòng thử lại sau"),
+            [ErrorCodes.LabelNameExists] = (StatusCodes.Status409Conflict, "Tên nhãn đã tồn tại"),
             [ErrorCodes.PreconditionRequired] = (StatusCodes.Status428PreconditionRequired, "Thiếu thông tin phiên bản dữ liệu"),
             [ErrorCodes.InvalidStatusTransition] = (StatusCodes.Status409Conflict, "Không thể chuyển sang trạng thái này"),
             [ErrorCodes.MeetingClosed] = (StatusCodes.Status409Conflict, "Cuộc họp không còn nhận phản hồi"),

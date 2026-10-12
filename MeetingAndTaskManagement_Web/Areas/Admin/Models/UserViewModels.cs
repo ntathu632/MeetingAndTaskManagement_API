@@ -85,4 +85,20 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Models
         public string ButtonClass { get; set; } = "btn-danger";
         public string PostAction { get; set; } = string.Empty;
     }
+
+    // Import tài khoản từ Excel (SCR-23, FR-USR-08); Result có sau khi gửi tệp
+    public class UserImportViewModel
+    {
+        public UserImportResultDTO? Result { get; set; }
+    }
+
+    // Chuyển giao công việc, cuộc họp, dự án trước khi vô hiệu hóa (SCR-23, FR-USR-07)
+    public class UserTransferViewModel
+    {
+        public int UserId { get; set; }
+        public string UserName { get; set; } = string.Empty;
+        public UserOpenItemsDTO Items { get; set; } = new();
+        public List<SelectListItem> Recipients { get; set; } = new();
+        public TransferUserRequestDTO Form { get; set; } = new();
+    }
 }

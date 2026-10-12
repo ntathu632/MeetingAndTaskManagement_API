@@ -1,3 +1,4 @@
+using MeetingAndTaskManagement_Web.Logging;
 using MeetingAndTaskManagement_Web.ApiClients;
 using MeetingAndTaskManagement_Web.Navigation;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -5,6 +6,7 @@ using Microsoft.AspNetCore.Mvc.Authorization;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.UseAppSerilog("web");
 
 // Add services to the container.
 builder.Services.AddOptions<ApiClientOptions>()
@@ -47,6 +49,9 @@ builder.Services.AddSingleton<PageAvailability>();
 
 var app = builder.Build();
 
+// NFR-LOG-01: đặt đầu pipeline để log ghi đúng mã trạng thái cuối cùng; tệp tĩnh (css, js, ảnh) chỉ ghi ở mức Verbose
+app.UseAppRequestLogging();
+
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
@@ -57,6 +62,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseStaticFiles();
+
 
 // 404 và các mã lỗi khác không có nội dung: hiển thị trang lỗi chung (SCR-29)
 app.UseStatusCodePagesWithReExecute("/Error/Index", "?statusCode={0}");

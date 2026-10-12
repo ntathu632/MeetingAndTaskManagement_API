@@ -436,6 +436,7 @@
     <div class="card mb-3">
         <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
             <span class="fw-semibold">Biên bản</span>
+            <a class="btn btn-outline-secondary btn-sm" asp-controller="Minutes" asp-action="Pdf" asp-route-meetingId="@Model.Id">Xuất PDF</a>
             @if (Can(MeetingActions.EditMinutes))
             {
                 <a class="btn btn-primary btn-sm" asp-controller="Minutes" asp-action="Edit" asp-route-meetingId="@Model.Id">@(hasMinutes ? "Sửa biên bản" : "Soạn biên bản")</a>

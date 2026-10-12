@@ -144,6 +144,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
                 .Include(t => t.Assigner)
                 .Include(t => t.Assignee)
                 .Include(t => t.Watchers).ThenInclude(w => w.User)
+                .Include(t => t.Labels).ThenInclude(l => l.Label)
                 .AsSplitQuery()
                 .FirstOrDefaultAsync(t => t.Id == id);
         }
@@ -155,6 +156,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
                 .Include(t => t.Assigner)
                 .Include(t => t.Assignee)
                 .Include(t => t.Watchers).ThenInclude(w => w.User)
+                .Include(t => t.Labels).ThenInclude(l => l.Label)
                 .AsSplitQuery()
                 .FirstOrDefaultAsync(t => t.Id == id);
         }
@@ -203,6 +205,16 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
         public Task<TaskWatcher?> GetWatcherAsync(int taskId, int userId)
         {
             return _dbContext.TaskWatchers.FirstOrDefaultAsync(w => w.TaskId == taskId && w.UserId == userId);
+        }
+
+        public Task<List<Label>> GetLabelsAsync(IReadOnlyCollection<int> ids)
+        {
+            return _dbContext.Labels.Where(l => ids.Contains(l.Id)).ToListAsync();
+        }
+
+        public void RemoveLabel(TaskLabel label)
+        {
+            _dbContext.TaskLabels.Remove(label);
         }
 
         public void AddWatcher(TaskWatcher watcher)

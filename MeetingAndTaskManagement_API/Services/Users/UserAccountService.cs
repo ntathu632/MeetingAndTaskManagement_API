@@ -25,6 +25,7 @@ namespace MeetingAndTaskManagement_API.Services.Users
         private readonly IEmailService _emailService;
         private readonly IAvatarStorage _avatarStorage;
         private readonly IActivityLogService _activityLogService;
+        private readonly ISystemSettingsService _settingsService;
 
         public UserAccountService(
             UserManager<AppUser> userManager,
@@ -35,7 +36,8 @@ namespace MeetingAndTaskManagement_API.Services.Users
             ISessionRevocationService sessionRevocationService,
             IEmailService emailService,
             IAvatarStorage avatarStorage,
-            IActivityLogService activityLogService)
+            IActivityLogService activityLogService,
+            ISystemSettingsService settingsService)
         {
             _userManager = userManager;
             _passwordHasher = passwordHasher;
@@ -46,6 +48,7 @@ namespace MeetingAndTaskManagement_API.Services.Users
             _emailService = emailService;
             _avatarStorage = avatarStorage;
             _activityLogService = activityLogService;
+            _settingsService = settingsService;
         }
 
         // FR-USR-01: mật khẩu tạm 16 ký tự, MustChangePassword = true
@@ -67,7 +70,9 @@ namespace MeetingAndTaskManagement_API.Services.Users
                 Position = request.Position,
                 DepartmentId = request.DepartmentId,
                 IsActive = true,
-                MustChangePassword = true
+                MustChangePassword = true,
+                // FR-SYS-02: thời gian nhắc họp của tài khoản mới theo cấu hình mặc định; đổi cấu hình không ảnh hưởng người dùng đã có
+                MeetingReminderMinutes = (await _settingsService.GetAsync()).DefaultReminderMinutes
             };
             // Mật khẩu do hệ thống sinh nên băm thẳng, không chạy bộ kiểm tra mật khẩu dành cho người nhập
             var temporaryPassword = TemporaryPasswordGenerator.Generate();
@@ -151,12 +156,12 @@ namespace MeetingAndTaskManagement_API.Services.Users
                 throw new AppException(ErrorCodes.LastAdmin);
             }
 
-            // FR-USR-03, BR-PRJ-03: không để dự án nào mất trưởng dự án đang hoạt động. Chuyển giao dự án (FR-USR-07) chưa có
+            // FR-USR-03, BR-PRJ-03: không để dự án nào mất trưởng dự án đang hoạt động; dự án được chuyển giao qua UserTransferService (FR-USR-07)
             var soleLeadProjects = await _userRepository.GetProjectNamesWhereSoleActiveLeadAsync(id);
             if (soleLeadProjects.Count > 0)
             {
                 throw new AppException(ErrorCodes.LastProjectLead,
-                    $"Người này là trưởng dự án duy nhất của: {string.Join(", ", soleLeadProjects)}. Hãy chỉ định thêm trưởng dự án khác trước khi vô hiệu hóa");
+                    $"Người này là trưởng dự án duy nhất của: {string.Join(", ", soleLeadProjects)}. Hãy chuyển giao hoặc chỉ định thêm trưởng dự án khác trước khi vô hiệu hóa");
             }
 
             user.IsActive = false;

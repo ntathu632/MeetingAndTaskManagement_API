@@ -1313,6 +1313,13 @@ namespace MeetingAndTaskManagement_API.Tests.Services.Tasks
                 Tasks.First(t => t.Id == watcher.TaskId).Watchers.Remove(watcher);
             }
 
+            public Task<List<Label>> GetLabelsAsync(IReadOnlyCollection<int> ids) => Task.FromResult(new List<Label>());
+
+            public void RemoveLabel(TaskLabel label)
+            {
+                Tasks.First(t => t.Id == label.TaskId).Labels.Remove(label);
+            }
+
             public List<ChecklistItem> Checklist { get; } = new();
 
             public Task<List<ChecklistItem>> GetChecklistAsync(int taskId)

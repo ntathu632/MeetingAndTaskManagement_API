@@ -1,0 +1,77 @@
+@model UserImportViewModel
+@{
+    ViewData["Title"] = "Import người dùng";
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h4 mb-0">Import người dùng từ Excel</h1>
+    <a class="btn btn-outline-secondary" asp-action="Index">Về danh sách</a>
+</div>
+
+<div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+<div class="row mb-4">
+    <div class="col-lg-7">
+        <p>Chọn tệp <strong>.xlsx</strong> (tối đa 10 MB, tối đa 500 dòng). Dòng đầu là tiêu đề; các dòng sau theo thứ tự cột:</p>
+        <ol>
+            <li>Họ tên</li>
+            <li>Email</li>
+            <li>Số điện thoại (có thể trống)</li>
+            <li>Chức danh (có thể trống)</li>
+            <li>Mã phòng ban (ví dụ KT, KD, BGD; bắt buộc với Manager và Member)</li>
+            <li>Vai trò (Admin, Manager hoặc Member)</li>
+        </ol>
+        <form asp-action="Import" method="post" enctype="multipart/form-data" class="d-flex flex-column flex-sm-row gap-2">
+            <label for="file" class="visually-hidden">Tệp Excel</label>
+            <input id="file" name="file" type="file" accept=".xlsx" class="form-control" required />
+            <button type="submit" class="btn btn-primary">Import</button>
+        </form>
+    </div>
+</div>
+
+@if (Model.Result != null)
+{
+    var result = Model.Result;
+    <div class="alert @(result.FailedCount == 0 ? "alert-success" : "alert-warning")">
+        Đã tạo <strong>@result.CreatedCount</strong> tài khoản, <strong>@result.FailedCount</strong> dòng lỗi.
+    </div>
+
+    @if (result.Failed.Count > 0)
+    {
+        <h2 class="h6">Dòng lỗi</h2>
+        <div class="table-responsive mb-3">
+            <table class="table table-sm">
+                <thead><tr><th>Dòng</th><th>Email</th><th>Lý do</th></tr></thead>
+                <tbody>
+                @foreach (var item in result.Failed)
+                {
+                    <tr><td>@item.Row</td><td>@item.Email</td><td>@item.Reason</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    @if (result.Created.Count > 0)
+    {
+        <h2 class="h6">Tài khoản đã tạo</h2>
+        <div class="table-responsive">
+            <table class="table table-sm">
+                <thead><tr><th>Dòng</th><th>Họ tên</th><th>Email</th><th>Mật khẩu tạm</th><th>Gửi email</th></tr></thead>
+                <tbody>
+                @foreach (var item in result.Created)
+                {
+                    <tr>
+                        <td>@item.Row</td>
+                        <td><a asp-action="Details" asp-route-id="@item.UserId">@item.FullName</a></td>
+                        <td>@item.Email</td>
+                        <td><code>@item.TemporaryPassword</code></td>
+                        <td>@(item.EmailSent ? "Đã gửi" : "Chưa gửi, hãy chuyển mật khẩu cho người dùng")</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <p class="text-muted small">Mật khẩu tạm chỉ hiện một lần ở trang này; người dùng phải đổi mật khẩu ở lần đăng nhập đầu.</p>
+    }
+}

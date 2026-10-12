@@ -46,6 +46,21 @@ namespace MeetingAndTaskManagement_Web.Controllers
             }
         }
 
+        // FR-MIN-06: tải biên bản dạng PDF; ai xem được cuộc họp thì tải được (API kiểm tra)
+        [HttpGet]
+        public async Task<IActionResult> Pdf(int meetingId)
+        {
+            try
+            {
+                var file = await _apiClient.DownloadFileAsync($"meetings/{meetingId}/minutes/pdf");
+                return File(file.Content, file.ContentType, file.FileName);
+            }
+            catch (ApiException exception) when (exception.Status == StatusCodes.Status404NotFound)
+            {
+                return NotFound();
+            }
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int meetingId, MinutesEditViewModel model)

@@ -54,6 +54,40 @@ namespace MeetingAndTaskManagement_Web.Controllers
             }));
         }
 
+        // FR-RPT-04: xuất Excel cùng tham số với báo cáo đang xem; API kiểm tra phạm vi xem như màn hình
+        [HttpGet]
+        public async Task<IActionResult> Export(string report, string? groupBy, DateOnly? from, DateOnly? to)
+        {
+            var (start, end) = ResolveRange(from, to);
+            var range = $"from={Format(start)}&to={Format(end)}";
+            var url = report switch
+            {
+                "Tasks" => $"reports/tasks/export?groupBy={(string.IsNullOrWhiteSpace(groupBy) ? TaskReportGroupBy.Department : groupBy)}&{range}",
+                "Meetings" => $"reports/meetings/export?{range}",
+                "Rooms" => $"reports/rooms/export?{range}",
+                _ => null
+            };
+            if (url == null)
+            {
+                return NotFound();
+            }
+
+            try
+            {
+                var file = await _apiClient.DownloadFileAsync(url);
+                return File(file.Content, file.ContentType, file.FileName);
+            }
+            catch (ApiException exception) when (exception.Code == ErrorCodes.Forbidden)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden);
+            }
+            catch (ApiException exception) when (exception.Status == StatusCodes.Status400BadRequest)
+            {
+                TempData[AccountController.ErrorMessageKey] = exception.Problem.Detail ?? exception.Problem.Title;
+                return RedirectToAction(report, new { groupBy, from, to });
+            }
+        }
+
         // 403 (không thuộc phạm vi xem) → trang lỗi chung SCR-29; 400 (khoảng ngày sai) → báo ngay trên trang
         private async Task<IActionResult> ShowAsync(Func<Task<IActionResult>> show)
         {

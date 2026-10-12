@@ -1,6 +1,7 @@
 using MeetingAndTaskManagement_Contracts.DTO;
 using MeetingAndTaskManagement_Contracts.DTO.Attachments;
 using MeetingAndTaskManagement_Contracts.DTO.Auth;
+using MeetingAndTaskManagement_Contracts.DTO.Labels;
 using MeetingAndTaskManagement_Contracts.DTO.Projects;
 using MeetingAndTaskManagement_Contracts.DTO.Tasks;
 using MeetingAndTaskManagement_Contracts.DTO.Users;
@@ -113,12 +114,15 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 watcherOptions = users.Items.Where(u => !taken.Contains(u.Id)).Select(u => new SelectListItem(u.FullName, u.Id.ToString())).ToList();
             }
 
+            var labelOptions = result.Value.CanManageLabels ? await _apiClient.GetAsync<List<LabelDTO>>("labels") : new List<LabelDTO>();
+
             ViewData["Attachments"] = await LoadAttachmentsAsync(id);
             return View(new TaskDetailsViewModel
             {
                 Task = result.Value,
                 ETag = result.ETag ?? string.Empty,
                 WatcherOptions = watcherOptions,
+                LabelOptions = labelOptions,
                 Comments = comments.Items,
                 MentionOptions = mentionOptions,
                 CommentPagination = new PaginationViewModel(comments.Page, comments.TotalPages, comments.TotalItems, page =>
@@ -361,6 +365,16 @@ namespace MeetingAndTaskManagement_Web.Controllers
         public Task<IActionResult> DeleteComment(int id, int commentId)
         {
             return RunAsync(id, () => _apiClient.DeleteAsync($"tasks/{id}/comments/{commentId}"), "Đã xóa bình luận");
+        }
+
+        // FR-TSK-15: thay toàn bộ nhãn của công việc theo các ô được chọn
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public Task<IActionResult> SetLabels(int id, List<int>? labelIds)
+        {
+            return RunAsync(id,
+                () => _apiClient.PutAsync<List<LabelDTO>>($"tasks/{id}/labels", new SetTaskLabelsRequestDTO { LabelIds = labelIds ?? new List<int>() }),
+                "Đã cập nhật nhãn");
         }
 
         // FR-TSK-12: userId bỏ trống là tự theo dõi

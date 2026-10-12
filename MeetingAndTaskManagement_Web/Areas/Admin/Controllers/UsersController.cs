@@ -208,6 +208,95 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return RunActionAsync(id, () => _apiClient.PostAsync($"users/{id}/deactivate"), "Đã vô hiệu hóa tài khoản");
         }
 
+        // FR-USR-08: import tài khoản từ Excel
+        [HttpGet]
+        public IActionResult Import()
+        {
+            return View(new UserImportViewModel());
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Import(IFormFile? file)
+        {
+            var model = new UserImportViewModel();
+            if (file == null || file.Length == 0)
+            {
+                ModelState.AddModelError(string.Empty, "Vui lòng chọn tệp Excel (.xlsx)");
+                return View(model);
+            }
+
+            try
+            {
+                using var buffer = new MemoryStream();
+                await file.CopyToAsync(buffer);
+                model.Result = await _apiClient.PostFileAsync<UserImportResultDTO>("users/import", new Dictionary<string, string>(),
+                    "file", file.FileName, file.ContentType, buffer.ToArray());
+            }
+            catch (ApiException exception) when (IsBusinessError(exception))
+            {
+                ModelState.AddModelError(string.Empty, exception.Problem.Detail ?? exception.Problem.Title);
+            }
+
+            return View(model);
+        }
+
+        // FR-USR-07: xem việc còn tồn và chọn người nhận trước khi vô hiệu hóa
+        [HttpGet]
+        public async Task<IActionResult> Transfer(int id)
+        {
+            var model = await BuildTransferModelAsync(id, new TransferUserRequestDTO());
+            return model == null ? NotFound() : View(model);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Transfer(int id, [Bind(Prefix = "Form")] TransferUserRequestDTO form)
+        {
+            if (ModelState.IsValid)
+            {
+                try
+                {
+                    var result = await _apiClient.PostAsync<TransferUserResultDTO>($"users/{id}/transfer", form);
+                    TempData[AccountController.SuccessMessageKey] =
+                        $"Đã chuyển giao: {result.TasksTransferred} công việc, {result.ProjectsTransferred} dự án, {result.MeetingsTransferred} cuộc họp chuyển người tổ chức, {result.MeetingsCancelled} cuộc họp hủy, {result.DraftsDeleted} bản nháp xóa";
+                    return RedirectToAction(nameof(Details), new { id });
+                }
+                catch (ApiException exception) when (exception.Status == StatusCodes.Status404NotFound)
+                {
+                    return NotFound();
+                }
+                catch (ApiException exception) when (IsBusinessError(exception))
+                {
+                    ModelState.AddModelError(string.Empty, exception.Problem.Detail ?? exception.Problem.Title ?? "Không chuyển giao được");
+                }
+            }
+
+            var model = await BuildTransferModelAsync(id, form);
+            return model == null ? NotFound() : View(model);
+        }
+
+        private async Task<UserTransferViewModel?> BuildTransferModelAsync(int id, TransferUserRequestDTO form)
+        {
+            var user = await GetUserOrNullAsync(id);
+            if (user == null || user.IsAnonymized == true)
+            {
+                return null;
+            }
+
+            var items = await _apiClient.GetAsync<UserOpenItemsDTO>($"users/{id}/open-items");
+            var users = await _apiClient.GetAsync<PagedResultDTO<UserDTO>>("users?isActive=true&pageSize=100&sortBy=fullName");
+            return new UserTransferViewModel
+            {
+                UserId = id,
+                UserName = user.FullName,
+                Items = items,
+                Form = form,
+                Recipients = users.Items.Where(u => u.Id != id)
+                    .Select(u => new SelectListItem($"{u.FullName} ({u.Email})", u.Id.ToString())).ToList()
+            };
+        }
+
         [HttpGet]
         public Task<IActionResult> ConfirmAnonymize(int id)
         {

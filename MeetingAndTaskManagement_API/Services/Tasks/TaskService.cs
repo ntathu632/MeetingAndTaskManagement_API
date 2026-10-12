@@ -6,6 +6,7 @@ using MeetingAndTaskManagement_API.Services.Notifications;
 using MeetingAndTaskManagement_API.Services.System;
 using MeetingAndTaskManagement_API.Services.Users;
 using MeetingAndTaskManagement_Contracts.DTO;
+using MeetingAndTaskManagement_Contracts.DTO.Labels;
 using MeetingAndTaskManagement_Contracts.DTO.Tasks;
 using MeetingAndTaskManagement_Contracts.Enums;
 using MeetingAndTaskManagement_Contracts.Errors;
@@ -680,6 +681,50 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
             await LogOverrideAsync(adminOverride, userId, task.Id, "Bớt người theo dõi công việc");
         }
 
+        // FR-TSK-15: người giao, trưởng dự án, Admin thay toàn bộ nhãn; nhãn phải còn hiệu lực. Ghi lịch sử trường Labels (BR-TSK-09)
+        public async Task<List<LabelDTO>> SetLabelsAsync(int taskId, int userId, bool isAdmin, SetTaskLabelsRequestDTO request)
+        {
+            var task = await LoadForWriteAsync(taskId, userId, isAdmin);
+            if (!(IsAssigner(task, userId) || IsProjectLead(task, userId) || isAdmin))
+            {
+                throw new AppException(ErrorCodes.Forbidden);
+            }
+
+            var ids = request.LabelIds.Distinct().ToList();
+            var labels = ids.Count == 0 ? new List<Label>() : await _taskRepository.GetLabelsAsync(ids);
+            if (labels.Count != ids.Count)
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Có nhãn không tồn tại hoặc đã bị xóa");
+            }
+
+            var oldNames = LabelNames(task.Labels.Select(l => l.Label));
+            foreach (var removed in task.Labels.Where(l => !ids.Contains(l.LabelId)).ToList())
+            {
+                _taskRepository.RemoveLabel(removed);
+            }
+            foreach (var added in labels.Where(l => task.Labels.All(x => x.LabelId != l.Id)))
+            {
+                task.Labels.Add(new TaskLabel { TaskId = task.Id, LabelId = added.Id });
+            }
+
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            Record(task, userId, TaskHistoryField.Labels, oldNames, LabelNames(labels), null, now);
+            var adminOverride = IsAdminOverride(task, userId, isAdmin);
+            await SaveAsync();
+            await LogOverrideAsync(adminOverride, userId, task.Id, "Gắn nhãn công việc");
+
+            return labels.OrderBy(l => l.Name).Select(ToLabelDTO).ToList();
+        }
+
+        // Tên nhãn nối bằng dấu phẩy, sắp theo tên; null khi không có nhãn nào
+        private static string? LabelNames(IEnumerable<Label> labels)
+        {
+            var names = labels.Select(l => l.Name).OrderBy(n => n, StringComparer.CurrentCulture).ToList();
+            return names.Count == 0 ? null : string.Join(", ", names);
+        }
+
+        private static LabelDTO ToLabelDTO(Label label) => new() { Id = label.Id, Name = label.Name, Color = label.Color };
+
         private static TaskWatcherDTO ToWatcherDTO(TaskWatcher watcher)
         {
             return new TaskWatcherDTO { UserId = watcher.UserId, FullName = DisplayName(watcher.User), AddedAt = watcher.AddedAt };
@@ -1288,7 +1333,9 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
                 IsWatching = task.Watchers.Any(w => w.UserId == userId),
                 CanWatch = !archived,
                 CanManageWatchers = !archived && (IsAssigner(task, userId) || isAdmin),
-                CanComment = !archived
+                CanComment = !archived,
+                Labels = task.Labels.Where(l => l.Label != null).Select(l => ToLabelDTO(l.Label)).OrderBy(l => l.Name).ToList(),
+                CanManageLabels = !archived && (IsAssigner(task, userId) || IsProjectLead(task, userId) || isAdmin)
             };
         }
     }

@@ -1,0 +1,50 @@
+@model AdminHomeViewModel
+@{
+    ViewData["Title"] = "Tổng quan quản trị";
+}
+
+<h1 class="h4 mb-3">Tổng quan quản trị</h1>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl">
+        <a class="card text-decoration-none h-100" asp-controller="Users" asp-action="Index">
+            <div class="card-body"><div class="text-muted small">Người dùng</div><div class="h3 mb-0">@Model.TotalUsers</div><div class="small text-muted">@Model.ActiveUsers đang hoạt động</div></div>
+        </a>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+        <a class="card text-decoration-none h-100" asp-controller="Rooms" asp-action="Index">
+            <div class="card-body"><div class="text-muted small">Phòng họp</div><div class="h3 mb-0">@Model.Rooms</div></div>
+        </a>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+        <a class="card text-decoration-none h-100" asp-controller="Equipment" asp-action="Index">
+            <div class="card-body"><div class="text-muted small">Thiết bị</div><div class="h3 mb-0">@Model.Equipment</div></div>
+        </a>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+        <a class="card text-decoration-none h-100" asp-controller="Labels" asp-action="Index">
+            <div class="card-body"><div class="text-muted small">Nhãn</div><div class="h3 mb-0">@Model.Labels</div></div>
+        </a>
+    </div>
+</div>
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+    <h2 class="h5 mb-0">Hoạt động gần đây</h2>
+    <a class="btn btn-outline-secondary btn-sm" asp-controller="System" asp-action="ActivityLogs">Xem tất cả</a>
+</div>
+@if (Model.RecentLogs.Count == 0)
+{
+    <p class="text-muted">Chưa có hoạt động nào.</p>
+}
+else
+{
+    <ul class="list-group">
+        @foreach (var log in Model.RecentLogs)
+        {
+            <li class="list-group-item">
+                <div class="fw-semibold">@ActivityLabels.Action(log.Action)</div>
+                <div class="small text-muted">@(log.UserName ?? "Hệ thống") · @log.CreatedAt.ToLocalTime().ToString("HH:mm dd/MM/yyyy")@(log.Detail != null ? " · " + log.Detail : "")</div>
+            </li>
+        }
+    </ul>
+}

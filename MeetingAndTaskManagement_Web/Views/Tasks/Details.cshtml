@@ -149,6 +149,41 @@
     </div>
 </div>
 
+@if (task.Labels.Count > 0 || task.CanManageLabels)
+{
+    <div class="card mb-3" id="nhan">
+        <div class="card-header fw-semibold">Nhãn</div>
+        <div class="card-body">
+            @if (task.Labels.Count == 0)
+            {
+                <p class="text-muted">Chưa gắn nhãn nào.</p>
+            }
+            else
+            {
+                <p>
+                    @foreach (var label in task.Labels)
+                    {
+                        <span class="badge me-1" style="background-color:@label.Color">@label.Name</span>
+                    }
+                </p>
+            }
+            @if (task.CanManageLabels && Model.LabelOptions.Count > 0)
+            {
+                <form asp-action="SetLabels" asp-route-id="@task.Id" method="post">
+                    @foreach (var option in Model.LabelOptions)
+                    {
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="labelIds" value="@option.Id" id="label-@option.Id" checked="@task.Labels.Any(l => l.Id == option.Id)" />
+                            <label class="form-check-label" for="label-@option.Id">@option.Name</label>
+                        </div>
+                    }
+                    <button type="submit" class="btn btn-outline-primary btn-sm mt-2">Lưu nhãn</button>
+                </form>
+            }
+        </div>
+    </div>
+}
+
 <div class="card mb-3" id="nguoi-theo-doi">
     <div class="card-header fw-semibold d-flex flex-wrap align-items-center justify-content-between gap-2">
         <span>Người theo dõi (@task.Watchers.Count)</span>

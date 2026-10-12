@@ -40,6 +40,7 @@ namespace MeetingAndTaskManagement_API.Models.Domain
         public ICollection<TaskHistory> Histories { get; set; } = new List<TaskHistory>();
         public ICollection<ChecklistItem> ChecklistItems { get; set; } = new List<ChecklistItem>();
         public ICollection<TaskWatcher> Watchers { get; set; } = new List<TaskWatcher>();
+        public ICollection<TaskLabel> Labels { get; set; } = new List<TaskLabel>();
         public ICollection<TaskComment> Comments { get; set; } = new List<TaskComment>();
     }
 }

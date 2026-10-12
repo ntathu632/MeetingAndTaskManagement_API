@@ -1,3 +1,4 @@
+using MeetingAndTaskManagement_Contracts.DTO.Labels;
 using MeetingAndTaskManagement_Contracts.Enums;
 
 namespace MeetingAndTaskManagement_Contracts.DTO.Tasks
@@ -52,6 +53,10 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Tasks
         public bool CanManageWatchers { get; set; }
         // Người xem được công việc đều bình luận được; false khi dự án đã lưu trữ (SRS 3B.3, BR-PRJ-05)
         public bool CanComment { get; set; }
+        // Nhãn còn hiệu lực của công việc (FR-TSK-15)
+        public List<LabelDTO> Labels { get; set; } = new();
+        // Người giao, trưởng dự án, Admin gắn nhãn (FR-TSK-15); false khi dự án đã lưu trữ
+        public bool CanManageLabels { get; set; }
     }
 
     // Một dòng của GET /tasks

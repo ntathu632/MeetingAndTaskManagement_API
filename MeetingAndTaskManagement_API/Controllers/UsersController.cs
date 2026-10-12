@@ -18,9 +18,13 @@ namespace MeetingAndTaskManagement_API.Controllers
         private readonly IUserService _userService;
         private readonly IUserAccountService _userAccountService;
         private readonly IProfileService _profileService;
+        private readonly IUserTransferService _userTransferService;
+        private readonly IUserImportService _userImportService;
 
-        public UsersController(IUserService userService, IUserAccountService userAccountService, IProfileService profileService)
+        public UsersController(IUserService userService, IUserAccountService userAccountService, IProfileService profileService, IUserTransferService userTransferService, IUserImportService userImportService)
         {
+            _userTransferService = userTransferService;
+            _userImportService = userImportService;
             _userService = userService;
             _userAccountService = userAccountService;
             _profileService = profileService;
@@ -59,6 +63,22 @@ namespace MeetingAndTaskManagement_API.Controllers
             return CreatedAtAction(nameof(Get), new { id = created.User.Id }, created);
         }
 
+        // FR-USR-08: tệp .xlsx, cột Họ tên, Email, SĐT, Chức danh, Mã phòng ban, Vai trò; dòng lỗi được trả về kèm lý do
+        [HttpPost("import")]
+        [Authorize(Roles = nameof(Role.Admin))]
+        [Consumes("multipart/form-data")]
+        [RequestSizeLimit(UserImportLimits.MaxFileBytes + 1024 * 1024)]
+        public async Task<ActionResult<UserImportResultDTO>> Import(IFormFile? file)
+        {
+            if (file == null || file.Length == 0)
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Vui lòng chọn tệp Excel cần import");
+            }
+
+            await using var stream = file.OpenReadStream();
+            return Ok(await _userImportService.ImportAsync(stream, file.FileName, file.Length));
+        }
+
         // FR-USR-02
         [HttpPut("{id:int}")]
         [Authorize(Roles = nameof(Role.Admin))]
@@ -74,6 +94,22 @@ namespace MeetingAndTaskManagement_API.Controllers
         {
             await _userAccountService.DeactivateAsync(id, GetCurrentUserId());
             return NoContent();
+        }
+
+        // FR-USR-03, FR-USR-07
+        [HttpGet("{id:int}/open-items")]
+        [Authorize(Roles = nameof(Role.Admin))]
+        public async Task<ActionResult<UserOpenItemsDTO>> GetOpenItems(int id)
+        {
+            return Ok(await _userTransferService.GetOpenItemsAsync(id));
+        }
+
+        // FR-USR-07
+        [HttpPost("{id:int}/transfer")]
+        [Authorize(Roles = nameof(Role.Admin))]
+        public async Task<ActionResult<TransferUserResultDTO>> Transfer(int id, [FromBody] TransferUserRequestDTO request)
+        {
+            return Ok(await _userTransferService.TransferAsync(id, GetCurrentUserId(), request));
         }
 
         // FR-USR-12

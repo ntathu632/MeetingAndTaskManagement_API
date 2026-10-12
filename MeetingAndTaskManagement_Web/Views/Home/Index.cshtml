@@ -205,6 +205,12 @@
     }
 </section>
 
+@* FR-RPT-01: công việc của tôi (việc sắp đến hạn, quá hạn, số việc theo trạng thái) *@
+@if (ViewData["TaskDashboard"] is MeetingAndTaskManagement_Contracts.DTO.Dashboard.TaskDashboardDTO taskDashboard)
+{
+    <partial name="_DashboardTasks" model="taskDashboard" />
+}
+
 @section Scripts {
     <script src="~/js/home.js" asp-append-version="true"></script>
 }

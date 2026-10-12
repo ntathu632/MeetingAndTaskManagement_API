@@ -14,8 +14,16 @@ public class HomeController : Controller
         _apiClient = apiClient;
     }
 
+    // Admin có khu riêng nên vào trang chủ sẽ được đưa sang khu quản trị; Admin vẫn dùng được Lịch, Cuộc họp, Công việc qua menu
     public async Task<IActionResult> Index()
     {
+        if (User.IsInRole("Admin"))
+        {
+            return RedirectToAction("Index", "Home", new { area = "Admin" });
+        }
+
+        // FR-RPT-01: phần công việc của dashboard (việc sắp đến hạn, quá hạn, số việc theo trạng thái)
+        ViewData["TaskDashboard"] = await _apiClient.GetAsync<TaskDashboardDTO>("dashboard/tasks");
         return View(await _apiClient.GetAsync<DashboardDTO>("dashboard"));
     }
 }

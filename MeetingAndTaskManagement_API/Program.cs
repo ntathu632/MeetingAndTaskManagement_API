@@ -13,6 +13,7 @@ using MeetingAndTaskManagement_API.Repositories.Reports;
 using MeetingAndTaskManagement_API.Repositories.Minutes;
 using MeetingAndTaskManagement_API.Repositories.Auth;
 using MeetingAndTaskManagement_API.Repositories.Meetings;
+using MeetingAndTaskManagement_API.Repositories.Labels;
 using MeetingAndTaskManagement_API.Repositories.Projects;
 using MeetingAndTaskManagement_API.Repositories.Rooms;
 using MeetingAndTaskManagement_API.Repositories.Users;
@@ -24,6 +25,7 @@ using MeetingAndTaskManagement_API.Services.Auth;
 using MeetingAndTaskManagement_API.Services.Email;
 using MeetingAndTaskManagement_API.Services.Files;
 using MeetingAndTaskManagement_API.Services.Meetings;
+using MeetingAndTaskManagement_API.Services.Labels;
 using MeetingAndTaskManagement_API.Services.Projects;
 using MeetingAndTaskManagement_API.Repositories.Tasks;
 using MeetingAndTaskManagement_API.Services.Tasks;
@@ -45,6 +47,7 @@ using Microsoft.OpenApi.Models;
 const string TokenRevokedItemKey = "TokenRevoked";
 
 var builder = WebApplication.CreateBuilder(args);
+builder.UseAppSerilog("api");
 
 // Add services to the container.
 
@@ -135,6 +138,7 @@ builder.Services.AddScoped<IRefreshTokenRepository, SQLRefreshTokenRepository>()
 builder.Services.AddScoped<IDepartmentRepository, SQLDepartmentRepository>();
 builder.Services.AddScoped<IUserRepository, SQLUserRepository>();
 builder.Services.AddScoped<IEquipmentRepository, SQLEquipmentRepository>();
+builder.Services.AddScoped<ILabelRepository, SQLLabelRepository>();
 builder.Services.AddScoped<IRoomRepository, SQLRoomRepository>();
 builder.Services.AddScoped<IMeetingRepository, SQLMeetingRepository>();
 builder.Services.AddScoped<IProjectRepository, SQLProjectRepository>();
@@ -145,14 +149,20 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IDepartmentService, DepartmentService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IUserAccountService, UserAccountService>();
+builder.Services.AddScoped<IUserTransferRepository, SQLUserTransferRepository>();
+builder.Services.AddScoped<IUserTransferService, UserTransferService>();
+builder.Services.AddScoped<IUserImportService, UserImportService>();
 builder.Services.AddScoped<IProfileService, ProfileService>();
 builder.Services.AddScoped<IEquipmentService, EquipmentService>();
+builder.Services.AddScoped<ILabelService, LabelService>();
 builder.Services.AddScoped<IRoomService, RoomService>();
 builder.Services.AddScoped<IMeetingService, MeetingService>();
 builder.Services.AddScoped<IProjectService, ProjectService>();
 builder.Services.AddScoped<ITaskRepository, SQLTaskRepository>();
 builder.Services.AddScoped<ITaskService, TaskService>();
 builder.Services.AddScoped<IActivityLogRepository, SQLActivityLogRepository>();
+builder.Services.AddScoped<ISystemSettingRepository, SQLSystemSettingRepository>();
+builder.Services.AddScoped<ISystemSettingsService, SystemSettingsService>();
 builder.Services.AddScoped<IActivityLogService, ActivityLogService>();
 builder.Services.AddScoped<INotificationRepository, SQLNotificationRepository>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
@@ -179,11 +189,14 @@ builder.Services.AddScoped<ICalendarRepository, SQLCalendarRepository>();
 builder.Services.AddScoped<ICalendarService, CalendarService>();
 builder.Services.AddScoped<MeetingAndTaskManagement_API.Repositories.Dashboard.IDashboardRepository, MeetingAndTaskManagement_API.Repositories.Dashboard.SQLDashboardRepository>();
 builder.Services.AddScoped<MeetingAndTaskManagement_API.Services.Dashboard.IDashboardService, MeetingAndTaskManagement_API.Services.Dashboard.DashboardService>();
+builder.Services.AddScoped<MeetingAndTaskManagement_API.Repositories.Dashboard.ITaskDashboardRepository, MeetingAndTaskManagement_API.Repositories.Dashboard.SQLTaskDashboardRepository>();
+builder.Services.AddScoped<MeetingAndTaskManagement_API.Services.Dashboard.ITaskDashboardService, MeetingAndTaskManagement_API.Services.Dashboard.TaskDashboardService>();
 builder.Services.AddScoped<MeetingAndTaskManagement_API.Repositories.Availability.IAvailabilityRepository, MeetingAndTaskManagement_API.Repositories.Availability.SQLAvailabilityRepository>();
 builder.Services.AddScoped<MeetingAndTaskManagement_API.Services.Availability.IAvailabilityService, MeetingAndTaskManagement_API.Services.Availability.AvailabilityService>();
 builder.Services.AddScoped<IMinutesRepository, SQLMinutesRepository>();
 builder.Services.AddScoped<IMinutesHtmlSanitizer, MinutesHtmlSanitizer>();
 builder.Services.AddScoped<IMinutesService, MinutesService>();
+builder.Services.AddScoped<IMinutesPdfService, MinutesPdfService>();
 builder.Services.AddScoped<IMeetingTaskRepository, SQLMeetingTaskRepository>();
 builder.Services.AddScoped<ILinkableTaskReader, TaskServiceLinkableTaskReader>();
 builder.Services.AddScoped<IMeetingTaskService, MeetingTaskService>();
@@ -230,11 +243,15 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
+builder.Services.AddAppRateLimiting();
+
 var app = builder.Build();
 
 await DbInitializer.InitializeAsync(app.Services);
 
 // Configure the HTTP request pipeline.
+// NFR-LOG-01: đặt trước bộ xử lý lỗi để log ghi đúng mã trạng thái cuối cùng (401, 404... chứ không phải 500)
+app.UseAppRequestLogging();
 app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
@@ -245,7 +262,17 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+// NFR-SEC-02: header bảo mật cơ bản cho mọi phản hồi
+app.Use(async (context, next) =>
+{
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["X-Frame-Options"] = "DENY";
+    context.Response.Headers["Referrer-Policy"] = "no-referrer";
+    await next();
+});
+
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();

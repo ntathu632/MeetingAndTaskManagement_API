@@ -26,6 +26,7 @@ namespace MeetingAndTaskManagement_API.Data.Seed
 
             await SeedRolesAsync(roleManager);
             var admin = await SeedAdminAsync(userManager);
+            await SeedSystemSettingsAsync(context, admin.Id);
             await SeedDepartmentsAsync(context, admin.Id);
             await SeedEquipmentAsync(context, admin.Id);
             await SeedRoomsAsync(context, admin.Id);
@@ -36,9 +37,30 @@ namespace MeetingAndTaskManagement_API.Data.Seed
             await SeedDemoTasksAsync(context);
             await SeedDemoChecklistsAsync(context);
             await SeedDemoWatchersAsync(context);
+            await SeedDemoLabelsAsync(context, admin.Id);
             await SeedDemoCommentsAsync(context);
             await DemoMeetingSeed.SeedAsync(context, userManager, admin.Id);
             await SeedDemoDepartmentHeadsAsync(context);
+        }
+
+        // BR-SYS-02: cấu hình mặc định (giờ làm việc, ngày làm việc, thời gian nhắc họp); chỉ tạo khi bảng còn trống
+        private static async Task SeedSystemSettingsAsync(AppDbContext context, int adminId)
+        {
+            if (await context.SystemSettings.AnyAsync())
+            {
+                return;
+            }
+
+            var now = DateTime.UtcNow;
+            (string Key, string Value)[] defaults =
+            [
+                (SystemSettingKeys.WorkdayStart, "08:00"),
+                (SystemSettingKeys.WorkdayEnd, "17:00"),
+                (SystemSettingKeys.WorkingDays, "1,2,3,4,5"),
+                (SystemSettingKeys.DefaultReminderMinutes, "15")
+            ];
+            context.SystemSettings.AddRange(defaults.Select(d => new SystemSetting { Key = d.Key, Value = d.Value, UpdatedAt = now, UpdatedBy = adminId }));
+            await context.SaveChangesAsync();
         }
 
         // BR-USR-02: trưởng phòng demo theo chức danh; chỉ gán khi chưa phòng ban nào có trưởng phòng
@@ -380,6 +402,47 @@ namespace MeetingAndTaskManagement_API.Data.Seed
                         SortOrder = index + 1,
                         CreatedBy = task.AssigneeId
                     });
+                }
+            }
+            await context.SaveChangesAsync();
+        }
+
+        // BR-SYS-02: nhãn công việc mẫu và vài lần gắn nhãn; chỉ tạo khi chưa có nhãn nào (kể cả nhãn đã xóa mềm)
+        private static async Task SeedDemoLabelsAsync(AppDbContext context, int adminId)
+        {
+            if (await context.Labels.IgnoreQueryFilters().AnyAsync())
+            {
+                return;
+            }
+
+            var labels = new[]
+            {
+                new Label { Name = "Gấp", Color = "#DC3545", CreatedBy = adminId },
+                new Label { Name = "Giao diện", Color = "#0D6EFD", CreatedBy = adminId },
+                new Label { Name = "Máy chủ", Color = "#6F42C1", CreatedBy = adminId },
+                new Label { Name = "Khách hàng", Color = "#198754", CreatedBy = adminId }
+            };
+            context.Labels.AddRange(labels);
+            await context.SaveChangesAsync();
+
+            var byName = labels.ToDictionary(l => l.Name, l => l.Id);
+            var tasks = (await context.Tasks.OrderBy(t => t.Id).ToListAsync())
+                .GroupBy(t => t.Title)
+                .ToDictionary(g => g.Key, g => g.First());
+
+            (string TaskTitle, string Label)[] links =
+            [
+                ("Xây dựng chức năng đăng nhập một lần", "Máy chủ"),
+                ("Xây dựng chức năng đăng nhập một lần", "Gấp"),
+                ("Thiết kế giao diện trang chủ cổng thông tin", "Giao diện"),
+                ("Lập danh sách khách hàng thân thiết", "Khách hàng"),
+                ("Thiết kế quà tặng tri ân", "Khách hàng")
+            ];
+            foreach (var (taskTitle, label) in links)
+            {
+                if (tasks.TryGetValue(taskTitle, out var task))
+                {
+                    context.TaskLabels.Add(new TaskLabel { TaskId = task.Id, LabelId = byName[label] });
                 }
             }
             await context.SaveChangesAsync();

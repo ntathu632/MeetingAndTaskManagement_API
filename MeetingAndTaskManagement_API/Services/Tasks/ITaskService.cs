@@ -1,4 +1,5 @@
 using MeetingAndTaskManagement_Contracts.DTO;
+using MeetingAndTaskManagement_Contracts.DTO.Labels;
 using MeetingAndTaskManagement_Contracts.DTO.Tasks;
 
 namespace MeetingAndTaskManagement_API.Services.Tasks
@@ -26,6 +27,7 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
         // Created = true khi người theo dõi vừa được thêm; false khi đã theo dõi từ trước (không đổi gì)
         Task<(TaskWatcherDTO Watcher, bool Created)> AddWatcherAsync(int taskId, int userId, bool isAdmin, AddTaskWatcherRequestDTO request);
         Task RemoveWatcherAsync(int taskId, int watcherUserId, int userId, bool isAdmin);
+        Task<List<LabelDTO>> SetLabelsAsync(int taskId, int userId, bool isAdmin, SetTaskLabelsRequestDTO request);
         Task<List<ChecklistItemDTO>> GetChecklistAsync(int taskId, int userId, bool isAdmin);
         Task<ChecklistItemDTO> AddChecklistItemAsync(int taskId, int userId, bool isAdmin, AddChecklistItemRequestDTO request);
         Task<ChecklistItemDTO> UpdateChecklistItemAsync(int taskId, int itemId, int userId, bool isAdmin, UpdateChecklistItemRequestDTO request);

@@ -71,6 +71,9 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
         Task<TaskWatcher?> GetWatcherAsync(int taskId, int userId);
         void AddWatcher(TaskWatcher watcher);
         void RemoveWatcher(TaskWatcher watcher);
+        // Các nhãn còn hiệu lực (chưa xóa mềm) trong số các id; có theo dõi thay đổi
+        Task<List<Label>> GetLabelsAsync(IReadOnlyCollection<int> ids);
+        void RemoveLabel(TaskLabel label);
         // Theo thứ tự hiển thị
         Task<List<ChecklistItem>> GetChecklistAsync(int taskId);
         // Có theo dõi thay đổi; null khi mục không thuộc công việc

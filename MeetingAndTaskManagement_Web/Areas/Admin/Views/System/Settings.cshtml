@@ -1,0 +1,55 @@
+@model MeetingAndTaskManagement_Contracts.DTO.System.SystemSettingsDTO
+@{
+    ViewData["Title"] = "Cấu hình hệ thống";
+    var dayNames = new[] { (1, "Thứ hai"), (2, "Thứ ba"), (3, "Thứ tư"), (4, "Thứ năm"), (5, "Thứ sáu"), (6, "Thứ bảy"), (7, "Chủ nhật") };
+}
+
+<h1 class="h4 mb-3">Cấu hình hệ thống</h1>
+
+<div class="row">
+    <div class="col-lg-6">
+        <form asp-action="Settings" method="post">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-6">
+                    <label asp-for="WorkdayStart" class="form-label">Giờ bắt đầu làm việc</label>
+                    <input asp-for="WorkdayStart" type="time" class="form-control" />
+                    <span asp-validation-for="WorkdayStart" class="text-danger"></span>
+                </div>
+                <div class="col-6">
+                    <label asp-for="WorkdayEnd" class="form-label">Giờ kết thúc làm việc</label>
+                    <input asp-for="WorkdayEnd" type="time" class="form-control" />
+                    <span asp-validation-for="WorkdayEnd" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Ngày làm việc trong tuần</label>
+                @foreach (var (value, name) in dayNames)
+                {
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="WorkingDays" value="@value" id="day-@value" checked="@Model.WorkingDays.Contains(value)" />
+                        <label class="form-check-label" for="day-@value">@name</label>
+                    </div>
+                }
+                <span asp-validation-for="WorkingDays" class="text-danger"></span>
+                <div class="form-text">Dùng cho báo cáo sử dụng phòng.</div>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="DefaultReminderMinutes" class="form-label">Nhắc họp mặc định cho tài khoản mới</label>
+                <select asp-for="DefaultReminderMinutes" class="form-select">
+                    @foreach (var minutes in MeetingAndTaskManagement_Contracts.DTO.System.SystemSettingsDTO.ReminderChoices)
+                    {
+                        <option value="@minutes" selected="@(minutes == Model.DefaultReminderMinutes)">@minutes phút trước khi họp</option>
+                    }
+                </select>
+                <span asp-validation-for="DefaultReminderMinutes" class="text-danger"></span>
+                <div class="form-text">Không đổi thời gian nhắc của người dùng đã có.</div>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Lưu</button>
+        </form>
+    </div>
+</div>

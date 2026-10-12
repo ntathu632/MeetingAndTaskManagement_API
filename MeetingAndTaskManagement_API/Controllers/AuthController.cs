@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.RateLimiting;
+using MeetingAndTaskManagement_API.Middlewares;
 using System.IdentityModel.Tokens.Jwt;
 using MeetingAndTaskManagement_API.CustomActionFilter;
 using MeetingAndTaskManagement_API.Exceptions;
@@ -22,6 +24,7 @@ namespace MeetingAndTaskManagement_API.Controllers
 
         // FR-AUTH-01, FR-AUTH-07
         [HttpPost("login")]
+        [EnableRateLimiting(RateLimitPolicies.Login)]
         [AllowAnonymous]
         public async Task<ActionResult<AuthTokenDTO>> Login(LoginRequestDTO request)
         {
@@ -31,6 +34,7 @@ namespace MeetingAndTaskManagement_API.Controllers
 
         // FR-AUTH-04: luôn trả 200 dù email có tồn tại hay không
         [HttpPost("forgot-password")]
+        [EnableRateLimiting(RateLimitPolicies.ForgotPassword)]
         [AllowAnonymous]
         public async Task<IActionResult> ForgotPassword(ForgotPasswordRequestDTO request)
         {

@@ -1,6 +1,7 @@
 using MeetingAndTaskManagement_API.Exceptions;
 using MeetingAndTaskManagement_API.Repositories.Reports;
 using MeetingAndTaskManagement_API.Services.Users;
+using MeetingAndTaskManagement_API.Services.System;
 using MeetingAndTaskManagement_Contracts.DTO.Reports;
 using MeetingAndTaskManagement_Contracts.Enums;
 using MeetingAndTaskManagement_Contracts.Errors;
@@ -12,18 +13,16 @@ namespace MeetingAndTaskManagement_API.Services.Reports
         // BR-GEN-01: ngày tính theo giờ Việt Nam (UTC+7)
         private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
 
-        // BR-RPT-02: giờ và ngày làm việc mặc định 08:00–17:00, thứ Hai – thứ Sáu. Cấu hình hệ thống (FR-SYS-02) chưa làm nên dùng hằng số này
-        private static readonly TimeSpan WorkdayStart = TimeSpan.FromHours(8);
-        private static readonly TimeSpan WorkdayEnd = TimeSpan.FromHours(17);
-
         private readonly IReportRepository _reportRepository;
         private readonly IDepartmentService _departmentService;
+        private readonly ISystemSettingsService _settingsService;
         private readonly TimeProvider _timeProvider;
 
-        public ReportService(IReportRepository reportRepository, IDepartmentService departmentService, TimeProvider timeProvider)
+        public ReportService(IReportRepository reportRepository, IDepartmentService departmentService, ISystemSettingsService settingsService, TimeProvider timeProvider)
         {
             _reportRepository = reportRepository;
             _departmentService = departmentService;
+            _settingsService = settingsService;
             _timeProvider = timeProvider;
         }
 
@@ -148,8 +147,10 @@ namespace MeetingAndTaskManagement_API.Services.Reports
                 }
             }
 
-            var workdayHours = (WorkdayEnd - WorkdayStart).TotalHours;
-            var workingDays = CountWorkingDays(from, to);
+            // BR-RPT-02: giờ và ngày làm việc lấy từ cấu hình hệ thống (FR-SYS-02)
+            var settings = await _settingsService.GetAsync();
+            var workdayHours = (TimeOnly.Parse(settings.WorkdayEnd) - TimeOnly.Parse(settings.WorkdayStart)).TotalHours;
+            var workingDays = CountWorkingDays(from, to, settings.WorkingDays);
             var availableHours = workdayHours * workingDays;
             var meetings = await _reportRepository.GetMeetingsAsync(StartOfDayUtc(from), StartOfDayUtc(to.AddDays(1)));
 
@@ -198,12 +199,12 @@ namespace MeetingAndTaskManagement_API.Services.Reports
         // 00:00 giờ Việt Nam của một ngày, đổi sang UTC
         private static DateTime StartOfDayUtc(DateOnly date) => date.ToDateTime(TimeOnly.MinValue) - VietnamOffset;
 
-        private static int CountWorkingDays(DateOnly from, DateOnly to)
+        private static int CountWorkingDays(DateOnly from, DateOnly to, IReadOnlyCollection<int> workingDays)
         {
             var count = 0;
             for (var day = from; day <= to; day = day.AddDays(1))
             {
-                if (day.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday))
+                if (workingDays.Contains(((int)day.DayOfWeek + 6) % 7 + 1))
                 {
                     count++;
                 }

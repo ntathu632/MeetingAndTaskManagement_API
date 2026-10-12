@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using MeetingAndTaskManagement_API.Exceptions;
 using MeetingAndTaskManagement_API.Services.Tasks;
 using MeetingAndTaskManagement_Contracts.DTO;
+using MeetingAndTaskManagement_Contracts.DTO.Labels;
 using MeetingAndTaskManagement_Contracts.DTO.Tasks;
 using MeetingAndTaskManagement_Contracts.Enums;
 using MeetingAndTaskManagement_Contracts.Errors;
@@ -148,6 +149,13 @@ namespace MeetingAndTaskManagement_API.Controllers
         {
             await _taskService.RemoveWatcherAsync(id, userId, GetUserId(), IsAdmin());
             return NoContent();
+        }
+
+        // FR-TSK-15: thay toàn bộ nhãn của công việc
+        [HttpPut("{id:int}/labels")]
+        public async Task<ActionResult<List<LabelDTO>>> SetLabels(int id, SetTaskLabelsRequestDTO request)
+        {
+            return Ok(await _taskService.SetLabelsAsync(id, GetUserId(), IsAdmin(), request));
         }
 
         // FR-TSK-10

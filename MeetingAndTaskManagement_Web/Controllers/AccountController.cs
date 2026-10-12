@@ -34,7 +34,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
         {
             if (User.Identity?.IsAuthenticated == true)
             {
-                return RedirectAfterLogin(returnUrl);
+                return RedirectAfterLogin(returnUrl, User.IsInRole("Admin"));
             }
 
             ViewData["ReturnUrl"] = returnUrl;
@@ -73,7 +73,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             {
                 return RedirectToAction("ChangePassword", "Account");
             }
-            return RedirectAfterLogin(returnUrl);
+            return RedirectAfterLogin(returnUrl, user.Role == "Admin");
         }
 
         // SCR-02 (FR-AUTH-04): quên mật khẩu. Luôn báo như nhau dù email có tồn tại hay không
@@ -310,11 +310,12 @@ namespace MeetingAndTaskManagement_Web.Controllers
             };
         }
 
-        private IActionResult RedirectAfterLogin(string? returnUrl)
+        // Admin vào thẳng khu quản trị riêng; các vai trò khác vào trang chủ người dùng
+        private IActionResult RedirectAfterLogin(string? returnUrl, bool isAdmin)
         {
             return !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl)
                 ? LocalRedirect(returnUrl)
-                : RedirectToAction("Index", "Home");
+                : isAdmin ? RedirectToAction("Index", "Home", new { area = "Admin" }) : RedirectToAction("Index", "Home");
         }
 
         // UC-01 luồng 3a, 4a, 4b: các lỗi đăng nhập hiển thị ngay trên form
@@ -322,6 +323,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
         {
             switch (exception.Code)
             {
+                case ErrorCodes.RateLimited:
                 case ErrorCodes.InvalidCredentials:
                     message = exception.Problem.Title;
                     return true;

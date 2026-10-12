@@ -39,6 +39,8 @@ namespace MeetingAndTaskManagement_Contracts.Errors
         public const string TooManyParticipants = "TOO_MANY_PARTICIPANTS";
         public const string MeetingNotEditable = "MEETING_NOT_EDITABLE";
         public const string ConcurrencyConflict = "CONCURRENCY_CONFLICT";
+        public const string LabelNameExists = "LABEL_NAME_EXISTS";
+        public const string RateLimited = "RATE_LIMITED";
         public const string PreconditionRequired = "PRECONDITION_REQUIRED";
         public const string InvalidStatusTransition = "INVALID_STATUS_TRANSITION";
         public const string MeetingClosed = "MEETING_CLOSED";

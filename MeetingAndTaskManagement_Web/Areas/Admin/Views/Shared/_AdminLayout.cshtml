@@ -1,0 +1,80 @@
+@using MeetingAndTaskManagement_Contracts.DTO.Auth
+@using MeetingAndTaskManagement_Web.ApiClients
+@using MeetingAndTaskManagement_Web.Navigation
+@inject PageAvailability PageAvailability
+@{
+    // Khu quản trị có khung riêng, tách khỏi giao diện người dùng (chỉ làm bố cục, phần chi tiết do Thư làm)
+    var currentUser = Context.Items[CurrentUserFilter.ItemKey] as CurrentUserDTO;
+    var adminItems = currentUser == null
+        ? new List<MenuItem>()
+        : MenuBuilder.Build(currentUser).Where(g => g.Title == "Quản trị").SelectMany(g => g.Items).ToList();
+    var controller = ViewContext.RouteData.Values["controller"] as string;
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Quản trị MeetSpace</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/MeetingAndTaskManagement_Web.styles.css" asp-append-version="true" />
+</head>
+<body>
+    <nav class="navbar navbar-dark bg-dark">
+        <div class="container-fluid">
+            <a class="navbar-brand" asp-area="Admin" asp-controller="Home" asp-action="Index">MeetSpace · Quản trị</a>
+            <div class="d-flex align-items-center gap-2">
+                <a class="btn btn-sm btn-outline-light" asp-area="" asp-controller="Calendar" asp-action="Index">Lịch họp</a>
+                @if (currentUser != null)
+                {
+                    <span class="navbar-text d-none d-md-inline">@currentUser.FullName</span>
+                    <form asp-area="" asp-controller="Account" asp-action="Logout" method="post" class="mb-0">
+                        <button type="submit" class="btn btn-sm btn-light">Đăng xuất</button>
+                    </form>
+                }
+                <button class="navbar-toggler d-lg-none" type="button" data-bs-toggle="collapse" data-bs-target="#adminMenu" aria-controls="adminMenu" aria-label="Mở menu quản trị">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid">
+        <div class="row">
+            <nav id="adminMenu" class="col-lg-2 collapse d-lg-block bg-light border-end min-vh-100 py-3" aria-label="Menu quản trị">
+                <ul class="nav flex-column">
+                    <li class="nav-item">
+                        <a class="nav-link @(controller == "Home" ? "active fw-semibold" : "")" asp-area="Admin" asp-controller="Home" asp-action="Index">Tổng quan quản trị</a>
+                    </li>
+                    @foreach (var item in adminItems)
+                    {
+                        var url = PageAvailability.Exists(item.Controller, item.Action, item.Area)
+                            ? Url.Action(item.Action, item.Controller, new { area = item.Area })
+                            : null;
+                        <li class="nav-item">
+                            @if (url == null)
+                            {
+                                <span class="nav-link disabled">@item.Label</span>
+                            }
+                            else
+                            {
+                                <a class="nav-link @(item.Controller == controller ? "active fw-semibold" : "")" href="@url">@item.Label</a>
+                            }
+                        </li>
+                    }
+                </ul>
+            </nav>
+            <main role="main" class="col-lg-10 p-3">
+                <partial name="_Flash" />
+                @RenderBody()
+            </main>
+        </div>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
