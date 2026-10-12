@@ -490,3 +490,4 @@ secrets.json
 *.key
 *.bak
 **/App_Data/uploads/
+**/App_Data/keys/

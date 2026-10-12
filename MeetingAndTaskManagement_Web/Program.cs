@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using MeetingAndTaskManagement_Web.Logging;
 using MeetingAndTaskManagement_Web.ApiClients;
 using MeetingAndTaskManagement_Web.Navigation;
@@ -13,6 +14,10 @@ builder.Services.AddOptions<ApiClientOptions>()
     .Bind(builder.Configuration.GetSection(ApiClientOptions.SectionName))
     .ValidateDataAnnotations()
     .ValidateOnStart();
+
+// Khóa bảo vệ dữ liệu (cookie đăng nhập, chống giả mạo form) lưu ra tệp để không mất phiên khi ứng dụng khởi động lại trên máy chủ
+builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(builder.Environment.ContentRootPath, "App_Data", "keys")));
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddMemoryCache();

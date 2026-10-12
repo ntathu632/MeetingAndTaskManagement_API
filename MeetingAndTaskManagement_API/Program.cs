@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using System.IdentityModel.Tokens.Jwt;
 using System.Text;
 using MeetingAndTaskManagement_API.CustomActionFilter;
@@ -50,6 +51,10 @@ var builder = WebApplication.CreateBuilder(args);
 builder.UseAppSerilog("api");
 
 // Add services to the container.
+
+// Khóa bảo vệ dữ liệu (token đặt lại mật khẩu...) lưu ra tệp để không mất khi ứng dụng khởi động lại trên máy chủ
+builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(builder.Environment.ContentRootPath, "App_Data", "keys")));
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddDbContext<AppDbContext>(options =>
@@ -274,6 +279,9 @@ app.Use(async (context, next) =>
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();
+
+// Kiểm tra ứng dụng còn sống (không truy vấn CSDL), dùng khi triển khai
+app.MapGet("/health", () => Results.Text("Healthy")).AllowAnonymous();
 
 app.MapControllers();
 
