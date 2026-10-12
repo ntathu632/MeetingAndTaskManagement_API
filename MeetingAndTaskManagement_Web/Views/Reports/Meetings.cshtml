@@ -1,0 +1,60 @@
+@using MeetingAndTaskManagement_Web.Models.Reports
+@model MeetingReportViewModel
+@{
+    ViewData["Title"] = "Báo cáo cuộc họp";
+}
+
+<h1 class="h4 mb-1">Báo cáo cuộc họp theo phòng ban</h1>
+<p class="text-muted small">
+    Cuộc họp Đã lên lịch, Đang họp, Đã kết thúc bắt đầu trong khoảng ngày. Số cuộc họp tính theo phòng ban của người tổ chức;
+    giờ họp của nhân viên và tỷ lệ có mặt chỉ tính các cuộc họp Đã kết thúc, theo điểm danh của nhân viên thuộc phòng ban.
+</p>
+
+<partial name="_RangeForm" model="(Model.From, Model.To)" />
+
+@if (Model.Report.Rows.Count == 0)
+{
+    <p class="text-muted">Không có phòng ban nào để báo cáo.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr>
+                    <th>Phòng ban</th>
+                    <th class="text-end">Số cuộc họp tổ chức</th>
+                    <th class="text-end">Giờ họp theo lịch</th>
+                    <th class="text-end">Giờ họp của nhân viên</th>
+                    <th class="text-end">Có mặt / đã điểm danh</th>
+                    <th style="min-width: 9rem">Tỷ lệ có mặt</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Model.Report.Rows)
+                {
+                    <tr>
+                        <td class="text-break">@row.DepartmentName</td>
+                        <td class="text-end">@row.MeetingCount</td>
+                        <td class="text-end">@ReportLabels.Hours(row.ScheduledHours)</td>
+                        <td class="text-end">@ReportLabels.Hours(row.EmployeeHours)</td>
+                        <td class="text-end">@row.PresentCount / @row.MarkedCount</td>
+                        <td>
+                            @if (row.AttendanceRate is { } rate)
+                            {
+                                <div class="report-bar" role="img" aria-label="@ReportLabels.Percent(rate)">
+                                    <div class="report-bar-fill" style="width: @ReportLabels.BarWidth(rate)%"></div>
+                                </div>
+                                <span class="small">@ReportLabels.Percent(rate)</span>
+                            }
+                            else
+                            {
+                                <span class="small text-muted">Chưa có điểm danh</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

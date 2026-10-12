@@ -1,0 +1,85 @@
+using MeetingAndTaskManagement_Contracts.DTO.Reports;
+using MeetingAndTaskManagement_Contracts.Errors;
+using MeetingAndTaskManagement_Web.ApiClients;
+using MeetingAndTaskManagement_Web.Models.Reports;
+using Microsoft.AspNetCore.Mvc;
+
+namespace MeetingAndTaskManagement_Web.Controllers
+{
+    // SCR-21, 22, 31: báo cáo công việc, cuộc họp theo phòng ban, sử dụng phòng (FR-RPT-02, 03, 05). Phạm vi xem do API quyết định (BR-RPT-03)
+    public class ReportsController : Controller
+    {
+        // BR-GEN-01: giờ Việt Nam (UTC+7)
+        private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
+
+        private readonly ApiClient _apiClient;
+
+        public ReportsController(ApiClient apiClient)
+        {
+            _apiClient = apiClient;
+        }
+
+        public async Task<IActionResult> Tasks(string? groupBy, DateOnly? from, DateOnly? to)
+        {
+            var (start, end) = ResolveRange(from, to);
+            var group = string.IsNullOrWhiteSpace(groupBy) ? TaskReportGroupBy.Department : groupBy;
+            return await ShowAsync(async () => View(new TaskReportViewModel
+            {
+                GroupBy = group,
+                From = start,
+                To = end,
+                Report = await _apiClient.GetAsync<TaskReportDTO>($"reports/tasks?groupBy={group}&from={Format(start)}&to={Format(end)}")
+            }));
+        }
+
+        public async Task<IActionResult> Meetings(DateOnly? from, DateOnly? to)
+        {
+            var (start, end) = ResolveRange(from, to);
+            return await ShowAsync(async () => View(new MeetingReportViewModel
+            {
+                From = start,
+                To = end,
+                Report = await _apiClient.GetAsync<MeetingReportDTO>($"reports/meetings?from={Format(start)}&to={Format(end)}")
+            }));
+        }
+
+        public async Task<IActionResult> Rooms(DateOnly? from, DateOnly? to)
+        {
+            var (start, end) = ResolveRange(from, to);
+            return await ShowAsync(async () => View(new RoomReportViewModel
+            {
+                From = start,
+                To = end,
+                Report = await _apiClient.GetAsync<RoomReportDTO>($"reports/rooms?from={Format(start)}&to={Format(end)}")
+            }));
+        }
+
+        // 403 (không thuộc phạm vi xem) → trang lỗi chung SCR-29; 400 (khoảng ngày sai) → báo ngay trên trang
+        private async Task<IActionResult> ShowAsync(Func<Task<IActionResult>> show)
+        {
+            try
+            {
+                return await show();
+            }
+            catch (ApiException exception) when (exception.Code == ErrorCodes.Forbidden)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden);
+            }
+            catch (ApiException exception) when (exception.Status == StatusCodes.Status400BadRequest)
+            {
+                TempData[AccountController.ErrorMessageKey] = exception.Problem.Detail ?? exception.Problem.Title;
+                return RedirectToAction(ControllerContext.ActionDescriptor.ActionName);
+            }
+        }
+
+        // Mặc định: từ ngày đầu tới ngày cuối của tháng hiện tại
+        private static (DateOnly From, DateOnly To) ResolveRange(DateOnly? from, DateOnly? to)
+        {
+            var today = DateOnly.FromDateTime(DateTime.UtcNow + VietnamOffset);
+            var first = new DateOnly(today.Year, today.Month, 1);
+            return (from ?? first, to ?? first.AddMonths(1).AddDays(-1));
+        }
+
+        private static string Format(DateOnly date) => date.ToString("yyyy-MM-dd");
+    }
+}

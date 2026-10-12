@@ -37,6 +37,33 @@ namespace MeetingAndTaskManagement_API.Data.Seed
             await SeedDemoWatchersAsync(context);
             await SeedDemoCommentsAsync(context);
             await DemoMeetingSeed.SeedAsync(context, userManager, admin.Id);
+            await SeedDemoDepartmentHeadsAsync(context);
+        }
+
+        // BR-USR-02: trưởng phòng demo theo chức danh; chỉ gán khi chưa phòng ban nào có trưởng phòng
+        private static async Task SeedDemoDepartmentHeadsAsync(AppDbContext context)
+        {
+            if (await context.Departments.AnyAsync(d => d.ManagerId != null))
+            {
+                return;
+            }
+
+            (string DepartmentCode, string Email)[] heads =
+            [
+                ("BGD", "hung.dang@mtms.local"),
+                ("KT", "khoa.tran@mtms.local"),
+                ("KD", "trang.hoang@mtms.local")
+            ];
+            var users = await context.Users.ToDictionaryAsync(u => u.Email!, u => u.Id);
+            var departments = await context.Departments.ToDictionaryAsync(d => d.Code);
+            foreach (var (code, email) in heads)
+            {
+                if (departments.TryGetValue(code, out var department) && users.TryGetValue(email, out var userId))
+                {
+                    department.ManagerId = userId;
+                }
+            }
+            await context.SaveChangesAsync();
         }
 
         private static async Task SeedRolesAsync(RoleManager<AppRole> roleManager)

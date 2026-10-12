@@ -1,0 +1,52 @@
+@using MeetingAndTaskManagement_Web.Models.Reports
+@model RoomReportViewModel
+@{
+    ViewData["Title"] = "Báo cáo sử dụng phòng";
+}
+
+<h1 class="h4 mb-1">Báo cáo sử dụng phòng họp</h1>
+<p class="text-muted small">
+    Tỷ lệ sử dụng = tổng thời lượng các cuộc họp (Đã lên lịch, Đang họp, Đã kết thúc) ÷ giờ làm việc trong khoảng ngày
+    (@ReportLabels.Hours(Model.Report.WorkdayHours) mỗi ngày × @Model.Report.WorkingDays ngày làm việc, thứ Hai đến thứ Sáu).
+    Có thể vượt 100% nếu họp ngoài giờ làm việc.
+</p>
+
+<partial name="_RangeForm" model="(Model.From, Model.To)" />
+
+@if (Model.Report.Rows.Count == 0)
+{
+    <p class="text-muted">Chưa có phòng họp nào.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr>
+                    <th>Phòng</th>
+                    <th class="text-end">Số cuộc họp</th>
+                    <th class="text-end">Giờ sử dụng</th>
+                    <th class="text-end">Giờ làm việc</th>
+                    <th style="min-width: 9rem">Tỷ lệ sử dụng</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Model.Report.Rows)
+                {
+                    <tr>
+                        <td class="text-break">@row.RoomName</td>
+                        <td class="text-end">@row.MeetingCount</td>
+                        <td class="text-end">@ReportLabels.Hours(row.UsedHours)</td>
+                        <td class="text-end">@ReportLabels.Hours(row.AvailableHours)</td>
+                        <td>
+                            <div class="report-bar" role="img" aria-label="@ReportLabels.Percent(row.UtilizationRate)">
+                                <div class="report-bar-fill" style="width: @ReportLabels.BarWidth(row.UtilizationRate)%"></div>
+                            </div>
+                            <span class="small">@ReportLabels.Percent(row.UtilizationRate)</span>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
