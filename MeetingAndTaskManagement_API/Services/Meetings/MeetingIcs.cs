@@ -32,7 +32,7 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
                 AddSeries(calendar, meeting.Series, seriesMeetings);
             }
 
-            return new CalendarSerializer().SerializeToString(calendar);
+            return new CalendarSerializer().SerializeToString(calendar) ?? string.Empty;
         }
 
         // Việt Nam không dùng giờ mùa hè nên múi giờ là một độ lệch cố định +07:00; khai báo gọn thay vì dùng quy tắc lịch sử của cơ sở dữ liệu múi giờ
@@ -93,7 +93,7 @@ zone.TimeZoneInfos.Add(new VTimeZoneInfo
                     var exception = new CalendarEvent
                     {
                         Uid = uid,
-                        RecurrenceId = Local(original),
+                        RecurrenceIdentifier = new RecurrenceIdentifier(Local(original)),
                         Start = Local(occurrence.StartTime),
                         End = Local(occurrence.EndTime),
                         Status = "CONFIRMED"

@@ -9,6 +9,12 @@
     var start = document.getElementById('quickStart');
     var end = document.getElementById('quickEnd');
     var error = document.getElementById('quickBookError');
+    var timeButton = document.getElementById('quickTimeButton');
+
+    // Ô "Thời gian" luôn hiện khoảng giờ đang chọn, ví dụ 10:00 - 11:00
+    function refreshTime() {
+        timeButton.textContent = start.value + ' - ' + end.value;
+    }
 
     // Chọn giờ bắt đầu thì giờ kết thúc tự lùi về sau 1 giờ nếu đang không hợp lệ
     start.addEventListener('change', function () {
@@ -19,6 +25,12 @@
             end.value = options.indexOf(wanted) >= 0 ? wanted : options[options.length - 1];
         }
         error.classList.add('d-none');
+        refreshTime();
+    });
+
+    end.addEventListener('change', function () {
+        error.classList.add('d-none');
+        refreshTime();
     });
 
     form.addEventListener('submit', function (event) {

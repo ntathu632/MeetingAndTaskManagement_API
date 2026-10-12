@@ -83,6 +83,15 @@ namespace MeetingAndTaskManagement_API.Services.Dashboard
                     Context = m.ProjectName ?? m.OrganizerDepartment
                 }).ToList(),
                 FeaturedRooms = featured,
+                RoomTimelines = rooms.Select(r => new DashboardRoomTimelineDTO
+                {
+                    Id = r.Id,
+                    Name = r.Name,
+                    Bookings = bookings.Where(b => b.RoomId == r.Id && b.Start < tomorrowStart && todayStart < b.End)
+                        .OrderBy(b => b.Start)
+                        .Select(b => new DashboardSlotDTO { StartTime = b.Start, EndTime = b.End })
+                        .ToList()
+                }).ToList(),
                 EquipmentOptions = (await _repository.GetActiveEquipmentAsync()).Select(e => new DashboardOptionDTO { Id = e.Id, Name = e.Name }).ToList(),
                 Locations = rooms.Select(r => r.Location).Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => l!).Distinct().OrderBy(l => l).ToList()
             };

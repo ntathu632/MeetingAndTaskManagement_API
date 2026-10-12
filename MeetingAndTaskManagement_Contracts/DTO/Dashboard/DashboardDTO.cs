@@ -15,6 +15,8 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Dashboard
         public int UtilizationDelta { get; set; }
         public List<DashboardMeetingDTO> TodaySchedule { get; set; } = new();
         public List<DashboardRoomDTO> FeaturedRooms { get; set; } = new();
+        // Tình trạng đặt phòng hôm nay của mọi phòng đang hoạt động (cho biểu đồ tình trạng phòng họp)
+        public List<DashboardRoomTimelineDTO> RoomTimelines { get; set; } = new();
         // Lựa chọn cho ô "Đặt phòng nhanh": thiết bị đang dùng và các địa điểm của phòng đang hoạt động
         public List<DashboardOptionDTO> EquipmentOptions { get; set; } = new();
         public List<string> Locations { get; set; } = new();
@@ -59,5 +61,15 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Dashboard
     {
         public DateTime StartTime { get; set; }
         public DateTime EndTime { get; set; }
+    }
+}
+
+namespace MeetingAndTaskManagement_Contracts.DTO.Dashboard
+{
+    public class DashboardRoomTimelineDTO
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public List<DashboardSlotDTO> Bookings { get; set; } = new();
     }
 }
