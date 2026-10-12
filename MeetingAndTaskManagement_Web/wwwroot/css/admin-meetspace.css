@@ -224,3 +224,19 @@ input[type="date"].form-control { min-width: 10.5rem; }
 /* ---------- Cấu hình hệ thống ---------- */
 .day-toggle { min-width: 3.2rem; }
 .btn-outline-primary:not(:disabled):not(.disabled).active, .btn-outline-primary:not(:disabled):not(.disabled):active, .btn-outline-primary.active { background-color: var(--ms-primary); border-color: var(--ms-primary); color: #fff; }
+
+/* ---------- Bố cục cuộn: thanh bên đứng yên, chỉ vùng nội dung cuộn ---------- */
+html, body { height: 100%; }
+#wrapper { height: 100vh; overflow: hidden; }
+#content-wrapper { height: 100vh; overflow-y: auto; overflow-x: hidden; }
+.sidebar { height: 100vh; overflow-y: auto; overflow-x: hidden; }
+.topbar { position: sticky; top: 0; z-index: 1020; }
+
+/* ---------- Thanh bên rộng hơn để chữ không xuống hàng ---------- */
+.sidebar .nav-item .nav-link span, .sidebar .sidebar-heading, .sidebar .sidebar-brand-text { white-space: nowrap; }
+@media (min-width: 768px) {
+  .sidebar { width: 17rem !important; }
+  .sidebar .nav-item .nav-link { width: auto; }
+  .sidebar.toggled { width: 6.5rem !important; }
+  .sidebar.toggled .nav-item .nav-link { width: auto; }
+}

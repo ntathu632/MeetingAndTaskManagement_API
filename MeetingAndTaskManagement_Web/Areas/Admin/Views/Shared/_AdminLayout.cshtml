@@ -73,17 +73,6 @@
                 }
             }
 
-            <hr class="sidebar-divider" />
-            <div class="sidebar-heading">Mở giao diện người dùng</div>
-            <li class="nav-item">
-                <a class="nav-link" asp-area="" asp-controller="Calendar" asp-action="Index"><i class="fas fa-fw fa-calendar-alt"></i><span>Lịch họp</span></a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link" asp-area="" asp-controller="Meetings" asp-action="Index"><i class="fas fa-fw fa-users-cog"></i><span>Cuộc họp</span></a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link" asp-area="" asp-controller="Tasks" asp-action="Index"><i class="fas fa-fw fa-tasks"></i><span>Công việc</span></a>
-            </li>
 
             <hr class="sidebar-divider d-none d-md-block" />
             <div class="text-center d-none d-md-inline">
@@ -145,6 +134,20 @@
     <script src="~/lib/sb-admin-2/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
     <script src="~/lib/sb-admin-2/vendor/jquery-easing/jquery.easing.min.js"></script>
     <script src="~/lib/sb-admin-2/js/sb-admin-2.min.js"></script>
+    <script>
+        // Vùng nội dung tự cuộn, thanh bên đứng yên; nút "lên đầu trang" của mẫu theo dõi cuộn của tài liệu nên thay bằng cuộn của vùng nội dung
+        (function () {
+            var content = document.getElementById('content-wrapper');
+            var button = document.querySelector('a.scroll-to-top');
+            if (!content || !button) { return; }
+            content.addEventListener('scroll', function () { button.style.display = content.scrollTop > 100 ? 'block' : 'none'; });
+            button.addEventListener('click', function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+                $(content).animate({ scrollTop: 0 }, 400);
+            });
+        })();
+    </script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
