@@ -1,44 +1,79 @@
 @model List<MeetingAndTaskManagement_Contracts.DTO.Rooms.EquipmentDTO>
 @{
     ViewData["Title"] = "Danh mục thiết bị";
+    var roomsByEquipment = (Dictionary<int, List<string>>)ViewBag.RoomsByEquipment;
+    var activeCount = Model.Count(e => e.IsActive);
 }
 
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-    <h1 class="h4 mb-0">Thiết bị phòng họp</h1>
-    <a class="btn btn-primary" asp-action="Create">Thêm thiết bị</a>
+<div class="d-sm-flex align-items-center justify-content-between mb-4">
+    <div>
+        <h1 class="h3 mb-1">Thiết bị phòng họp</h1>
+        <p class="text-muted mb-0">@activeCount đang dùng · @(Model.Count - activeCount) ngừng dùng</p>
+    </div>
+    <a class="btn btn-primary mt-3 mt-sm-0" asp-action="Create"><i class="fas fa-plus fa-sm mr-1"></i>Thêm thiết bị</a>
 </div>
 
 @if (Model.Count == 0)
 {
-    <p class="text-muted">Chưa có thiết bị nào trong danh mục.</p>
+    <div class="card"><div class="card-body text-center text-muted py-5">Chưa có thiết bị nào trong danh mục.</div></div>
 }
 else
 {
-    <ul class="list-group">
-        @foreach (var item in Model)
-        {
-            <li class="list-group-item">
-                <div class="d-flex flex-wrap align-items-center gap-2">
-                    <span class="fw-semibold">@item.Name</span>
-                    @if (!item.IsActive)
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>Thiết bị</th>
+                        <th>Trạng thái</th>
+                        <th>Đang gán cho</th>
+                        <th class="text-right">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
                     {
-                        <span class="badge badge-warning">Ngừng dùng</span>
+                        var rooms = roomsByEquipment.GetValueOrDefault(item.Id) ?? new List<string>();
+                        <tr class="@(item.IsActive ? "" : "text-muted")">
+                            <td><i class="fas fa-tv fa-fw mr-2 text-primary"></i><span class="font-weight-bold">@item.Name</span></td>
+                            <td>
+                                @if (item.IsActive)
+                                {
+                                    <span class="badge badge-success">Đang dùng</span>
+                                }
+                                else
+                                {
+                                    <span class="badge badge-warning">Ngừng dùng</span>
+                                }
+                            </td>
+                            <td class="small">
+                                @if (rooms.Count == 0)
+                                {
+                                    <span class="text-muted">Chưa phòng nào</span>
+                                }
+                                else
+                                {
+                                    <span title="@string.Join(", ", rooms)">@rooms.Count phòng: @string.Join(", ", rooms.Take(3))@(rooms.Count > 3 ? ", …" : "")</span>
+                                }
+                            </td>
+                            <td class="text-right text-nowrap">
+                                <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@item.Id" title="Sửa tên"><i class="fas fa-pen"></i></a>
+                                @if (item.IsActive)
+                                {
+                                    <a class="btn btn-outline-warning btn-sm" asp-action="ConfirmDeactivate" asp-route-id="@item.Id"><i class="fas fa-pause fa-sm mr-1"></i>Ngừng dùng</a>
+                                }
+                                else
+                                {
+                                    <form asp-action="Activate" asp-route-id="@item.Id" method="post" class="d-inline">
+                                        <button type="submit" class="btn btn-outline-success btn-sm"><i class="fas fa-play fa-sm mr-1"></i>Dùng lại</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
                     }
-                </div>
-                <div class="d-flex flex-wrap gap-2 mt-2">
-                    <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@item.Id">Sửa tên</a>
-                    @if (item.IsActive)
-                    {
-                        <a class="btn btn-outline-warning btn-sm" asp-action="ConfirmDeactivate" asp-route-id="@item.Id">Ngừng dùng</a>
-                    }
-                    else
-                    {
-                        <form asp-action="Activate" asp-route-id="@item.Id" method="post" class="d-inline">
-                            <button type="submit" class="btn btn-outline-success btn-sm">Dùng lại</button>
-                        </form>
-                    }
-                </div>
-            </li>
-        }
-    </ul>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <p class="small text-muted mt-3 mb-0">Thiết bị ngừng dùng không còn để chọn khi tạo phòng và lọc tìm phòng; các phòng đã gán trước đó vẫn giữ. Thiết bị chỉ được ngừng dùng, không xóa.</p>
 }

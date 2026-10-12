@@ -1,3 +1,4 @@
+using MeetingAndTaskManagement_Contracts.DTO;
 using MeetingAndTaskManagement_Contracts.DTO.Rooms;
 using MeetingAndTaskManagement_Contracts.Errors;
 using MeetingAndTaskManagement_Web.ApiClients;
@@ -26,10 +27,22 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             _apiClient = apiClient;
         }
 
-        // Danh mục nhỏ nên không phân trang; Admin thấy cả thiết bị đã ngừng dùng
+        // Danh mục nhỏ nên không phân trang; Admin thấy cả thiết bị đã ngừng dùng, kèm các phòng đang gán thiết bị
         public async Task<IActionResult> Index()
         {
-            return View(await _apiClient.GetAsync<List<EquipmentDTO>>("equipment?includeInactive=true"));
+            var equipment = await _apiClient.GetAsync<List<EquipmentDTO>>("equipment?includeInactive=true");
+            ViewBag.RoomsByEquipment = await GetRoomsByEquipmentAsync();
+            return View(equipment);
+        }
+
+        // Thiết bị -> danh sách phòng đang gán (RoomDTO.Equipment gồm cả thiết bị đã ngừng dùng nếu phòng gán từ trước)
+        private async Task<Dictionary<int, List<string>>> GetRoomsByEquipmentAsync()
+        {
+            var rooms = await _apiClient.GetAsync<PagedResultDTO<RoomDTO>>($"rooms?pageSize={RoomQueryDTO.MaxPageSize}&sortBy=name");
+            return rooms.Items
+                .SelectMany(room => room.Equipment.Select(item => (item.Id, room.Name)))
+                .GroupBy(pair => pair.Id)
+                .ToDictionary(group => group.Key, group => group.Select(pair => pair.Name).ToList());
         }
 
         [HttpGet]
@@ -114,12 +127,15 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
                 return NotFound();
             }
 
+            var roomCount = (await GetRoomsByEquipmentAsync()).GetValueOrDefault(id)?.Count ?? 0;
+            var usage = roomCount == 0 ? "Hiện chưa phòng nào gán thiết bị này." : $"Hiện có {roomCount} phòng đang gán thiết bị này.";
+
             return View("Confirm", new EquipmentActionConfirmViewModel
             {
                 EquipmentId = id,
                 EquipmentName = equipment.Name,
                 Heading = "Ngừng dùng thiết bị",
-                Message = "Thiết bị sẽ không còn để chọn cho phòng họp và bộ lọc tìm phòng. Các phòng đã gán thiết bị này vẫn giữ. Có thể cho dùng lại sau.",
+                Message = $"Thiết bị sẽ không còn để chọn cho phòng họp và bộ lọc tìm phòng. Các phòng đã gán thiết bị này vẫn giữ. Có thể cho dùng lại sau. {usage}",
                 ButtonText = "Ngừng dùng",
                 ButtonClass = "btn-warning",
                 PostAction = nameof(Deactivate)
