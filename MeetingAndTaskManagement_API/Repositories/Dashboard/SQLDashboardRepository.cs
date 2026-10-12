@@ -1,5 +1,4 @@
 using MeetingAndTaskManagement_API.Data;
-using MeetingAndTaskManagement_API.Models.Domain;
 using MeetingAndTaskManagement_Contracts.Enums;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,7 +6,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Dashboard
 {
     public class SQLDashboardRepository : IDashboardRepository
     {
-        private static readonly MeetingStatus[] ScheduleStatuses = { MeetingStatus.Scheduled, MeetingStatus.InProgress, MeetingStatus.Closed };
+        private static readonly MeetingStatus[] HoldingStatuses = { MeetingStatus.Scheduled, MeetingStatus.InProgress, MeetingStatus.Closed };
 
         private readonly AppDbContext _dbContext;
 
@@ -16,51 +15,36 @@ namespace MeetingAndTaskManagement_API.Repositories.Dashboard
             _dbContext = dbContext;
         }
 
-        public Task<List<Meeting>> GetMeetingsAsync(int userId, DateTime fromUtc, DateTime toUtc)
+        public async Task<List<DashboardRoomRow>> GetActiveRoomsAsync()
+        {
+            var rooms = await _dbContext.Rooms.AsNoTracking()
+                .Where(r => r.IsActive)
+                .OrderBy(r => r.Name)
+                .Select(r => new { r.Id, r.Name, r.Capacity, r.ImageFile, Equipment = r.RoomEquipments.Select(e => e.Equipment.Name).OrderBy(n => n).ToList() })
+                .ToListAsync();
+            return rooms.Select(r => new DashboardRoomRow(r.Id, r.Name, r.Capacity, r.ImageFile, r.Equipment)).ToList();
+        }
+
+        public Task<List<RoomBookingRow>> GetRoomBookingsAsync(DateTime fromUtc, DateTime toUtc)
         {
             return _dbContext.Meetings.AsNoTracking()
-                .Include(m => m.Room)
-                .Include(m => m.Participants.Where(p => p.UserId == userId))
-                .Where(m => ScheduleStatuses.Contains(m.Status)
-                    && m.StartTime >= fromUtc && m.StartTime < toUtc
-                    && m.Participants.Any(p => p.UserId == userId && p.Response != ParticipantResponse.Declined))
-                .OrderBy(m => m.StartTime).ThenBy(m => m.Id)
+                .Where(m => m.RoomId != null && HoldingStatuses.Contains(m.Status) && m.StartTime < toUtc && fromUtc < m.EndTime)
+                .Select(m => new RoomBookingRow(m.RoomId!.Value, m.StartTime, m.EndTime))
                 .ToListAsync();
         }
 
-        public async Task<(List<WorkTask> Items, int TotalItems)> GetOpenTasksDueAsync(int userId, DateOnly dueFrom, DateOnly dueTo, int maxItems)
+        public Task<List<MyMeetingRow>> GetMyMeetingsAsync(int userId, DateTime fromUtc, DateTime toUtc)
         {
-            var query = OpenTasks(userId).Where(t => t.DueDate >= dueFrom && t.DueDate <= dueTo);
-            return (await Take(query.OrderBy(t => t.DueDate), maxItems), await query.CountAsync());
-        }
-
-        public async Task<(List<WorkTask> Items, int TotalItems)> GetOverdueTasksAsync(int userId, DateOnly today, int maxItems)
-        {
-            var query = OpenTasks(userId).Where(t => t.DueDate < today);
-            return (await Take(query.OrderBy(t => t.DueDate), maxItems), await query.CountAsync());
-        }
-
-        public async Task<Dictionary<WorkTaskStatus, int>> CountTasksByStatusAsync(int userId)
-        {
-            return await _dbContext.Tasks.AsNoTracking()
-                .Where(t => t.AssigneeId == userId && t.Status != WorkTaskStatus.Cancelled)
-                .GroupBy(t => t.Status)
-                .Select(g => new { Status = g.Key, Count = g.Count() })
-                .ToDictionaryAsync(x => x.Status, x => x.Count);
-        }
-
-        // Công việc chưa xong có hạn chót; công việc không có hạn chót không bao giờ quá hạn (BR-TSK-04, BR-TSK-05)
-        private IQueryable<WorkTask> OpenTasks(int userId)
-        {
-            return _dbContext.Tasks.AsNoTracking()
-                .Where(t => t.AssigneeId == userId
-                    && t.DueDate != null
-                    && t.Status != WorkTaskStatus.Done && t.Status != WorkTaskStatus.Cancelled);
-        }
-
-        private static Task<List<WorkTask>> Take(IOrderedQueryable<WorkTask> query, int maxItems)
-        {
-            return query.ThenBy(t => t.Id).Take(maxItems).Include(t => t.Project).ToListAsync();
+            return _dbContext.Meetings.AsNoTracking()
+                .Where(m => HoldingStatuses.Contains(m.Status) && m.StartTime < toUtc && fromUtc < m.EndTime
+                    && m.Participants.Any(p => p.UserId == userId && p.Response != ParticipantResponse.Declined))
+                .OrderBy(m => m.StartTime).ThenBy(m => m.Id)
+                .Select(m => new MyMeetingRow(
+                    m.Id, m.Title, m.StartTime, m.EndTime,
+                    m.Room == null ? null : m.Room.Name,
+                    m.Project == null ? null : m.Project.Name,
+                    m.Organizer.Department == null ? null : m.Organizer.Department.Name))
+                .ToListAsync();
         }
     }
 }

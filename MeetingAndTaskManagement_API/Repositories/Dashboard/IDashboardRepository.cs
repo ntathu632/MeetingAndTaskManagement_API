@@ -1,21 +1,20 @@
-using MeetingAndTaskManagement_API.Models.Domain;
-using MeetingAndTaskManagement_Contracts.Enums;
-
 namespace MeetingAndTaskManagement_API.Repositories.Dashboard
 {
+    public record DashboardRoomRow(int Id, string Name, int Capacity, string? ImageFile, List<string> Equipment);
+
+    public record RoomBookingRow(int RoomId, DateTime Start, DateTime End);
+
+    public record MyMeetingRow(int Id, string Title, DateTime Start, DateTime End, string? RoomName, string? ProjectName, string? OrganizerDepartment);
+
     public interface IDashboardRepository
     {
-        // BR-RPT-04: cuộc họp Đã lên lịch, Đang họp, Đã kết thúc bắt đầu trong [fromUtc, toUtc) mà người dùng tham dự với phản hồi khác Từ chối;
-        // sớm nhất trước, kèm phòng và người tham dự là chính người dùng
-        Task<List<Meeting>> GetMeetingsAsync(int userId, DateTime fromUtc, DateTime toUtc);
+        // Phòng đang hoạt động kèm tên thiết bị
+        Task<List<DashboardRoomRow>> GetActiveRoomsAsync();
 
-        // Công việc người dùng được giao, chưa Hoàn thành và chưa Hủy, có hạn chót trong [dueFrom, dueTo]; hạn chót gần nhất trước
-        Task<(List<WorkTask> Items, int TotalItems)> GetOpenTasksDueAsync(int userId, DateOnly dueFrom, DateOnly dueTo, int maxItems);
+        // Cuộc họp đang giữ phòng (Scheduled, InProgress, Closed) giao với [fromUtc, toUtc)
+        Task<List<RoomBookingRow>> GetRoomBookingsAsync(DateTime fromUtc, DateTime toUtc);
 
-        // Công việc người dùng được giao, chưa Hoàn thành và chưa Hủy, có hạn chót trước today; hạn chót cũ nhất trước
-        Task<(List<WorkTask> Items, int TotalItems)> GetOverdueTasksAsync(int userId, DateOnly today, int maxItems);
-
-        // Số công việc người dùng được giao theo trạng thái, trừ Đã hủy
-        Task<Dictionary<WorkTaskStatus, int>> CountTasksByStatusAsync(int userId);
+        // Cuộc họp người dùng tham dự (phản hồi khác Declined; Scheduled, InProgress, Closed) trong [fromUtc, toUtc), theo giờ bắt đầu
+        Task<List<MyMeetingRow>> GetMyMeetingsAsync(int userId, DateTime fromUtc, DateTime toUtc);
     }
 }

@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace MeetingAndTaskManagement_Web.Controllers;
 
-// SCR-05: dashboard cá nhân (FR-RPT-01)
+// Trang chủ / Tổng quan: số liệu phòng, lịch họp hôm nay và các phòng nổi bật
 public class HomeController : Controller
 {
     private readonly ApiClient _apiClient;
@@ -16,6 +16,6 @@ public class HomeController : Controller
 
     public async Task<IActionResult> Index()
     {
-        return View(await _apiClient.GetAsync<DashboardDTO>("dashboard/me"));
+        return View(await _apiClient.GetAsync<DashboardDTO>("dashboard"));
     }
 }

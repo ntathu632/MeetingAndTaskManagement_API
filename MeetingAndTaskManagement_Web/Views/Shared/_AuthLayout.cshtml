@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#FBF7F0" />
+    <title>@ViewData["Title"] - MeetSpace</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/meetspace.css" asp-append-version="true" />
+</head>
+<body class="ms-auth-body">
+    <main role="main" class="ms-auth">
+        <a class="ms-brand ms-auth-brand" asp-controller="Home" asp-action="Index" aria-label="MeetSpace">
+            @* Chỗ chờ logo: thay bằng tệp logo MeetSpace *@
+            <span class="ms-logo-slot" aria-hidden="true"></span>
+            <span class="ms-brand-name">MeetSpace</span>
+        </a>
+        <partial name="_Flash" />
+        @RenderBody()
+    </main>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/auth.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace MeetingAndTaskManagement_API.Controllers
 {
-    // Endpoint 103 (FR-RPT-01): chỉ trả dữ liệu của chính người đăng nhập
+    // Số liệu trang chủ: chỉ cuộc họp của chính người đăng nhập, số liệu phòng chung cho cả công ty
     [ApiController]
     [Route("api/v1/dashboard")]
     [Authorize]
@@ -21,8 +21,8 @@ namespace MeetingAndTaskManagement_API.Controllers
             _dashboardService = dashboardService;
         }
 
-        [HttpGet("me")]
-        public async Task<ActionResult<DashboardDTO>> GetMine()
+        [HttpGet]
+        public async Task<ActionResult<DashboardDTO>> Get()
         {
             var userId = int.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var value)
                 ? value

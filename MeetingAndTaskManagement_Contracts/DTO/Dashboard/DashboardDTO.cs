@@ -1,23 +1,20 @@
-using MeetingAndTaskManagement_Contracts.Enums;
-
 namespace MeetingAndTaskManagement_Contracts.DTO.Dashboard
 {
-    // GET /dashboard/me (FR-RPT-01, BR-RPT-04): số liệu cá nhân của người đăng nhập
+    // GET /dashboard: số liệu trang chủ của người đang đăng nhập
     public class DashboardDTO
     {
-        // Số thẻ tối đa mỗi danh sách; vượt thì chỉ trả phần đầu kèm tổng số
-        public const int MaxItems = 10;
-
-        // "Hôm nay" theo giờ Việt Nam (BR-GEN-01)
-        public DateOnly Today { get; set; }
-        // Cuộc họp hôm nay mà người dùng tham dự với phản hồi khác Từ chối
-        public List<DashboardMeetingDTO> TodayMeetings { get; set; } = new();
-        // Công việc được giao, chưa xong, hạn chót là hôm nay hoặc ngày mai
-        public DashboardTaskListDTO DueSoon { get; set; } = new();
-        // Công việc được giao đang quá hạn (BR-TSK-05)
-        public DashboardTaskListDTO Overdue { get; set; } = new();
-        // Công việc được giao theo trạng thái, trừ Đã hủy; đủ 4 trạng thái kể cả khi bằng 0
-        public List<DashboardStatusCountDTO> TasksByStatus { get; set; } = new();
+        // Phòng đang hoạt động
+        public int TotalRooms { get; set; }
+        // Phòng đang hoạt động và không có cuộc họp nào diễn ra ngay lúc này
+        public int AvailableRooms { get; set; }
+        // Cuộc họp hôm nay (giờ Việt Nam) mà người dùng tham dự
+        public int MyMeetingsToday { get; set; }
+        // Tỷ lệ giờ phòng được đặt hôm nay trên tổng giờ làm việc (08:00 đến 17:00) của các phòng, làm tròn phần trăm
+        public int UtilizationPercent { get; set; }
+        // Chênh lệch điểm phần trăm so với hôm qua (có thể âm)
+        public int UtilizationDelta { get; set; }
+        public List<DashboardMeetingDTO> TodaySchedule { get; set; } = new();
+        public List<DashboardRoomDTO> FeaturedRooms { get; set; } = new();
     }
 
     public class DashboardMeetingDTO
@@ -26,33 +23,19 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Dashboard
         public string Title { get; set; } = string.Empty;
         public DateTime StartTime { get; set; }
         public DateTime EndTime { get; set; }
-        public MeetingType Type { get; set; }
         public string? RoomName { get; set; }
-        public MeetingStatus Status { get; set; }
-        // Phản hồi của chính người dùng
-        public ParticipantResponse MyResponse { get; set; }
+        // Tên dự án nếu có, ngược lại là phòng ban của người tổ chức
+        public string? Context { get; set; }
     }
 
-    public class DashboardTaskListDTO
-    {
-        public int TotalItems { get; set; }
-        public List<DashboardTaskDTO> Items { get; set; } = new();
-    }
-
-    public class DashboardTaskDTO
+    public class DashboardRoomDTO
     {
         public int Id { get; set; }
-        public string Title { get; set; } = string.Empty;
-        public string? ProjectName { get; set; }
-        public DateOnly? DueDate { get; set; }
-        public TaskPriority Priority { get; set; }
-        public WorkTaskStatus Status { get; set; }
-        public int Progress { get; set; }
-    }
-
-    public class DashboardStatusCountDTO
-    {
-        public WorkTaskStatus Status { get; set; }
-        public int Count { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public int Capacity { get; set; }
+        // Tên tệp ảnh trong images/rooms của ứng dụng Web; null nếu chưa có ảnh
+        public string? ImageFile { get; set; }
+        public bool IsBusyNow { get; set; }
+        public List<string> Equipment { get; set; } = new();
     }
 }

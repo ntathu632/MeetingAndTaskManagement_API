@@ -1,82 +1,102 @@
-using MeetingAndTaskManagement_API.Models.Domain;
 using MeetingAndTaskManagement_API.Repositories.Dashboard;
 using MeetingAndTaskManagement_Contracts.DTO.Dashboard;
-using MeetingAndTaskManagement_Contracts.Enums;
 
 namespace MeetingAndTaskManagement_API.Services.Dashboard
 {
+    public interface IDashboardService
+    {
+        Task<DashboardDTO> GetAsync(int userId);
+    }
+
     public class DashboardService : IDashboardService
     {
-        // BR-GEN-01: "hôm nay" theo giờ Việt Nam (UTC+7)
+        // BR-GEN-01: ngày tính theo giờ Việt Nam (UTC+7)
         private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
+        private const int WorkStartHour = 8;
+        private const int WorkEndHour = 17;
+        private const int FeaturedCount = 4;
+        private const int PopularityDays = 30;
 
-        // Bốn cột trạng thái của dashboard, không có Đã hủy (BR-RPT-04)
-        private static readonly WorkTaskStatus[] ReportedStatuses =
-        {
-            WorkTaskStatus.Todo, WorkTaskStatus.InProgress, WorkTaskStatus.Review, WorkTaskStatus.Done
-        };
-
-        private readonly IDashboardRepository _dashboardRepository;
+        private readonly IDashboardRepository _repository;
         private readonly TimeProvider _timeProvider;
 
-        public DashboardService(IDashboardRepository dashboardRepository, TimeProvider timeProvider)
+        public DashboardService(IDashboardRepository repository, TimeProvider timeProvider)
         {
-            _dashboardRepository = dashboardRepository;
+            _repository = repository;
             _timeProvider = timeProvider;
         }
 
-        // FR-RPT-01, BR-RPT-04: chỉ số liệu của chính người đăng nhập
         public async Task<DashboardDTO> GetAsync(int userId)
         {
-            var today = DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime + VietnamOffset);
-            // Nửa đêm giờ Việt Nam của hôm nay và ngày mai, đổi sang UTC
-            var startOfTodayUtc = today.ToDateTime(TimeOnly.MinValue) - VietnamOffset;
-            var startOfTomorrowUtc = startOfTodayUtc.AddDays(1);
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            var todayStart = DateTime.SpecifyKind((now + VietnamOffset).Date - VietnamOffset, DateTimeKind.Utc);
+            var tomorrowStart = todayStart.AddDays(1);
+            var yesterdayStart = todayStart.AddDays(-1);
 
-            var meetings = await _dashboardRepository.GetMeetingsAsync(userId, startOfTodayUtc, startOfTomorrowUtc);
-            var (dueSoon, dueSoonTotal) = await _dashboardRepository.GetOpenTasksDueAsync(userId, today, today.AddDays(1), DashboardDTO.MaxItems);
-            var (overdue, overdueTotal) = await _dashboardRepository.GetOverdueTasksAsync(userId, today, DashboardDTO.MaxItems);
-            var counts = await _dashboardRepository.CountTasksByStatusAsync(userId);
+            var rooms = await _repository.GetActiveRoomsAsync();
+            var activeIds = rooms.Select(r => r.Id).ToHashSet();
+            var bookings = (await _repository.GetRoomBookingsAsync(todayStart.AddDays(-PopularityDays), tomorrowStart))
+                .Where(b => activeIds.Contains(b.RoomId)).ToList();
+            var mine = await _repository.GetMyMeetingsAsync(userId, todayStart, tomorrowStart);
+
+            var busyNow = bookings.Where(b => b.Start <= now && now < b.End).Select(b => b.RoomId).ToHashSet();
+            var utilizationToday = Utilization(bookings, rooms.Count, todayStart);
+            var utilizationYesterday = Utilization(bookings, rooms.Count, yesterdayStart);
+
+            // Phòng nổi bật: được đặt nhiều nhất trong 30 ngày qua, cùng số lần thì xếp theo tên
+            var popularity = bookings.GroupBy(b => b.RoomId).ToDictionary(g => g.Key, g => g.Count());
+            var featured = rooms
+                .OrderByDescending(r => popularity.GetValueOrDefault(r.Id))
+                .ThenBy(r => r.Name)
+                .Take(FeaturedCount)
+                .Select(r => new DashboardRoomDTO
+                {
+                    Id = r.Id,
+                    Name = r.Name,
+                    Capacity = r.Capacity,
+                    ImageFile = r.ImageFile,
+                    IsBusyNow = busyNow.Contains(r.Id),
+                    Equipment = r.Equipment
+                })
+                .ToList();
 
             return new DashboardDTO
             {
-                Today = today,
-                TodayMeetings = meetings.Select(m => ToMeetingDTO(m, userId)).ToList(),
-                DueSoon = new DashboardTaskListDTO { TotalItems = dueSoonTotal, Items = dueSoon.Select(ToTaskDTO).ToList() },
-                Overdue = new DashboardTaskListDTO { TotalItems = overdueTotal, Items = overdue.Select(ToTaskDTO).ToList() },
-                TasksByStatus = ReportedStatuses
-                    .Select(status => new DashboardStatusCountDTO { Status = status, Count = counts.GetValueOrDefault(status) })
-                    .ToList()
+                TotalRooms = rooms.Count,
+                AvailableRooms = rooms.Count(r => !busyNow.Contains(r.Id)),
+                MyMeetingsToday = mine.Count,
+                UtilizationPercent = utilizationToday,
+                UtilizationDelta = utilizationToday - utilizationYesterday,
+                TodaySchedule = mine.Select(m => new DashboardMeetingDTO
+                {
+                    Id = m.Id,
+                    Title = m.Title,
+                    StartTime = m.Start,
+                    EndTime = m.End,
+                    RoomName = m.RoomName,
+                    Context = m.ProjectName ?? m.OrganizerDepartment
+                }).ToList(),
+                FeaturedRooms = featured
             };
         }
 
-        private static DashboardMeetingDTO ToMeetingDTO(Meeting meeting, int userId)
+        // Tổng giờ giao với khung làm việc của ngày (theo giờ Việt Nam) chia tổng giờ làm việc của mọi phòng, làm tròn phần trăm.
+        // Cuộc họp trùng nhau trong cùng phòng không xảy ra nên không cần gộp khoảng
+        private static int Utilization(IEnumerable<RoomBookingRow> bookings, int roomCount, DateTime dayStartUtc)
         {
-            return new DashboardMeetingDTO
+            if (roomCount == 0)
             {
-                Id = meeting.Id,
-                Title = meeting.Title,
-                StartTime = meeting.StartTime,
-                EndTime = meeting.EndTime,
-                Type = meeting.Type,
-                RoomName = meeting.Room?.Name,
-                Status = meeting.Status,
-                MyResponse = meeting.Participants.First(p => p.UserId == userId).Response
-            };
-        }
+                return 0;
+            }
 
-        private static DashboardTaskDTO ToTaskDTO(WorkTask task)
-        {
-            return new DashboardTaskDTO
-            {
-                Id = task.Id,
-                Title = task.Title,
-                ProjectName = task.Project?.Name,
-                DueDate = task.DueDate,
-                Priority = task.Priority,
-                Status = task.Status,
-                Progress = task.Progress
-            };
+            var windowStart = dayStartUtc.AddHours(WorkStartHour);
+            var windowEnd = dayStartUtc.AddHours(WorkEndHour);
+            var booked = bookings
+                .Select(b => (Start: b.Start > windowStart ? b.Start : windowStart, End: b.End < windowEnd ? b.End : windowEnd))
+                .Where(b => b.End > b.Start)
+                .Sum(b => (b.End - b.Start).TotalHours);
+            var capacity = roomCount * (WorkEndHour - WorkStartHour);
+            return (int)Math.Round(Math.Min(booked / capacity, 1) * 100);
         }
     }
 }
