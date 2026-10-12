@@ -682,7 +682,6 @@ img.ms-auth-image { display: block; height: auto; aspect-ratio: 16 / 9; object-f
 }
 
 /* Biểu đồ tình trạng phòng: vạch giờ hiện tại, hàng sát nhau hơn khi có nhiều phòng */
-.ms-chart-now { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 2px; background: #C0504A; z-index: 1; }
 .ms-chart-row { margin-top: 0.45rem; }
 
 /* Máy tính: hai khung bên phải kéo dài xuống ngang đáy khung "Phòng họp nổi bật" bên trái; nội dung bên trong giãn đều */
@@ -787,4 +786,294 @@ img.ms-auth-image { display: block; height: auto; aspect-ratio: 16 / 9; object-f
   .ms-stat-label { font-size: 0.8rem; }
   .ms-stat-value { font-size: 1.6rem; }
   .ms-stat-value small { font-size: 0.78rem; }
+}
+
+/* Ô thống kê: nhãn hiện ĐỦ chữ. Màn hình vừa: nhãn được xuống 2 dòng nhưng cả bốn ô dành sẵn đúng 2 dòng nên số vẫn thẳng hàng;
+   dưới 1300 px xếp 2 x 2 cho thoáng; từ 1700 px nhãn đủ chỗ trên một dòng */
+@media (min-width: 992px) and (max-width: 1699.98px) {
+  .ms-stat-label { white-space: normal; overflow: visible; text-overflow: clip; min-height: 2.5em; line-height: 1.25; display: flex; align-items: flex-end; }
+}
+@media (min-width: 992px) and (max-width: 1299.98px) {
+  .ms-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ---------- Đăng nhập (máy tính) theo ảnh mẫu: thẻ form riêng đè lên mép trái của khung ảnh; ảnh khổ dọc 4:5 ---------- */
+@media (min-width: 992px) {
+  .ms-auth { --auth-h: clamp(36rem, calc(100vh - 9.5rem), 54rem); max-width: none; }
+  .ms-auth-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) calc(var(--auth-h) * 0.8);
+    height: var(--auth-h);
+    min-height: 0;
+    max-width: 96rem;
+    margin: 0 auto;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    border-radius: 0;
+    overflow: visible;
+    padding: 0;
+  }
+  .ms-auth-panel {
+    position: relative;
+    z-index: 2;
+    grid-column: 1;
+    margin-right: calc(var(--auth-h) * -0.06);
+    background: var(--ms-surface);
+    border: 1px solid var(--ms-line);
+    border-radius: 28px;
+    box-shadow: 0 10px 34px rgba(121, 87, 63, 0.14);
+    padding: clamp(2rem, 4vw, 4.5rem);
+    overflow: hidden;
+  }
+  .ms-auth-panel > * { max-width: 34rem; }
+  .ms-auth-aside { position: relative; z-index: 1; grid-column: 2; min-height: 0; height: 100%; border-radius: 28px; overflow: hidden; box-shadow: var(--ms-shadow); }
+  .ms-auth-aside img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; }
+}
+@media (min-width: 992px) {
+  .ms-auth-brand { margin-left: max(0px, calc((100% - 96rem) / 2)); }
+}
+
+/* Đăng nhập: thẻ hẹp lại theo tỉ lệ ảnh mẫu (rộng ~1,6 lần chiều cao), căn giữa; logo lớn hơn; ô tự điền của trình duyệt không phá bo góc */
+@media (min-width: 992px) {
+  .ms-auth-card { max-width: calc(var(--auth-h) * 1.6); }
+  .ms-auth-brand { margin-left: max(0px, calc((100% - var(--auth-h) * 1.6) / 2)); margin-bottom: 1.1rem; }
+  .ms-auth-brand .ms-brand-logo { height: 4.6rem; }
+  .ms-auth-panel { padding: clamp(2rem, 3.2vw, 3.75rem); }
+}
+.ms-field-input:-webkit-autofill,
+.ms-field-input:-webkit-autofill:hover,
+.ms-field-input:-webkit-autofill:focus { -webkit-box-shadow: 0 0 0 1000px #fff inset; box-shadow: 0 0 0 1000px #fff inset; -webkit-text-fill-color: var(--ms-navy); border-radius: var(--ms-radius); }
+
+/* Đăng nhập: ẩn biểu tượng hiện mật khẩu và nút xóa có sẵn của Edge (đã có nút riêng); tách tiêu đề khỏi mô tả */
+input::-ms-reveal, input::-ms-clear { display: none; width: 0; height: 0; }
+.ms-auth-title { margin-bottom: 0.9rem; line-height: 1.15; }
+.ms-auth-sub { line-height: 1.5; margin-top: 0; }
+@media (min-width: 992px) {
+  .ms-auth-title { margin-bottom: 1.1rem; }
+  .ms-auth-sub { margin-bottom: 2rem; }
+}
+.ms-auth-sub { text-wrap: balance; }
+
+/* Đăng nhập (máy tính): tiêu đề và mô tả căn giữa theo form; nới nhẹ khoảng cách giữa các dòng trong form */
+@media (min-width: 992px) {
+  .ms-auth-title, .ms-auth-sub { text-align: center; }
+  .ms-auth-sub { margin-left: auto; margin-right: auto; }
+  .ms-auth-form .mb-3 { margin-bottom: 1.3rem !important; }
+  .ms-auth-form .ms-field-label { margin-bottom: 0.6rem; }
+  .ms-auth-row { margin-top: 0.35rem; }
+  .ms-auth-panel .ms-btn-lg { margin-top: 1.5rem !important; }
+  .ms-auth-foot { margin-top: 1.6rem; }
+}
+
+/* Ô thống kê: màn hình dưới 1600 px bỏ biểu tượng trang trí bên phải (chỉ giữ nhãn phần trăm) để nhãn đủ chỗ trên một dòng */
+@media (min-width: 992px) and (max-width: 1599.98px) {
+  .ms-stat-extra[aria-hidden="true"] { display: none !important; }
+  .ms-stat { grid-template-columns: auto minmax(0, 1fr) auto; }
+}
+
+/* Đăng nhập: ảnh nền phủ kín trang (họa tiết ở góc, dải đồi neo xuống đáy); chữ "Đăng nhập" nhỏ lại một chút */
+.ms-auth-body {
+  background: #FDF9F2 url("../images/auth/login-background.webp") center bottom / cover no-repeat;
+  background-attachment: fixed;
+  min-height: 100vh;
+}
+@media (min-width: 992px) {
+  .ms-auth-title { font-size: clamp(2.5rem, 3.3vw, 3.5rem); }
+}
+@media (min-width: 992px) and (max-height: 860px) {
+  .ms-auth-title { font-size: 2.4rem; }
+}
+
+/* Đăng nhập: thẻ form và khung ảnh cùng rộng thêm ~12% (giữ nguyên tỉ lệ giữa hai phần) */
+@media (min-width: 992px) {
+  .ms-auth { --auth-scale: 1.12; }
+  .ms-auth-card { grid-template-columns: minmax(0, 1fr) calc(var(--auth-h) * 0.8 * var(--auth-scale)); max-width: calc(var(--auth-h) * 1.6 * var(--auth-scale)); }
+  .ms-auth-brand { margin-left: max(0px, calc((100% - var(--auth-h) * 1.6 * var(--auth-scale)) / 2)); }
+  .ms-auth-panel > * { max-width: 36rem; }
+}
+
+/* Tiêu đề banner trang chủ: đậm hơn (Nunito Black 900) cho khớp chữ trong ảnh banner */
+.ms-hero-title { font-weight: 900; letter-spacing: -0.005em; }
+
+/* =====================================================================
+   TRANG LỊCH (ba cột): lịch tháng nhỏ + cuộc họp hôm nay + bộ lọc | lịch chính | chi tiết cuộc họp
+   ===================================================================== */
+.ms-cal-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem; flex-wrap: wrap; }
+.ms-cal-title { font-size: 1.6rem; margin: 0; }
+.ms-cal-new { white-space: nowrap; }
+
+.ms-cal { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
+.ms-cal > * { min-width: 0; }
+.ms-cal-main { order: 1; }
+.ms-cal-detail { order: 2; }
+.ms-cal-left { order: 3; display: grid; gap: 1rem; }
+
+.ms-cal-panel, .ms-cal-main, .ms-cal-detail { background: var(--ms-surface); border: 1px solid var(--ms-line); border-radius: var(--ms-radius); box-shadow: var(--ms-shadow); padding: 1rem; }
+.ms-cal-sub { font-size: 1rem; margin: 0; }
+.ms-link-btn { background: none; border: 0; padding: 0; cursor: pointer; }
+
+@media (min-width: 992px) {
+  .ms-cal { grid-template-columns: 17rem minmax(0, 1fr); }
+  .ms-cal-left { order: 0; grid-column: 1; grid-row: 1; }
+  .ms-cal-main { order: 0; grid-column: 2; grid-row: 1; }
+  .ms-cal-detail { order: 0; grid-column: 1 / -1; grid-row: 2; }
+}
+@media (min-width: 1280px) {
+  .ms-cal { grid-template-columns: 16.5rem minmax(0, 1fr) 22rem; }
+  .ms-cal-detail { grid-column: 3; grid-row: 1; position: sticky; top: 5.5rem; max-height: calc(100vh - 7rem); overflow-y: auto; }
+}
+
+/* ---------- Thanh công cụ ---------- */
+.ms-cal-toolbar { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
+.ms-cal-today { background: var(--ms-surface); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-sm); color: var(--ms-navy); font-weight: 600; padding: 0.45rem 0.9rem; }
+.ms-cal-today:hover { background: var(--ms-beige); }
+.ms-cal-arrows { display: inline-flex; gap: 0.25rem; }
+.ms-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 2.1rem; height: 2.1rem; border: 1px solid var(--ms-line); border-radius: 50%; background: var(--ms-surface); color: var(--ms-navy); padding: 0; }
+.ms-icon-btn:hover { background: var(--ms-beige); }
+.ms-cal-range { font-size: 1.15rem; margin: 0 auto 0 0.4rem; color: var(--ms-brown); }
+.ms-seg { display: inline-flex; background: var(--ms-beige); border-radius: var(--ms-radius-sm); padding: 0.2rem; gap: 0.15rem; }
+.ms-seg-btn { border: 0; background: transparent; border-radius: 0.6rem; padding: 0.35rem 0.8rem; font-weight: 500; color: var(--ms-navy); font-size: 0.9rem; }
+.ms-seg-btn.active { background: var(--ms-primary); color: #fff; font-weight: 600; }
+.ms-cal-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; padding: 0; margin: 0 0 0.75rem; font-size: 0.78rem; color: var(--ms-muted); }
+
+/* ---------- Lịch tháng nhỏ ---------- */
+.ms-mini-head { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.6rem; }
+.ms-mini-icon { color: var(--ms-primary); display: inline-flex; }
+.ms-mini-title { flex: 1 1 auto; font-size: 0.95rem; color: var(--ms-brown); }
+.ms-mini-nav { width: 1.7rem; height: 1.7rem; border: 0; background: transparent; }
+.ms-mini-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.15rem; text-align: center; }
+.ms-mini-dow { font-size: 0.7rem; color: var(--ms-muted); padding: 0.2rem 0; }
+.ms-mini-day { border: 0; background: transparent; border-radius: 50%; aspect-ratio: 1; font-size: 0.82rem; color: var(--ms-navy); padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.ms-mini-day:hover { background: var(--ms-beige); }
+.ms-mini-day.is-other { color: #B8B1A6; }
+.ms-mini-day.is-today { box-shadow: inset 0 0 0 1.5px var(--ms-dusty-blue); font-weight: 700; }
+.ms-mini-day.is-selected { background: var(--ms-primary); color: #fff; font-weight: 700; box-shadow: none; }
+
+/* ---------- Cuộc họp hôm nay ---------- */
+.ms-today-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+.ms-today-empty { font-size: 0.85rem; color: var(--ms-muted); padding: 0.25rem 0; }
+.ms-today-btn { display: grid; grid-template-columns: 2.6rem 0.55rem minmax(0, 1fr); gap: 0.5rem; align-items: center; width: 100%; text-align: left; border: 0; background: transparent; border-radius: var(--ms-radius-sm); padding: 0.4rem 0.35rem; color: var(--ms-navy); }
+.ms-today-btn:hover { background: var(--ms-beige); }
+.ms-today-time { display: flex; flex-direction: column; font-size: 0.78rem; font-weight: 600; line-height: 1.3; }
+.ms-today-end { color: var(--ms-muted); font-weight: 400; }
+.ms-today-dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--tone-border); }
+.ms-today-body { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.ms-today-name { font-weight: 600; font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-today-room { font-size: 0.75rem; color: var(--ms-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Màu theo phòng (dùng chung cho ô lịch và danh sách) ---------- */
+.cal-tone-0 { --tone-bg: #DCE8F2; --tone-border: #7198B8; }
+.cal-tone-1 { --tone-bg: #E3EBE3; --tone-border: #90A991; }
+.cal-tone-2 { --tone-bg: #F6E8D3; --tone-border: #D6AC76; }
+.cal-tone-3 { --tone-bg: #E7E3F4; --tone-border: #A79BD0; }
+.cal-tone-4 { --tone-bg: #F6E1DE; --tone-border: #D9908A; }
+
+/* ---------- FullCalendar theo bảng màu ---------- */
+#calendar { --fc-border-color: #EFE6D8; --fc-today-bg-color: #EAF1F8; --fc-page-bg-color: transparent; --fc-neutral-bg-color: #F7F2EA; --fc-now-indicator-color: #D9645A; --fc-list-event-hover-bg-color: #F7F2EA; font-family: var(--ms-font-body); }
+#calendar .fc-theme-standard td, #calendar .fc-theme-standard th, #calendar .fc-theme-standard .fc-scrollgrid { border-color: var(--fc-border-color); }
+#calendar .fc-scrollgrid { border-radius: var(--ms-radius-sm); overflow: hidden; }
+#calendar .fc-col-header-cell { background: transparent; padding: 0.3rem 0; }
+#calendar .fc-col-header-cell.fc-day-today { border-bottom: 3px solid var(--ms-dusty-blue); }
+.ms-dayhead { display: flex; flex-direction: column; line-height: 1.25; padding: 0.15rem 0; }
+.ms-dayhead-name { font-weight: 600; font-size: 0.82rem; color: var(--ms-navy); }
+.ms-dayhead-date { font-size: 0.75rem; color: var(--ms-muted); font-weight: 400; }
+#calendar .fc-timegrid-slot-label-cushion, #calendar .fc-timegrid-axis-cushion { font-size: 0.75rem; color: var(--ms-muted); }
+#calendar .fc-timegrid-slot { height: 2.6rem; }
+#calendar a { text-decoration: none; color: inherit; }
+
+/* Ô sự kiện: nền pastel theo phòng, viền trái đậm, chữ xanh đen */
+#calendar .fc-event { border: 0; border-left: 3px solid var(--tone-border, var(--ms-dusty-blue)); border-radius: 0.5rem; background: var(--tone-bg, #DCE8F2); color: var(--ms-navy); box-shadow: none; padding: 0.1rem 0.3rem; cursor: pointer; }
+#calendar .fc-event .fc-event-main { color: var(--ms-navy); }
+.ms-ev { line-height: 1.25; font-size: 0.75rem; overflow: hidden; }
+.ms-ev-time { font-size: 0.7rem; color: var(--ms-muted); }
+.ms-ev-title { font-weight: 700; font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; }
+.ms-ev-room { font-size: 0.7rem; color: var(--ms-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#calendar .fc-event.ms-ev-selected, #calendar .fc-event:focus-visible { outline: 2px solid var(--ms-primary); outline-offset: 0; }
+#calendar .fc-event.cal-unconfirmed { background: #fff; border-left-style: dashed; border: 1px dashed var(--tone-border); border-left: 3px dashed var(--tone-border); }
+#calendar .fc-event.cal-draft { background: #fff; border: 1.5px dashed var(--ms-dusty-blue); border-left: 3px dashed var(--ms-dusty-blue); }
+#calendar .fc-event.cal-closed { background: #ECE9E3; border-left-color: #A9A399; color: var(--ms-muted); }
+#calendar .fc-event.cal-closed .ms-ev-title { color: #6B6862; }
+#calendar .fc-event.cal-task { background: #FBEBD4; border-left-color: #E3A04A; }
+#calendar .fc-event.cal-task-overdue { background: #F7DEDB; border-left-color: #C75C54; }
+#calendar .fc-daygrid-event { padding: 0.05rem 0.25rem; }
+#calendar .fc-list-event-title .ms-ev-title { font-size: 0.9rem; }
+#calendar .fc-list-day-cushion { background: var(--ms-beige); }
+#calendar .fc-list-event-dot { border-color: var(--tone-border, var(--ms-dusty-blue)); }
+#calendar .fc-highlight { background: rgba(113, 152, 184, 0.18); }
+#calendar .fc-timegrid-now-indicator-arrow { border-color: #D9645A; }
+
+/* ---------- Khung chi tiết ---------- */
+.ms-detail-empty { text-align: center; color: var(--ms-muted); padding: 2rem 0.5rem; }
+.ms-detail-empty-icon { display: inline-flex; width: 3.2rem; height: 3.2rem; align-items: center; justify-content: center; border-radius: 50%; background: var(--ms-soft-blue); color: var(--ms-primary); margin-bottom: 0.6rem; }
+.ms-detail-empty p { margin: 0; font-size: 0.9rem; }
+.ms-detail-loading { color: var(--ms-muted); margin: 0.5rem 0; }
+@media (max-width: 1279.98px) { .ms-cal-detail:has(#detailEmpty:not(.d-none)) { display: none; } }
+.ms-detail-head { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem; }
+.ms-detail-title { font-size: 1.15rem; margin: 0; overflow-wrap: anywhere; }
+.ms-detail-dot { flex: 0 0 auto; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--ms-dusty-blue); }
+.ms-detail-dot.status-InProgress { background: #5FA06A; }
+.ms-detail-dot.status-Closed { background: #A9A399; }
+.ms-detail-dot.status-Cancelled { background: #C75C54; }
+.ms-detail-dot.is-task { background: #E3A04A; }
+.ms-status { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.6rem; border-radius: 999px; background: #E3EAF3; color: var(--ms-primary); margin-bottom: 0.8rem; }
+.ms-status.status-InProgress { background: #E3EFE4; color: #3F7A47; }
+.ms-status.status-Closed { background: #ECE9E3; color: #6B6862; }
+.ms-status.status-Cancelled { background: #F7DEDB; color: #B0413A; }
+.ms-status.status-Draft { background: #fff; border: 1px dashed var(--ms-dusty-blue); }
+.ms-detail-time { display: flex; gap: 0.6rem; align-items: flex-start; margin-bottom: 0.8rem; }
+.ms-detail-time-main { font-weight: 600; font-size: 0.9rem; }
+.ms-detail-muted { color: var(--ms-muted); font-size: 0.82rem; }
+.ms-detail-icon { display: inline-flex; flex: 0 0 auto; color: var(--ms-primary); }
+.ms-detail-join { width: 100%; margin-bottom: 1rem; padding: 0.65rem 1rem; font-weight: 600; border-radius: var(--ms-radius-sm); }
+.ms-detail-section { border-top: 1px solid var(--ms-line); padding-top: 0.8rem; margin-top: 0.8rem; }
+.ms-detail-heading { display: flex; align-items: center; gap: 0.45rem; font-family: var(--ms-font-body); font-weight: 600; font-size: 0.9rem; color: var(--ms-navy); margin: 0 0 0.6rem; }
+.ms-detail-room { display: grid; grid-template-columns: 6.2rem minmax(0, 1fr); gap: 0.7rem; align-items: center; }
+.ms-detail-room-photo { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--ms-radius-sm); display: block; }
+.ms-detail-room-info { min-width: 0; display: grid; gap: 0.15rem; }
+.ms-detail-line { display: flex; align-items: center; gap: 0.3rem; }
+.ms-detail-line .ms-detail-icon svg { width: 14px; height: 14px; }
+.ms-detail-people { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.ms-person { display: flex; flex-direction: column; align-items: center; width: 3.9rem; text-align: center; }
+.ms-person-face { position: relative; width: 2.5rem; height: 2.5rem; border-radius: 50%; overflow: hidden; background: var(--ms-soft-blue); display: inline-flex; align-items: center; justify-content: center; font-family: var(--ms-font-head); font-weight: 800; color: var(--ms-brown); }
+.ms-person-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ms-person-more { background: var(--ms-beige); color: var(--ms-navy); font-size: 0.8rem; }
+.ms-person-name { font-size: 0.7rem; font-weight: 500; line-height: 1.2; margin-top: 0.25rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-person-role { font-size: 0.65rem; color: var(--ms-muted); line-height: 1.2; }
+.ms-detail-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.ms-detail-desc { margin: 0; font-size: 0.85rem; color: var(--ms-navy); white-space: pre-line; overflow-wrap: anywhere; }
+.ms-detail-dl { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 0.8rem; font-size: 0.88rem; margin: 0.6rem 0 0; }
+.ms-detail-dl dt { color: var(--ms-muted); font-weight: 500; }
+.ms-detail-dl dd { margin: 0; overflow-wrap: anywhere; }
+.ms-detail-actions { display: flex; gap: 0.5rem; margin-top: 1rem; }
+.ms-detail-actions .btn { flex: 1 1 0; white-space: nowrap; }
+
+/* Chỉnh lịch: giờ không ngắt dòng, ô giờ thấp hơn (lịch cuộn trong khung), chú thích màu, vai trò người tham dự */
+.ms-ev-time { white-space: nowrap; font-size: 0.66rem; }
+#calendar .fc-timegrid-slot { height: 1.9rem; }
+.ms-cal-legend { align-items: center; }
+.ms-cal-legend li { display: inline-flex; align-items: center; gap: 0.35rem; }
+.ms-cal-legend .cal-swatch { display: inline-block; width: 0.85rem; height: 0.85rem; border-radius: 0.25rem; border: 2px solid transparent; flex: 0 0 auto; }
+.ms-person-role { margin-top: 0.1rem; }
+.ms-cal-legend .cal-swatch-draft { border: 2px dashed var(--ms-dusty-blue); background: #fff; }
+.ms-cal-legend .cal-swatch-unconfirmed { background: #fff; border: 2px dashed #7198B8; }
+.ms-cal-legend .cal-swatch-closed { background: #ECE9E3; border-color: #A9A399; }
+.ms-cal-legend .cal-swatch-task { background: #FBEBD4; border-color: #E3A04A; }
+.ms-cal-legend .cal-swatch-overdue { background: #F7DEDB; border-color: #C75C54; }
+
+/* Thanh cuộn của lịch: mảnh, không mũi tên */
+#calendar .fc-scroller::-webkit-scrollbar { width: 8px; height: 8px; }
+#calendar .fc-scroller::-webkit-scrollbar-track { background: transparent; }
+#calendar .fc-scroller::-webkit-scrollbar-thumb { background: #D8CDBB; border-radius: 8px; }
+#calendar .fc-scroller::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+.ms-cal-detail { overscroll-behavior: contain; }
+.ms-cal-detail::-webkit-scrollbar { width: 8px; }
+.ms-cal-detail::-webkit-scrollbar-thumb { background: #D8CDBB; border-radius: 8px; }
+.ms-cal-detail::-webkit-scrollbar-button { display: none; }
+
+/* Biểu mẫu cuộc họp gọn trong một màn hình: hai cột, khoảng cách và ghi chú nhỏ hơn */
+@media (min-width: 992px) {
+  .meeting-form .mf-grid .mb-3 { margin-bottom: 0.6rem !important; }
+  .meeting-form .form-label { margin-bottom: 0.2rem; font-size: 0.9rem; }
+  .meeting-form .form-text { font-size: 0.78rem; margin-top: 0.15rem; }
 }

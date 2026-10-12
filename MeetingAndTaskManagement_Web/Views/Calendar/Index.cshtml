@@ -1,41 +1,95 @@
 @{
     ViewData["Title"] = "Lịch";
+    var rooms = ViewData["Rooms"] as List<string> ?? new List<string>();
 }
 
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-    <h1 class="h4 mb-0">Lịch của tôi</h1>
-    <a class="btn btn-primary" asp-controller="Meetings" asp-action="Create">Tạo cuộc họp</a>
+<div class="ms-cal-head">
+    <h1 class="ms-cal-title">Lịch của tôi</h1>
 </div>
 
-<ul class="list-inline small mb-2 cal-legend" aria-label="Chú thích màu">
-    <li class="list-inline-item"><span class="cal-swatch cal-swatch-meeting"></span> Cuộc họp</li>
-    <li class="list-inline-item"><span class="cal-swatch cal-swatch-unconfirmed"></span> Chưa xác nhận</li>
-    <li class="list-inline-item"><span class="cal-swatch cal-swatch-draft"></span> Nháp</li>
-    <li class="list-inline-item"><span class="cal-swatch cal-swatch-closed"></span> Đã kết thúc</li>
-    <li class="list-inline-item"><span class="cal-swatch cal-swatch-task"></span> Hạn chót công việc</li>
-    <li class="list-inline-item"><span class="cal-swatch cal-swatch-overdue"></span> Quá hạn</li>
-</ul>
-
 <div id="calendarMessage" class="alert alert-warning d-none" role="alert"></div>
-<div id="calendar" data-events-url="/ajax/calendar/events" data-move-url="/ajax/meetings/{id}/move" data-create-url="@Url.Action("Create", "Meetings")"></div>
-<form id="calendarToken" class="d-none">@Html.AntiForgeryToken()</form>
 
-<div class="modal fade" id="calendarEventModal" tabindex="-1" aria-labelledby="calendarEventTitle" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h2 class="modal-title h5 text-break" id="calendarEventTitle"></h2>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+<div class="ms-cal">
+    @* ---------- Cột trái: lịch tháng nhỏ, cuộc họp hôm nay, bộ lọc ---------- *@
+    <aside class="ms-cal-left" aria-label="Điều hướng lịch">
+        <section class="ms-cal-panel">
+            <div class="ms-mini-head">
+                <span class="ms-mini-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg></span>
+                <strong id="miniTitle" class="ms-mini-title"></strong>
+                <button type="button" class="ms-icon-btn ms-mini-nav" id="miniPrev" aria-label="Tháng trước"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg></button>
+                <button type="button" class="ms-icon-btn ms-mini-nav" id="miniNext" aria-label="Tháng sau"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></button>
             </div>
-            <div class="modal-body">
-                <dl class="row mb-0" id="calendarEventBody"></dl>
+            <div class="ms-mini-grid" id="miniGrid" role="grid" aria-labelledby="miniTitle"></div>
+        </section>
+
+        <section class="ms-cal-panel">
+            <div class="ms-panel-bar">
+                <h2 class="ms-cal-sub" id="todayHeading">Cuộc họp hôm nay</h2>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Đóng</button>
-                <a class="btn btn-primary" id="calendarEventLink" href="#">Xem chi tiết</a>
+            <ol class="ms-today-list" id="todayList" aria-live="polite"></ol>
+        </section>
+
+        <section class="ms-cal-panel">
+            <div class="ms-panel-bar">
+                <h2 class="ms-cal-sub">Bộ lọc</h2>
+                <button type="button" class="ms-link-all ms-link-btn" id="filterReset">Đặt lại</button>
+            </div>
+            <label for="filterRoom" class="visually-hidden">Lọc theo phòng họp</label>
+            <select id="filterRoom" class="form-select mb-2">
+                <option value="">Tất cả phòng họp</option>
+                @foreach (var room in rooms)
+                {
+                    <option value="@room">@room</option>
+                }
+            </select>
+            <label for="filterStatus" class="visually-hidden">Lọc theo trạng thái</label>
+            <select id="filterStatus" class="form-select">
+                <option value="">Tất cả trạng thái</option>
+                <option value="Scheduled">Đã lên lịch</option>
+                <option value="InProgress">Đang họp</option>
+                <option value="Closed">Đã kết thúc</option>
+                <option value="Draft">Nháp</option>
+            </select>
+        </section>
+    </aside>
+
+    @* ---------- Giữa: thanh công cụ và lịch ---------- *@
+    <section class="ms-cal-main" aria-label="Lịch">
+        <div class="ms-cal-toolbar">
+            <button type="button" class="btn ms-cal-today" id="calToday">Hôm nay</button>
+            <div class="ms-cal-arrows">
+                <button type="button" class="ms-icon-btn" id="calPrev" aria-label="Trước"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg></button>
+                <button type="button" class="ms-icon-btn" id="calNext" aria-label="Sau"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></button>
+            </div>
+            <h2 class="ms-cal-range" id="calRange" aria-live="polite"></h2>
+            <div class="ms-seg" role="group" aria-label="Chế độ xem">
+                <button type="button" class="ms-seg-btn d-md-none" data-view="listWeek">Danh sách</button>
+                <button type="button" class="ms-seg-btn" data-view="timeGridDay">Ngày</button>
+                <button type="button" class="ms-seg-btn" data-view="timeGridWeek">Tuần</button>
+                <button type="button" class="ms-seg-btn" data-view="dayGridMonth">Tháng</button>
             </div>
         </div>
-    </div>
+
+        <ul class="ms-cal-legend cal-legend" aria-label="Chú thích">
+            <li><span class="cal-swatch cal-swatch-unconfirmed"></span> Chưa xác nhận</li>
+            <li><span class="cal-swatch cal-swatch-draft"></span> Nháp</li>
+            <li><span class="cal-swatch cal-swatch-closed"></span> Đã kết thúc</li>
+            <li><span class="cal-swatch cal-swatch-task"></span> Hạn chót công việc</li>
+            <li><span class="cal-swatch cal-swatch-overdue"></span> Quá hạn</li>
+        </ul>
+
+        <div id="calendar" data-events-url="/ajax/calendar/events" data-card-url="/ajax/calendar/meetings/{id}" data-move-url="/ajax/meetings/{id}/move" data-create-url="@Url.Action("Create", "Meetings")"></div>
+        <form id="calendarToken" class="d-none">@Html.AntiForgeryToken()</form>
+    </section>
+
+    @* ---------- Phải: chi tiết cuộc họp đang chọn ---------- *@
+    <aside class="ms-cal-detail" id="calDetail" aria-label="Chi tiết cuộc họp" aria-live="polite">
+        <div class="ms-detail-empty" id="detailEmpty">
+            <span class="ms-detail-empty-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg></span>
+            <p>Chọn một cuộc họp trên lịch để xem chi tiết.</p>
+        </div>
+        <div id="detailBody" class="d-none"></div>
+    </aside>
 </div>
 
 @section Scripts {

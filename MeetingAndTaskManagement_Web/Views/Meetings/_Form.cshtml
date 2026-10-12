@@ -51,6 +51,10 @@
 <input type="hidden" asp-for="ETag" />
 <input type="hidden" name="IgnoreWarnings" value="false" />
 
+@* Hai cột trên màn hình rộng để cả biểu mẫu gọn trong một màn hình: trái là nội dung, thời gian, địa điểm; phải là người tham dự và hành động *@
+<div class="row g-3 mf-grid">
+<div class="col-12 col-lg-6">
+
 <div class="mb-3">
     <label asp-for="Title" class="form-label"></label>
     <input asp-for="Title" class="form-control" maxlength="200" autocomplete="off" />
@@ -58,7 +62,7 @@
 </div>
 <div class="mb-3">
     <label asp-for="Description" class="form-label"></label>
-    <textarea asp-for="Description" class="form-control" rows="3" maxlength="4000"></textarea>
+    <textarea asp-for="Description" class="form-control" rows="2" maxlength="4000"></textarea>
     <span asp-validation-for="Description" class="text-danger"></span>
 </div>
 
@@ -148,7 +152,8 @@ else if (Model.SeriesId != null)
     </fieldset>
 }
 
-<div class="mb-3">
+<div class="row">
+<div class="col-12 col-sm-4 mb-3">
     <label asp-for="Type" class="form-label"></label>
     <select asp-for="Type" class="form-select" id="meetingType">
         @foreach (var type in Enum.GetValues<MeetingType>())
@@ -158,7 +163,7 @@ else if (Model.SeriesId != null)
     </select>
     <span asp-validation-for="Type" class="text-danger"></span>
 </div>
-<div class="mb-3" data-visible-for="Offline,Hybrid">
+<div class="col-12 col-sm-8 mb-3" data-visible-for="Offline,Hybrid">
     <label asp-for="RoomId" class="form-label"></label>
     <select asp-for="RoomId" class="form-select" id="meetingRoom">
         <option value="">Chọn phòng họp</option>
@@ -169,22 +174,27 @@ else if (Model.SeriesId != null)
     </select>
     <span asp-validation-for="RoomId" class="text-danger"></span>
 </div>
-<div class="mb-3" data-visible-for="Online,Hybrid">
+<div class="col-12 mb-3" data-visible-for="Online,Hybrid">
     <label asp-for="OnlineLink" class="form-label"></label>
     <input asp-for="OnlineLink" class="form-control" maxlength="500" autocomplete="off" placeholder="https://" />
     <span asp-validation-for="OnlineLink" class="text-danger"></span>
 </div>
+</div>
 
 <div class="mb-3">
-    <button type="button" class="btn btn-outline-secondary btn-sm" id="checkMeeting" data-check-url="/ajax/meetings/check">Kiểm tra phòng và lịch của người tham dự</button>
+    <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="checkMeeting" data-check-url="/ajax/meetings/check">Kiểm tra phòng và lịch của người tham dự</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="showAvailability" data-availability-url="/ajax/availability">Xem lịch rảnh/bận của người tham dự</button>
+    </div>
     <div id="checkResult" class="mt-2" aria-live="polite"></div>
-</div>
-<div class="mb-3">
-    <button type="button" class="btn btn-outline-secondary btn-sm" id="showAvailability" data-availability-url="/ajax/availability">Xem lịch rảnh/bận của người tham dự</button>
     <div id="availabilityResult" class="mt-2" aria-live="polite"></div>
 </div>
+</div>
 
-<div class="mb-3">
+<div class="col-12 col-lg-6">
+
+<div class="row">
+<div class="col-12 mb-3">
     <label class="form-label">Chủ trì</label>
     <partial name="_UserPicker" model="@(new UserPickerViewModel
     {
@@ -195,7 +205,7 @@ else if (Model.SeriesId != null)
     })" />
     <span asp-validation-for="ChairId" class="text-danger"></span>
 </div>
-<div class="mb-3">
+<div class="col-12 mb-3">
     <label class="form-label">Thư ký</label>
     <partial name="_UserPicker" model="@(new UserPickerViewModel
     {
@@ -204,6 +214,7 @@ else if (Model.SeriesId != null)
         Placeholder = "Không bắt buộc; gõ tên để chọn thư ký",
         Selected = Model.SecretaryId is { } secretaryId ? new() { new PickedItem(secretaryId, Model.SecretaryName ?? "Thư ký") } : new()
     })" />
+</div>
 </div>
 
 @if (isCreate)
@@ -244,7 +255,7 @@ else if (Model.SeriesId != null)
     <label asp-for="IsPrivate" class="form-check-label"></label>
     <div class="form-text">Người không tham dự chỉ thấy khoảng thời gian bận ở lịch phòng.</div>
 </div>
-<div class="form-check mb-4">
+<div class="form-check mb-3">
     <input asp-for="GuestsCanInviteOthers" class="form-check-input" />
     <label asp-for="GuestsCanInviteOthers" class="form-check-label"></label>
 </div>
@@ -261,4 +272,6 @@ else if (Model.SeriesId != null)
         <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
         <a class="btn btn-outline-secondary" asp-action="Details" asp-route-id="@Model.Id">Hủy</a>
     }
+</div>
+</div>
 </div>
