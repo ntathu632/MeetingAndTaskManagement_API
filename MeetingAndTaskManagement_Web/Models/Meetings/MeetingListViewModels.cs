@@ -6,7 +6,7 @@ namespace MeetingAndTaskManagement_Web.Models.Meetings
     // Bộ lọc của SCR-07; giữ nguyên khi chuyển tab và chuyển trang
     public class MeetingFilterViewModel
     {
-        public MeetingListScope Scope { get; set; } = MeetingListScope.Upcoming;
+        public MeetingListScope Scope { get; set; } = MeetingListScope.Invited;
         public string? Keyword { get; set; }
         public MeetingStatus? Status { get; set; }
         public DateTime? From { get; set; }

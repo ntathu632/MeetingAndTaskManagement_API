@@ -14,6 +14,8 @@ namespace MeetingAndTaskManagement_Contracts.Enums
         // Nháp tôi là người tổ chức, chủ trì hoặc thư ký
         Drafts,
         // Mọi cuộc họp, chỉ Admin
-        All
+        All,
+        Accepted,
+        Declined
     }
 }

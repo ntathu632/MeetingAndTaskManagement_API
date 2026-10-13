@@ -99,6 +99,8 @@ namespace MeetingAndTaskManagement_Web.Models.Meetings
             MeetingListScope.Past => "Đã qua",
             MeetingListScope.Organized => "Tôi tổ chức",
             MeetingListScope.Invited => "Được mời",
+            MeetingListScope.Accepted => "Tham gia",
+            MeetingListScope.Declined => "Từ chối",
             MeetingListScope.Drafts => "Nháp",
             MeetingListScope.All => "Tất cả",
             _ => scope.ToString()

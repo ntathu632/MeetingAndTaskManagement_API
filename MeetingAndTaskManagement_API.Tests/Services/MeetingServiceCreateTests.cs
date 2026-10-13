@@ -489,7 +489,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
                 new AppUser { Id = 1, FullName = "Tổ chức", IsActive = true }, 3, mine);
 
         [Fact]
-        public async Task GetList_DefaultsToUpcomingAscending_AndOtherScopesNewestFirst()
+        public async Task GetList_DefaultsToUpcomingAscending_AndPastNewestFirst()
         {
             var repository = NewRepository();
             var service = NewService(repository);
@@ -508,6 +508,19 @@ namespace MeetingAndTaskManagement_API.Tests.Services
             Assert.Equal(MeetingSortField.Title, byTitle.SortBy);
             Assert.False(byTitle.Descending);
             Assert.Equal(OrganizerId, upcoming.UserId);
+        }
+
+        [Theory]
+        [InlineData(MeetingListScope.Invited, false)]
+        [InlineData(MeetingListScope.Accepted, false)]
+        [InlineData(MeetingListScope.Declined, true)]
+        public async Task GetList_ResponseScopesKeepTheirScopeAndSortOrder(MeetingListScope scope, bool descending)
+        {
+            var repository = NewRepository();
+            await NewService(repository).GetListAsync(4, false, new MeetingQueryDTO { Scope = scope });
+            Assert.Equal(scope, repository.LastCriteria!.Scope);
+            Assert.Equal(descending, repository.LastCriteria.Descending);
+            Assert.Equal(4, repository.LastCriteria.UserId);
         }
 
         [Fact]

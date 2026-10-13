@@ -1673,8 +1673,8 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
             var pageSize = query.PageSize < 1 ? MeetingQueryDTO.DefaultPageSize : Math.Min(query.PageSize, MeetingQueryDTO.MaxPageSize);
             var sortByTitle = string.Equals(query.SortBy, "title", StringComparison.OrdinalIgnoreCase);
 
-            // Phán đoán: Sắp tới xếp tăng dần theo giờ bắt đầu, các phạm vi còn lại xếp mới nhất trước; theo tiêu đề thì A-Z
-            var descending = !sortByTitle && query.Scope != MeetingListScope.Upcoming;
+            // Lời mời và cuộc họp tham gia xếp gần nhất trước; lịch sử xếp mới nhất trước.
+            var descending = !sortByTitle && query.Scope is not (MeetingListScope.Upcoming or MeetingListScope.Accepted or MeetingListScope.Invited);
 
             var criteria = new MeetingSearchCriteria(
                 userId,

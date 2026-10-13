@@ -42,8 +42,16 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
                 MeetingListScope.Organized => query.Where(m =>
                     m.OrganizerId == userId && m.Status != MeetingStatus.Draft),
                 MeetingListScope.Invited => query.Where(m =>
-                    m.OrganizerId != userId && m.Status != MeetingStatus.Draft
-                    && m.Participants.Any(p => p.UserId == userId)),
+                    m.OrganizerId != userId
+                    && (m.Status == MeetingStatus.Scheduled || m.Status == MeetingStatus.InProgress)
+                    && m.Participants.Any(p => p.UserId == userId
+                        && (p.Response == ParticipantResponse.Pending || p.Response == ParticipantResponse.Tentative))),
+                MeetingListScope.Accepted => query.Where(m =>
+                    (m.Status == MeetingStatus.InProgress || (m.Status == MeetingStatus.Scheduled && m.EndTime > nowUtc))
+                    && m.Participants.Any(p => p.UserId == userId && p.Response == ParticipantResponse.Accepted)),
+                MeetingListScope.Declined => query.Where(m =>
+                    m.Status != MeetingStatus.Draft
+                    && m.Participants.Any(p => p.UserId == userId && p.Response == ParticipantResponse.Declined)),
                 MeetingListScope.Drafts => query.Where(m =>
                     m.Status == MeetingStatus.Draft
                     && (m.OrganizerId == userId || m.ChairId == userId || m.SecretaryId == userId)),

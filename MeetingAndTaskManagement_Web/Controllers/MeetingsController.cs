@@ -30,10 +30,11 @@ namespace MeetingAndTaskManagement_Web.Controllers
         public async Task<IActionResult> Index([FromQuery] MeetingFilterViewModel filter)
         {
             var isAdmin = User.IsInRole("Admin");
-            // Chỉ Admin có phạm vi "Tất cả"; người khác gõ tay vào đường dẫn thì quay về "Sắp tới" thay vì nhận lỗi 403
+            if (filter.Scope == MeetingListScope.Upcoming) { filter.Scope = MeetingListScope.Invited; }
+            // Chỉ Admin có phạm vi "Tất cả"; người khác quay về danh sách lời mời.
             if (filter.Scope == MeetingListScope.All && !isAdmin)
             {
-                filter.Scope = MeetingListScope.Upcoming;
+                filter.Scope = MeetingListScope.Invited;
             }
 
             var query = new Dictionary<string, string?>
@@ -849,7 +850,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
         // FR-MTG-06: người được mời phản hồi Tham gia / Từ chối / Chưa chắc
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Respond(int id, ParticipantResponse? response, string? comment, bool fromList = false)
+        public async Task<IActionResult> Respond(int id, ParticipantResponse? response, string? comment, bool fromList = false, string? returnUrl = null)
         {
             try
             {
@@ -871,7 +872,8 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 return StatusCode(StatusCodes.Status403Forbidden);
             }
 
-            return fromList ? RedirectToAction(nameof(Index), new { scope = MeetingListScope.Invited })
+            if (fromList && Url.IsLocalUrl(returnUrl)) { return LocalRedirect(returnUrl!); }
+            return fromList ? RedirectToAction(nameof(Index))
                 : RedirectToAction(nameof(Details), new { id });
         }
     }

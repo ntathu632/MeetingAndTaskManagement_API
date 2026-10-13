@@ -100,6 +100,18 @@ a:hover { color: var(--ms-primary-hover); }
 .btn-outline-secondary { color: var(--ms-navy); border-color: var(--ms-line); background-color: var(--ms-surface); }
 .btn-outline-secondary:hover, .btn-outline-secondary:active, .btn-outline-secondary:focus { background-color: var(--ms-beige); border-color: var(--ms-line); color: var(--ms-navy); }
 
+.btn-success, .btn-outline-success { --ms-button-fill: color-mix(in srgb, var(--ms-sage) 30%, var(--ms-cream)); --ms-button-ink: var(--ms-navy); --ms-button-hover: color-mix(in srgb, var(--ms-sage) 50%, var(--ms-cream)); }
+.btn-danger, .btn-outline-danger { --ms-button-fill: var(--ms-brown); --ms-button-ink: var(--ms-cream); --ms-button-hover: color-mix(in srgb, var(--ms-brown) 85%, var(--ms-navy)); }
+.btn-warning, .btn-outline-warning { --ms-button-fill: var(--ms-caramel); --ms-button-ink: var(--ms-navy); --ms-button-hover: color-mix(in srgb, var(--ms-caramel) 75%, var(--ms-cream)); }
+.btn-info, .btn-outline-info { --ms-button-fill: var(--ms-soft-blue); --ms-button-ink: var(--ms-navy); --ms-button-hover: var(--ms-beige); }
+.btn-secondary { --ms-button-fill: var(--ms-beige); --ms-button-ink: var(--ms-navy); --ms-button-hover: var(--ms-soft-blue); }
+.btn-dark, .btn-outline-dark { --ms-button-fill: var(--ms-navy); --ms-button-ink: var(--ms-cream); --ms-button-hover: var(--ms-brown); }
+.btn-light, .btn-outline-light { --ms-button-fill: var(--ms-cream); --ms-button-ink: var(--ms-navy); --ms-button-hover: var(--ms-beige); }
+.btn:is(.btn-success, .btn-danger, .btn-warning, .btn-info, .btn-secondary, .btn-dark, .btn-light) { background-color: var(--ms-button-fill); border-color: var(--ms-button-fill); color: var(--ms-button-ink); }
+.btn:is(.btn-outline-success, .btn-outline-danger, .btn-outline-warning, .btn-outline-info, .btn-outline-dark, .btn-outline-light) { background-color: transparent; border-color: var(--ms-button-fill); color: var(--ms-navy); }
+.btn.btn-outline-danger { color: var(--ms-brown); }
+.btn:is(.btn-success, .btn-danger, .btn-warning, .btn-info, .btn-secondary, .btn-dark, .btn-light, .btn-outline-success, .btn-outline-danger, .btn-outline-warning, .btn-outline-info, .btn-outline-dark, .btn-outline-light):is(:hover, :focus, :active, .active) { background-color: var(--ms-button-hover); border-color: var(--ms-button-hover); color: var(--ms-button-ink); }
+
 .btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-select:focus, .form-check-input:focus {
   box-shadow: 0 0 0 0.2rem rgba(113, 152, 184, 0.35);
   border-color: var(--ms-dusty-blue);
@@ -124,6 +136,12 @@ a:hover { color: var(--ms-primary-hover); }
 .dropdown-item:active { background-color: var(--ms-primary); }
 .breadcrumb a { color: var(--ms-primary); }
 .badge.bg-light { background-color: var(--ms-beige) !important; border-color: var(--ms-line) !important; }
+.badge.bg-primary, .badge.bg-info { background-color: var(--ms-soft-blue) !important; color: var(--ms-navy) !important; }
+.badge.bg-success { background-color: color-mix(in srgb, var(--ms-sage) 30%, var(--ms-cream)) !important; color: var(--ms-navy) !important; }
+.badge.bg-warning { background-color: var(--ms-caramel) !important; color: var(--ms-navy) !important; }
+.badge.bg-danger { background-color: var(--ms-brown) !important; color: var(--ms-cream) !important; }
+.badge.bg-dark { background-color: var(--ms-navy) !important; color: var(--ms-cream) !important; }
+.badge.bg-secondary, .badge.bg-light { background-color: var(--ms-beige) !important; color: var(--ms-navy) !important; }
 .alert { border-radius: var(--ms-radius-sm); }
 
 .nav-tabs .nav-link { color: var(--ms-muted); border-radius: var(--ms-radius-sm) var(--ms-radius-sm) 0 0; }
@@ -312,8 +330,8 @@ body.has-bottom-nav .footer { display: none; }
 .ms-stat { background: var(--ms-surface); border: 1px solid var(--ms-line); border-radius: var(--ms-radius); box-shadow: var(--ms-shadow); padding: 0.6rem 0.5rem; min-width: 0; }
 .ms-stat-icon { display: inline-flex; width: 2.6rem; height: 2.6rem; align-items: center; justify-content: center; border-radius: 0.8rem; margin-bottom: 0.5rem; }
 .ms-stat-icon.blue, .ms-chip.blue, .ms-title-icon { background-color: var(--ms-soft-blue); color: var(--ms-primary); }
-.ms-stat-icon.sage, .ms-chip.sage { background-color: #E3EBE3; color: #4F6B50; }
-.ms-stat-icon.caramel, .ms-chip.caramel, .ms-title-icon.caramel { background-color: #F4E6D2; color: #8A5E22; }
+.ms-stat-icon.sage, .ms-chip.sage { background-color: color-mix(in srgb, var(--ms-sage) 30%, var(--ms-cream)); color: var(--ms-navy); }
+.ms-stat-icon.caramel, .ms-chip.caramel, .ms-title-icon.caramel { background-color: var(--ms-beige); color: var(--ms-brown); }
 .ms-stat-label { font-size: 0.7rem; line-height: 1.25; min-height: 1.75em; color: var(--ms-muted); }
 .ms-stat-value { font-family: var(--ms-font-head); font-weight: 800; font-size: 1.4rem; color: var(--ms-brown); line-height: 1.2; }
 .ms-stat-value small { display: block; font-family: var(--ms-font-body); font-weight: 400; font-size: 0.8rem; color: var(--ms-muted); }
@@ -753,8 +771,8 @@ img.ms-auth-image { display: block; height: auto; aspect-ratio: 16 / 9; object-f
 }
 
 /* Nút "Xem chi tiết" của phòng đang họp: nền xanh nhạt, chữ xanh như ảnh mẫu */
-.ms-btn-info { background-color: #E3EAF3; border: 1px solid #D5E0ED; color: var(--ms-primary); font-weight: 600; border-radius: var(--ms-radius-sm); white-space: nowrap; }
-.ms-btn-info:hover, .ms-btn-info:focus { background-color: #D6E2F0; color: var(--ms-primary-hover); }
+.ms-btn-info { background-color: var(--ms-soft-blue); border: 1px solid var(--ms-line); color: var(--ms-navy); font-weight: 600; border-radius: var(--ms-radius-sm); white-space: nowrap; }
+.ms-btn-info:hover, .ms-btn-info:focus { background-color: var(--ms-beige); color: var(--ms-navy); }
 .ms-room-actions .btn { padding: 0.45rem 0.9rem; font-size: 0.9rem; line-height: 1.4; }
 
 /* Hai nút của thẻ phòng chia đôi bề ngang, luôn nằm cùng một hàng và cùng kích thước */
@@ -1021,14 +1039,14 @@ input::-ms-reveal, input::-ms-clear { display: none; width: 0; height: 0; }
 .ms-detail-head { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem; }
 .ms-detail-title { font-size: 1.15rem; margin: 0; overflow-wrap: anywhere; }
 .ms-detail-dot { flex: 0 0 auto; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--ms-dusty-blue); }
-.ms-detail-dot.status-InProgress { background: #5FA06A; }
-.ms-detail-dot.status-Closed { background: #A9A399; }
-.ms-detail-dot.status-Cancelled { background: #C75C54; }
+.ms-detail-dot.status-InProgress { background: var(--ms-sage); }
+.ms-detail-dot.status-Closed { background: var(--ms-navy); }
+.ms-detail-dot.status-Cancelled { background: var(--ms-brown); }
 .ms-detail-dot.is-task { background: #E3A04A; }
-.ms-status { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.6rem; border-radius: 999px; background: #E3EAF3; color: var(--ms-primary); margin-bottom: 0.8rem; }
-.ms-status.status-InProgress { background: #E3EFE4; color: #3F7A47; }
-.ms-status.status-Closed { background: #ECE9E3; color: #6B6862; }
-.ms-status.status-Cancelled { background: #F7DEDB; color: #B0413A; }
+.ms-status { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.6rem; border-radius: 999px; background: var(--ms-soft-blue); color: var(--ms-navy); margin-bottom: 0.8rem; }
+.ms-status.status-InProgress { background: color-mix(in srgb, var(--ms-sage) 30%, var(--ms-cream)); color: var(--ms-navy); }
+.ms-status.status-Closed { background: var(--ms-beige); color: var(--ms-navy); }
+.ms-status.status-Cancelled { background: var(--ms-brown); color: var(--ms-cream); }
 .ms-status.status-Draft { background: #fff; border: 1px dashed var(--ms-dusty-blue); }
 .ms-detail-time { display: flex; gap: 0.6rem; align-items: flex-start; margin-bottom: 0.8rem; }
 .ms-detail-time-main { font-weight: 600; font-size: 0.9rem; }
@@ -1264,3 +1282,6 @@ input::-ms-reveal, input::-ms-clear { display: none; width: 0; height: 0; }
 /* Danh sách thành viên dự án: quá dài thì cuộn trong thẻ, tiêu đề cột đứng yên */
 .project-members-scroll { max-height: 26rem; overflow-y: auto; }
 .project-members-scroll thead th { position: sticky; top: 0; background: #fff; z-index: 1; }
+.meeting-list-table tr.meeting-starts-soon > td { background: var(--ms-soft-blue); }
+.meeting-list-table tr.meeting-starts-soon > td:first-child { box-shadow: inset 4px 0 0 var(--ms-dusty-blue); }
+.meeting-list-table [data-meeting-response] { min-width: 10rem; }

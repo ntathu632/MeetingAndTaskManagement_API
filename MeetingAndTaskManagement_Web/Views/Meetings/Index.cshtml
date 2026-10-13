@@ -12,7 +12,8 @@
     var hasDetails = PageAvailability.Exists("Meetings", "Details");
     var scopes = new List<MeetingListScope>
     {
-        MeetingListScope.Upcoming, MeetingListScope.Past, MeetingListScope.Organized, MeetingListScope.Invited, MeetingListScope.Drafts
+        MeetingListScope.Invited, MeetingListScope.Accepted, MeetingListScope.Declined,
+        MeetingListScope.Organized, MeetingListScope.Past, MeetingListScope.Drafts
     };
     if (Model.IsAdmin)
     {
@@ -89,13 +90,16 @@ else
                         <th scope="col" style="width:11rem">Người tổ chức</th>
                         <th scope="col" class="text-center" style="width:6rem">Tham dự</th>
                         <th scope="col" style="width:14rem">Trạng thái</th>
-                        <th scope="col" style="width:9rem">Phản hồi của bạn</th>
+                        <th scope="col" style="width:11rem">Phản hồi của bạn</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach (var meeting in Model.Meetings)
                     {
-                        <tr class="@(meeting.HasTimeConflict ? "meeting-invite-conflict" : "")">
+                        var startsSoon = filter.Scope == MeetingListScope.Accepted
+                            && meeting.Status == MeetingStatus.Scheduled
+                            && meeting.StartTime >= nowUtc && meeting.StartTime <= nowUtc.AddHours(24);
+                        <tr class="@(meeting.HasTimeConflict ? "meeting-invite-conflict" : startsSoon ? "meeting-starts-soon" : "")">
                             <td>
                                 <div class="fw-semibold">@VietnamTime.Date(meeting.StartTime)</div>
                                 <div class="small text-muted">@VietnamTime.Time(meeting.StartTime) – @VietnamTime.Time(meeting.EndTime)</div>
@@ -117,31 +121,34 @@ else
                             <td>
                                 @{ var display = MeetingLabels.Display(meeting.Status, meeting.StartTime, meeting.EndTime, nowUtc); }
                                 <span class="badge @display.Badge">@display.Text</span>
-                                @if (meeting.HasTimeConflict)
-                                {
-                                    <div class="small text-warning-emphasis mt-1"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> Trùng giờ với cuộc họp khác</div>
-                                }
                                 @if (meeting.Status == MeetingStatus.InProgress && hasDetails)
                                 {
                                     <div class="mt-1"><a class="btn btn-success btn-sm" asp-action="Details" asp-route-id="@meeting.Id">Vào họp</a></div>
                                 }
                             </td>
                             <td class="small">
-                                @if (meeting.MyResponse is { } response && meeting.Status != MeetingStatus.Draft)
+                                @if (meeting.CanRespond)
+                                {
+                                    <form method="post" asp-action="Respond" asp-route-id="@meeting.Id" data-meeting-response>
+                                        <input type="hidden" name="fromList" value="true" />
+                                        <input type="hidden" name="returnUrl" value="@(Context.Request.PathBase + Context.Request.Path + Context.Request.QueryString)" />
+                                        <select name="response" class="form-select form-select-sm" aria-label="Phản hồi lời mời: @meeting.Title">
+                                            @if (meeting.MyResponse is not (ParticipantResponse.Accepted or ParticipantResponse.Declined))
+                                            {
+                                                <option value="" selected disabled>Chờ phản hồi</option>
+                                            }
+                                            <option value="Accepted" selected="@(meeting.MyResponse == ParticipantResponse.Accepted)">Tham gia</option>
+                                            <option value="Declined" selected="@(meeting.MyResponse == ParticipantResponse.Declined)">Từ chối</option>
+                                        </select>
+                                    </form>
+                                }
+                                else if (meeting.MyResponse is { } response && meeting.Status != MeetingStatus.Draft)
                                 {
                                     @MeetingLabels.Response(response)
                                 }
                                 else
                                 {
                                     <span class="text-muted">—</span>
-                                }
-                                @if (meeting.CanRespond)
-                                {
-                                    <form method="post" asp-action="Respond" asp-route-id="@meeting.Id" class="d-flex flex-wrap gap-1 mt-1">
-                                        <input type="hidden" name="fromList" value="true" />
-                                        <button type="submit" name="response" value="Accepted" class="btn btn-primary btn-sm">Tham gia</button>
-                                        <button type="submit" name="response" value="Declined" class="btn btn-outline-danger btn-sm">Từ chối</button>
-                                    </form>
                                 }
                             </td>
                         </tr>
@@ -151,4 +158,25 @@ else
         </div>
     </div>
     <partial name="_Pagination" model="Model.Pagination" />
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            var key = 'meeting-response-scroll:' + location.pathname + location.search;
+            var saved = sessionStorage.getItem(key);
+            if (saved !== null) {
+                sessionStorage.removeItem(key);
+                requestAnimationFrame(function () { window.scrollTo(0, Number(saved)); });
+            }
+            document.querySelectorAll('[data-meeting-response]').forEach(function (form) {
+                form.querySelector('select[name="response"]').addEventListener('change', function () {
+                    form.requestSubmit();
+                });
+                form.addEventListener('submit', function () {
+                    sessionStorage.setItem(key, String(window.scrollY));
+                });
+            });
+        })();
+    </script>
 }
