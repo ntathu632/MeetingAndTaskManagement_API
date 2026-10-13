@@ -54,8 +54,10 @@
         if (span.TotalDays < 1) { return "còn " + (int)span.TotalHours + " giờ " + span.Minutes + " phút"; }
         return "còn " + (int)span.TotalDays + " ngày " + span.Hours + " giờ";
     }
-    var canEnter = isInvolved && (Model.Status == MeetingStatus.InProgress
-        || (Model.Status == MeetingStatus.Scheduled && !isPastEnd && untilStart.TotalMinutes <= 15));
+    // Chỉ được vào họp khi cuộc họp đã được mở (Đang họp); chủ trì hoặc thư ký phải bấm Bắt đầu họp trước
+    var canEnter = isInvolved && Model.Status == MeetingStatus.InProgress;
+    var waitingToOpen = isInvolved && Model.Status == MeetingStatus.Scheduled && !isPastEnd && untilStart.TotalMinutes <= 15;
+    var canOpenMeeting = Can(MeetingActions.Start);
     Uri? joinLink = null;
     var hasOnlineLink = Model.Type != MeetingType.Offline && Uri.TryCreate(Model.OnlineLink, UriKind.Absolute, out joinLink)
         && (joinLink.Scheme == Uri.UriSchemeHttps || joinLink.Scheme == Uri.UriSchemeHttp);
@@ -92,7 +94,20 @@ else if (Model.Status == MeetingStatus.Scheduled || Model.Status == MeetingStatu
             }
             @if (!canEnter && isInvolved && Model.Status == MeetingStatus.Scheduled)
             {
-                <span class="small d-block text-muted">Nút Vào họp sẽ mở trước giờ họp 15 phút.</span>
+                <span class="small d-block text-muted">
+                    @if (canOpenMeeting)
+                    {
+                        <text>Hãy bấm <strong>Bắt đầu họp</strong> để mở cuộc họp cho mọi người cùng vào (sớm nhất 15 phút trước giờ họp).</text>
+                    }
+                    else if (waitingToOpen)
+                    {
+                        <text>Chờ chủ trì mở cuộc họp. Nút Vào họp sẽ mở khi cuộc họp bắt đầu.</text>
+                    }
+                    else
+                    {
+                        <text>Nút Vào họp sẽ mở khi chủ trì bắt đầu cuộc họp.</text>
+                    }
+                </span>
             }
         </div>
         <div class="d-flex flex-wrap gap-2">
@@ -103,6 +118,10 @@ else if (Model.Status == MeetingStatus.Scheduled || Model.Status == MeetingStatu
             else if (canEnter)
             {
                 <button type="button" class="btn btn-primary" data-bs-toggle="collapse" data-bs-target="#enterInfo" aria-expanded="false" aria-controls="enterInfo">Vào họp</button>
+            }
+            else if (waitingToOpen)
+            {
+                <button type="button" class="btn btn-primary" disabled title="Cuộc họp chưa được mở">Vào họp</button>
             }
         </div>
         @if (canEnter && !hasOnlineLink)

@@ -88,6 +88,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
                     id = item.Id,
                     title = item.Title,
                     roomName = item.RoomName,
+                    canStart = item.CanStart,
                     startAt = DateTime.SpecifyKind(item.StartTime, DateTimeKind.Utc).ToString("o"),
                     cancelAt = DateTime.SpecifyKind(item.CancelAt, DateTimeKind.Utc).ToString("o"),
                     startLabel = VietnamTime.Time(item.StartTime),
