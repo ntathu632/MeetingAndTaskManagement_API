@@ -6,64 +6,81 @@
 
 <h1 class="h4 mb-3">Hồ sơ cá nhân</h1>
 
-<div class="row">
-    <div class="col-lg-6">
-        <div class="d-flex align-items-center gap-3 mb-3">
-            @if (Model.HasAvatar)
-            {
-                @* Thêm tham số thời gian để thấy ngay ảnh mới sau khi tải lên (ảnh được lưu đệm 60 giây) *@
-                <img src="@Url.Action("Avatar", "Account", new { id = Model.Id, v = DateTimeOffset.UtcNow.ToUnixTimeSeconds() })"
-                     alt="Ảnh đại diện" width="96" height="96" class="rounded-circle border flex-shrink-0" style="object-fit: cover;" />
-            }
-            else
-            {
-                <div class="rounded-circle bg-secondary text-white d-flex align-items-center justify-content-center flex-shrink-0 fs-2"
-                     style="width: 96px; height: 96px;" aria-hidden="true">@initial</div>
-            }
-            <form asp-action="UploadAvatar" method="post" enctype="multipart/form-data" class="flex-grow-1">
-                <label for="avatar" class="form-label mb-1">Ảnh đại diện</label>
-                <input id="avatar" name="avatar" type="file" class="form-control form-control-sm mb-2" accept="image/png,image/jpeg" required />
-                <div id="avatarError" class="small text-danger mb-2" role="alert" hidden>Ảnh vượt quá 2 MB, vui lòng chọn ảnh nhỏ hơn.</div>
-                <div class="d-flex flex-wrap align-items-center gap-2">
-                    <button type="submit" class="btn btn-outline-primary btn-sm">Đổi ảnh</button>
-                    <span class="small text-muted">PNG hoặc JPG, tối đa 2 MB</span>
+<div class="row g-3">
+    <div class="col-12 col-lg-5">
+        <div class="card h-100">
+            <div class="card-header fw-semibold">Tài khoản</div>
+            <div class="card-body">
+                <div class="text-center mb-3">
+                    @if (Model.HasAvatar)
+                    {
+                        @* Thêm tham số thời gian để thấy ngay ảnh mới sau khi tải lên (ảnh được lưu đệm 60 giây) *@
+                        <img src="@Url.Action("Avatar", "Account", new { id = Model.Id, v = DateTimeOffset.UtcNow.ToUnixTimeSeconds() })"
+                             alt="Ảnh đại diện" width="112" height="112" class="rounded-circle border" style="object-fit: cover;" />
+                    }
+                    else
+                    {
+                        <div class="rounded-circle d-inline-flex align-items-center justify-content-center fs-1 fw-bold"
+                             style="width: 112px; height: 112px; background: var(--ms-soft-blue); color: var(--ms-navy);" aria-hidden="true">@initial</div>
+                    }
+                    <div class="fw-semibold mt-2">@Model.FullName</div>
+                    <div class="small text-muted">@Model.RoleName</div>
                 </div>
-            </form>
+
+                <form asp-action="UploadAvatar" method="post" enctype="multipart/form-data" class="mb-4">
+                    <label for="avatar" class="form-label small mb-1">Ảnh đại diện</label>
+                    <div class="d-flex flex-column flex-sm-row gap-2">
+                        <input id="avatar" name="avatar" type="file" class="form-control form-control-sm flex-grow-1" accept="image/png,image/jpeg" required />
+                        <button type="submit" class="btn btn-outline-primary btn-sm flex-shrink-0">Đổi ảnh</button>
+                    </div>
+                    <div id="avatarError" class="small text-danger mt-1" role="alert" hidden>Ảnh vượt quá 2 MB, vui lòng chọn ảnh nhỏ hơn.</div>
+                    <div class="form-text">PNG hoặc JPG, tối đa 2 MB.</div>
+                </form>
+
+                <dl class="row mb-2">
+                    <dt class="col-sm-4">Email</dt>
+                    <dd class="col-sm-8 text-break">@Model.Email</dd>
+                    <dt class="col-sm-4">Phòng ban</dt>
+                    <dd class="col-sm-8">@(Model.DepartmentName ?? "—")</dd>
+                    <dt class="col-sm-4">Vai trò</dt>
+                    <dd class="col-sm-8 mb-0">@Model.RoleName</dd>
+                </dl>
+                <p class="small text-muted mb-0">Email, phòng ban và vai trò do quản trị viên quản lý.</p>
+            </div>
         </div>
+    </div>
 
-        <dl class="row">
-            <dt class="col-sm-4">Email</dt>
-            <dd class="col-sm-8">@Model.Email</dd>
-            <dt class="col-sm-4">Phòng ban</dt>
-            <dd class="col-sm-8">@(Model.DepartmentName ?? "—")</dd>
-            <dt class="col-sm-4">Vai trò</dt>
-            <dd class="col-sm-8">@Model.RoleName</dd>
-        </dl>
-        <p class="small text-muted">Email, phòng ban và vai trò do quản trị viên quản lý.</p>
+    <div class="col-12 col-lg-7">
+        <div class="card h-100">
+            <div class="card-header fw-semibold">Thông tin cá nhân</div>
+            <div class="card-body">
+                <form asp-action="Profile" method="post">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
 
-        <form asp-action="Profile" method="post">
-            <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
-
-            <div class="mb-3">
-                <label asp-for="FullName" class="form-label"></label>
-                <input asp-for="FullName" class="form-control" maxlength="100" autocomplete="name" />
-                <span asp-validation-for="FullName" class="text-danger"></span>
+                    <div class="mb-3">
+                        <label asp-for="FullName" class="form-label"></label>
+                        <input asp-for="FullName" class="form-control" maxlength="100" autocomplete="name" />
+                        <span asp-validation-for="FullName" class="text-danger"></span>
+                    </div>
+                    <div class="row">
+                        <div class="col-12 col-md-6 mb-3">
+                            <label asp-for="PhoneNumber" class="form-label"></label>
+                            <input asp-for="PhoneNumber" type="tel" class="form-control" maxlength="16" autocomplete="tel" />
+                            <span asp-validation-for="PhoneNumber" class="text-danger"></span>
+                        </div>
+                        <div class="col-12 col-md-6 mb-3">
+                            <label asp-for="Position" class="form-label"></label>
+                            <input asp-for="Position" class="form-control" maxlength="100" />
+                            <span asp-validation-for="Position" class="text-danger"></span>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-column flex-sm-row gap-2 pt-2 border-top mt-2">
+                        <button type="submit" class="btn btn-primary mt-3">Lưu thay đổi</button>
+                        <a class="btn btn-outline-secondary mt-sm-3" asp-action="ChangePassword">Đổi mật khẩu</a>
+                    </div>
+                </form>
             </div>
-            <div class="mb-3">
-                <label asp-for="PhoneNumber" class="form-label"></label>
-                <input asp-for="PhoneNumber" type="tel" class="form-control" maxlength="16" autocomplete="tel" />
-                <span asp-validation-for="PhoneNumber" class="text-danger"></span>
-            </div>
-            <div class="mb-3">
-                <label asp-for="Position" class="form-label"></label>
-                <input asp-for="Position" class="form-control" maxlength="100" />
-                <span asp-validation-for="Position" class="text-danger"></span>
-            </div>
-            <div class="d-flex flex-column flex-sm-row gap-2">
-                <button type="submit" class="btn btn-primary">Lưu</button>
-                <a class="btn btn-outline-secondary" asp-action="ChangePassword">Đổi mật khẩu</a>
-            </div>
-        </form>
+        </div>
     </div>
 </div>
 

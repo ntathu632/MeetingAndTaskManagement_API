@@ -50,8 +50,17 @@
                                     }
                                     else
                                     {
+                                        @* Thẻ phòng chỉ nêu tối đa 2 khung giờ gần nhất chưa qua; xem đủ ở "Xem chi tiết" *@
+                                        var orderedBookings = dayBookings.OrderBy(x => x.StartTime).ToList();
+                                        var upcomingBookings = orderedBookings.Where(x => x.EndTime > DateTime.UtcNow).ToList();
+                                        var shownBookings = (upcomingBookings.Count > 0 ? upcomingBookings : orderedBookings).Take(2).ToList();
+                                        var hiddenBookings = dayBookings.Count - shownBookings.Count;
                                         <span class="text-muted">Hôm nay đã đặt:</span>
-                                        <span>@string.Join(" · ", dayBookings.Select(b => VietnamTime.FromUtc(b.StartTime).ToString("HH:mm") + "–" + VietnamTime.FromUtc(b.EndTime).ToString("HH:mm")))</span>
+                                        <span>@string.Join(" · ", shownBookings.Select(x => VietnamTime.FromUtc(x.StartTime).ToString("HH:mm") + "–" + VietnamTime.FromUtc(x.EndTime).ToString("HH:mm")))</span>
+                                        @if (hiddenBookings > 0)
+                                        {
+                                            <span class="text-muted">· +@hiddenBookings khung khác</span>
+                                        }
                                     }
                                 </div>
                             }

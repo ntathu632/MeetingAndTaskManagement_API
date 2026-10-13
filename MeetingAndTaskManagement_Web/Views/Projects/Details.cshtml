@@ -23,7 +23,7 @@
         <span class="badge bg-light text-dark border">Đã lưu trữ</span>
     }
 </div>
-<div class="text-muted mb-3">@ProjectLabels.Date(project.StartDate) – @ProjectLabels.Date(project.EndDate)</div>
+<div class="mb-3"></div>
 
 @if (project.IsArchived)
 {
@@ -32,99 +32,124 @@
 
 @if (project.CanManage)
 {
-    <div class="d-flex flex-wrap gap-2 mb-3">
+    <div class="d-flex flex-wrap align-items-end gap-2 mb-3">
         @if (!project.IsArchived)
         {
             <a class="btn btn-outline-secondary" asp-action="Edit" asp-route-id="@project.Id">Sửa thông tin</a>
             <a class="btn btn-outline-secondary" asp-action="Members" asp-route-id="@project.Id">Quản lý thành viên</a>
-            <form asp-action="Archive" asp-route-id="@project.Id" method="post" class="d-inline">
+            <form asp-action="Archive" asp-route-id="@project.Id" method="post">
                 <input type="hidden" name="eTag" value="@Model.ETag" />
                 <button type="submit" class="btn btn-outline-warning">Lưu trữ</button>
             </form>
-        }
-        else
-        {
-            <form asp-action="Unarchive" asp-route-id="@project.Id" method="post" class="d-inline">
+            <form asp-action="ChangeStatus" asp-route-id="@project.Id" method="post" class="d-flex flex-wrap align-items-center gap-2 ms-lg-auto">
                 <input type="hidden" name="eTag" value="@Model.ETag" />
-                <button type="submit" class="btn btn-outline-success">Bỏ lưu trữ</button>
-            </form>
-        }
-    </div>
-
-    @if (!project.IsArchived)
-    {
-        <form asp-action="ChangeStatus" asp-route-id="@project.Id" method="post" class="row g-2 align-items-end mb-3">
-            <input type="hidden" name="eTag" value="@Model.ETag" />
-            <div class="col-12 col-sm-6 col-md-4">
-                <label for="status" class="form-label">Trạng thái dự án</label>
-                <select id="status" name="status" class="form-select">
+                <label for="status" class="small text-muted mb-0">Trạng thái dự án</label>
+                <select id="status" name="status" class="form-select w-auto">
                     @foreach (var status in Enum.GetValues<ProjectStatus>())
                     {
                         <option value="@status" selected="@(project.Status == status)">@ProjectLabels.Status(status)</option>
                     }
                 </select>
-            </div>
-            <div class="col-12 col-sm-6 col-md-3 d-grid">
                 <button type="submit" class="btn btn-outline-primary">Đổi trạng thái</button>
-            </div>
-        </form>
+            </form>
+        }
+        else
+        {
+            <form asp-action="Unarchive" asp-route-id="@project.Id" method="post">
+                <input type="hidden" name="eTag" value="@Model.ETag" />
+                <button type="submit" class="btn btn-outline-success">Bỏ lưu trữ</button>
+            </form>
+        }
+    </div>
+}
+
+@{
+    // Tiến độ gom thành ba nhóm cho dễ đọc: Cần làm (gồm đang làm và chờ duyệt), Đã xong, Đã hủy
+    var todoCount = 0; var doneCount = 0; var cancelledCount = 0;
+    foreach (var (status, count) in Model.Progress.CountsByStatus)
+    {
+        if (status == WorkTaskStatus.Done) { doneCount += count; }
+        else if (status == WorkTaskStatus.Cancelled) { cancelledCount += count; }
+        else { todoCount += count; }
     }
 }
 
-<div class="card mb-3">
-    <div class="card-body">
-        <dl class="row mb-0">
-            <dt class="col-sm-3">Chủ sở hữu</dt>
-            <dd class="col-sm-9">@project.OwnerName</dd>
-            @if (project.ArchivedAt is { } archivedAt)
-            {
-                <dt class="col-sm-3">Lưu trữ lúc</dt>
-                <dd class="col-sm-9">@VietnamTime.Date(archivedAt) @VietnamTime.Time(archivedAt)</dd>
-            }
-            @if (!string.IsNullOrWhiteSpace(project.Description))
-            {
-                <dt class="col-sm-3">Mô tả</dt>
-                <dd class="col-sm-9 text-break" style="white-space: pre-line">@project.Description</dd>
-            }
-        </dl>
-    </div>
-</div>
+<div class="row g-3 mb-3">
+    <div class="col-12 col-lg-7 d-flex flex-column gap-3">
+        <div class="card">
+            <div class="card-header fw-semibold">Thông tin dự án</div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">Chủ sở hữu</dt>
+                    <dd class="col-sm-8">@project.OwnerName</dd>
+                    <dt class="col-sm-4">Thời gian</dt>
+                    <dd class="col-sm-8">@ProjectLabels.Date(project.StartDate) – @ProjectLabels.Date(project.EndDate)</dd>
+                    @if (project.ArchivedAt is { } archivedAt)
+                    {
+                        <dt class="col-sm-4">Lưu trữ lúc</dt>
+                        <dd class="col-sm-8">@VietnamTime.Date(archivedAt) @VietnamTime.Time(archivedAt)</dd>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(project.Description))
+                    {
+                        <dt class="col-sm-4">Mô tả</dt>
+                        <dd class="col-sm-8 text-break mb-0" style="white-space: pre-line">@project.Description</dd>
+                    }
+                </dl>
+            </div>
+        </div>
 
-<div class="card mb-3">
-    <div class="card-header fw-semibold">Tiến độ</div>
-    <div class="card-body">
-        <div class="d-flex justify-content-between small mb-1">
-            <span>@Model.Progress.TotalTasks công việc</span>
-            <span>@Model.Progress.PercentComplete% hoàn thành</span>
-        </div>
-        <div class="progress mb-3" role="progressbar" aria-label="Tiến độ dự án" aria-valuenow="@Model.Progress.PercentComplete" aria-valuemin="0" aria-valuemax="100">
-            <div class="progress-bar bg-success" style="width: @Model.Progress.PercentComplete%"></div>
-        </div>
-        <div class="d-flex flex-wrap gap-2 mb-3">
-            @foreach (var (status, count) in Model.Progress.CountsByStatus)
-            {
-                <span class="badge @TaskLabels.StatusBadge(status)">@TaskLabels.Status(status): @count</span>
-            }
-        </div>
-        <div class="d-flex flex-wrap gap-2">
-            <a class="btn btn-outline-secondary btn-sm" asp-controller="Tasks" asp-action="Index" asp-route-projectId="@project.Id">Xem công việc</a>
-            @if (!project.IsArchived)
-            {
-                <a class="btn btn-outline-primary btn-sm" asp-controller="Tasks" asp-action="Create" asp-route-projectId="@project.Id">Tạo công việc</a>
-            }
+        <div class="card flex-grow-1">
+            <div class="card-header fw-semibold">Tiến độ</div>
+            <div class="card-body">
+                <div class="d-flex justify-content-between small mb-1">
+                    <span>@Model.Progress.TotalTasks công việc</span>
+                    <span>@Model.Progress.PercentComplete% hoàn thành</span>
+                </div>
+                <div class="progress mb-3" role="progressbar" aria-label="Tiến độ dự án" aria-valuenow="@Model.Progress.PercentComplete" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress-bar" style="width: @Model.Progress.PercentComplete%; background-color: var(--ms-sage)"></div>
+                </div>
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <span class="badge bg-primary">Cần làm: @todoCount</span>
+                    <span class="badge bg-success">Đã xong: @doneCount</span>
+                    <span class="badge bg-dark">Đã hủy: @cancelledCount</span>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <a class="btn btn-outline-secondary btn-sm" asp-controller="Tasks" asp-action="Index" asp-route-projectId="@project.Id">Xem công việc</a>
+                    @if (!project.IsArchived)
+                    {
+                        <a class="btn btn-outline-primary btn-sm" asp-controller="Tasks" asp-action="Create" asp-route-projectId="@project.Id">Tạo công việc</a>
+                    }
+                </div>
+            </div>
         </div>
     </div>
-</div>
 
-<div class="card mb-3">
-    <div class="card-header fw-semibold">Thành viên (@project.Members.Count)</div>
-    <ul class="list-group list-group-flush">
-        @foreach (var member in project.Members)
-        {
-            <li class="list-group-item d-flex flex-wrap align-items-center gap-2">
-                <span class="text-break">@member.FullName</span>
-                <span class="badge @(member.ProjectRole == ProjectRole.Lead ? "bg-primary" : "bg-light text-dark border")">@ProjectLabels.Role(member.ProjectRole)</span>
-            </li>
-        }
-    </ul>
+    <div class="col-12 col-lg-5">
+        <div class="card h-100">
+            <div class="card-header fw-semibold">Thành viên (@project.Members.Count)</div>
+            <div class="table-responsive project-members-scroll">
+                <table class="table align-middle mb-0 meeting-list-table">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="text-center" style="width:3.5rem">STT</th>
+                            <th scope="col">Họ và tên</th>
+                            <th scope="col" style="width:8rem">Vai trò</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{ var memberIndex = 0; }
+                        @foreach (var member in project.Members)
+                        {
+                            memberIndex++;
+                            <tr>
+                                <td class="text-center text-muted">@memberIndex</td>
+                                <td class="text-break">@member.FullName</td>
+                                <td>@ProjectLabels.Role(member.ProjectRole)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 </div>

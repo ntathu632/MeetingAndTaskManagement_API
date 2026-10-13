@@ -1248,3 +1248,19 @@ input::-ms-reveal, input::-ms-clear { display: none; width: 0; height: 0; }
 /* Dòng cuộc họp trùng giờ trong bảng danh sách: nền kem, vạch caramel bên trái (kế thừa kiểu meeting-invite-conflict) */
 .meeting-list-table tr.meeting-invite-conflict > td { background: var(--ms-cream); }
 .meeting-list-table tr.meeting-invite-conflict > td:first-child { box-shadow: inset 4px 0 0 var(--ms-caramel); }
+
+/* Nhãn trạng thái đồng bộ bảng màu MeetSpace (docs/bang_mau_meetspace.md): mỗi ý nghĩa một màu, chữ luôn đủ tương phản */
+.badge { font-weight: 600; letter-spacing: .01em; border: 1px solid transparent; }
+.badge.text-dark { color: var(--ms-navy) !important; }
+.badge.bg-primary   { background-color: var(--ms-beige) !important;     color: var(--ms-navy) !important; border-color: var(--ms-line); }          /* Chưa diễn ra, Đang làm, Đang triển khai */
+.badge.bg-info      { background-color: var(--ms-soft-blue) !important; color: var(--ms-navy) !important; border-color: var(--ms-dusty-blue); }   /* Sắp bắt đầu */
+.badge.bg-success   { background-color: var(--ms-sage) !important;      color: var(--ms-navy) !important; border-color: transparent; }           /* Đang diễn ra, Hoàn thành, Tham gia */
+.badge.bg-warning   { background-color: var(--ms-caramel) !important;   color: var(--ms-navy) !important; border-color: transparent; }           /* Quá giờ, Chưa chắc, Chờ duyệt */
+.badge.bg-danger    { background-color: #C0392B !important;            color: #fff !important; }                                                 /* Đã hủy, Từ chối, Quá hạn */
+.badge.bg-dark      { background-color: var(--ms-navy) !important;      color: #fff !important; }                                                 /* Đã kết thúc */
+.badge.bg-secondary { background-color: var(--ms-surface) !important;   color: var(--ms-muted) !important; border-color: var(--ms-line); }       /* Nháp, Cần làm, Lên kế hoạch */
+.badge.bg-light     { color: var(--ms-navy) !important; }
+
+/* Danh sách thành viên dự án: quá dài thì cuộn trong thẻ, tiêu đề cột đứng yên */
+.project-members-scroll { max-height: 26rem; overflow-y: auto; }
+.project-members-scroll thead th { position: sticky; top: 0; background: #fff; z-index: 1; }

@@ -9,15 +9,21 @@
     <li class="nav-item"><a class="nav-link @(!Model.Filter.Completed ? "active" : "")" asp-action="Index" asp-route-keyword="@Model.Filter.Keyword">Cần làm</a></li>
     <li class="nav-item"><a class="nav-link @(Model.Filter.Completed ? "active" : "")" asp-action="Index" asp-route-completed="true" asp-route-keyword="@Model.Filter.Keyword">Đã xong</a></li>
 </ul>
-<form method="get" class="d-flex flex-wrap gap-2 align-items-center mb-3">
+<form method="get" class="row g-2 align-items-center mb-3">
     <input type="hidden" name="Completed" value="@Model.Filter.Completed.ToString().ToLowerInvariant()" />
-    <label for="Keyword" class="visually-hidden">Tìm công việc</label>
-    <input id="Keyword" name="Keyword" value="@Model.Filter.Keyword" class="form-control" style="max-width:28rem" placeholder="Tìm công việc" />
+    <div class="col-12 col-md">
+        <label for="Keyword" class="visually-hidden">Tìm công việc</label>
+        <input id="Keyword" name="Keyword" value="@Model.Filter.Keyword" class="form-control" placeholder="Tìm công việc" />
+    </div>
     @if (!Model.Filter.Completed)
     {
-        <div class="form-check"><input class="form-check-input" type="checkbox" id="Overdue" name="Overdue" value="true" checked="@Model.Filter.Overdue" /><label class="form-check-label" for="Overdue">Quá hạn</label></div>
+        <div class="col-auto">
+            <div class="form-check mb-0"><input class="form-check-input" type="checkbox" id="Overdue" name="Overdue" value="true" checked="@Model.Filter.Overdue" /><label class="form-check-label" for="Overdue">Chỉ việc quá hạn</label></div>
+        </div>
     }
-    <button class="btn btn-outline-primary" type="submit">Lọc</button>
+    <div class="col-12 col-md-auto d-grid">
+        <button class="btn btn-outline-primary" type="submit">Lọc</button>
+    </div>
 </form>
 @if (Model.Tasks.Count == 0)
 {
@@ -25,23 +31,55 @@
 }
 else
 {
-    <ul class="list-group">
-        @foreach (var task in Model.Tasks)
-        {
-            <li class="list-group-item d-flex align-items-center justify-content-between gap-3">
-                <div>
-                    <a class="fw-semibold text-decoration-none text-break" asp-action="Details" asp-route-id="@task.Id">@task.Title</a>
-                    @if (task.IsOverdue) { <span class="badge bg-danger">Quá hạn</span> }
-                    <div class="small text-muted mt-1">Hạn hoàn thành: @TaskLabels.Date(task.DueDate)</div>
-                </div>
-                <form asp-action="SetCompletion" asp-route-id="@task.Id" method="post">
-                    <input type="hidden" name="completed" value="@(!Model.Filter.Completed ? "true" : "false")" />
-                    <input type="hidden" name="fromList" value="true" />
-                    <input type="hidden" name="eTag" value="@task.ETag" />
-                    <button class="btn btn-outline-primary text-nowrap" type="submit">@(Model.Filter.Completed ? "Mở lại" : "Đã xong")</button>
-                </form>
-            </li>
-        }
-    </ul>
+    var offset = (Model.Pagination.Page - 1) * 20;
+    <div class="card mb-3">
+        <div class="table-responsive">
+            <table class="table align-middle mb-0 meeting-list-table">
+                <thead>
+                    <tr>
+                        <th scope="col" class="text-center" style="width:4rem">STT</th>
+                        <th scope="col">Công việc</th>
+                        <th scope="col" style="width:11rem">Hạn hoàn thành</th>
+                        <th scope="col" style="width:10rem">Trạng thái</th>
+                        <th scope="col" class="text-end" style="width:9rem"><span class="visually-hidden">Thao tác</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @{ var index = offset; }
+                    @foreach (var task in Model.Tasks)
+                    {
+                        index++;
+                        <tr>
+                            <td class="text-center text-muted">@index</td>
+                            <td><a class="fw-semibold text-decoration-none text-break" asp-action="Details" asp-route-id="@task.Id">@task.Title</a></td>
+                            <td>@TaskLabels.Date(task.DueDate)</td>
+                            <td>
+                                @if (Model.Filter.Completed)
+                                {
+                                    <span class="badge bg-success">Đã xong</span>
+                                }
+                                else if (task.IsOverdue)
+                                {
+                                    <span class="badge bg-danger">Quá hạn</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-primary">Cần làm</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                <form asp-action="SetCompletion" asp-route-id="@task.Id" method="post">
+                                    <input type="hidden" name="completed" value="@(!Model.Filter.Completed ? "true" : "false")" />
+                                    <input type="hidden" name="fromList" value="true" />
+                                    <input type="hidden" name="eTag" value="@task.ETag" />
+                                    <button class="btn btn-outline-primary btn-sm text-nowrap" type="submit">@(Model.Filter.Completed ? "Mở lại" : "Đã xong")</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
     <partial name="_Pagination" model="Model.Pagination" />
 }
