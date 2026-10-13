@@ -1334,7 +1334,7 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
                 {
                     throw new AppException(ErrorCodes.Forbidden);
                 }
-                if (meeting.Status is not (MeetingStatus.Scheduled or MeetingStatus.InProgress))
+                if (meeting.Status is not (MeetingStatus.Scheduled or MeetingStatus.InProgress) || meeting.EndTime <= _timeProvider.GetUtcNow().UtcDateTime)
                 {
                     throw new AppException(ErrorCodes.MeetingClosed);
                 }
@@ -1720,7 +1720,8 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
                     SeriesId = row.SeriesId,
                     ParticipantCount = row.ParticipantCount,
                     HasTimeConflict = conflictingIds.Contains(row.Id),
-                    CanRespond = row.MyResponse != null && row.Organizer.Id != userId
+                    // Chỉ hỏi nhanh khi chưa trả lời (đã trả lời thì đổi ở trang chi tiết); qua giờ kết thúc thì không còn nhận phản hồi
+                    CanRespond = row.MyResponse == ParticipantResponse.Pending && row.Organizer.Id != userId && row.EndTime > now
                         && row.Status is MeetingStatus.Scheduled or MeetingStatus.InProgress,
                     MyResponse = row.MyResponse
                 }).ToList(),
@@ -1791,7 +1792,7 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
             Allow((isAdmin || isOrganizer) && status == MeetingStatus.Draft, MeetingActions.Delete);
             Allow(isOpen && (isHost || (self != null && meeting.GuestsCanInviteOthers && self.Response != ParticipantResponse.Declined)), MeetingActions.AddParticipants);
             Allow(isHost && isDraftOrScheduled, MeetingActions.RemoveParticipants);
-            Allow(self != null && !isOrganizer && (status is MeetingStatus.Scheduled or MeetingStatus.InProgress), MeetingActions.Respond);
+            Allow(self != null && !isOrganizer && now < meeting.EndTime && (status is MeetingStatus.Scheduled or MeetingStatus.InProgress), MeetingActions.Respond);
             Allow((isChair || isSecretary) && status == MeetingStatus.InProgress, MeetingActions.TakeAttendance);
             Allow(isOpen && (isAdmin || isOrganizer || isChair || isSecretary), MeetingActions.ManageAgenda);
             Allow((isChair || isSecretary) && status == MeetingStatus.InProgress, MeetingActions.MarkAgendaDiscussed);
