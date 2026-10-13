@@ -70,6 +70,57 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
             HoldExpiresAt = hold.HoldExpiresAt!.Value
         };
 
+        // BR-MTG-23: bắt đầu sớm nhất 15 phút trước giờ họp; quá 15 phút sau giờ họp mà chưa ai mở thì tự hủy
+        internal const int StartEarlyMinutes = 15;
+        internal const int NoShowCancelMinutes = 15;
+
+        public async Task<List<MeetingStartReminderDTO>> GetMyStartRemindersAsync(int userId)
+        {
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            var items = await _meetingRepository.GetStartRemindersAsync(userId,
+                now.AddMinutes(-NoShowCancelMinutes), now.AddMinutes(StartEarlyMinutes));
+            return items.Select(m => new MeetingStartReminderDTO
+            {
+                Id = m.Id,
+                Title = m.Title,
+                StartTime = m.StartTime,
+                RoomName = m.Room?.Name,
+                CancelAt = m.StartTime.AddMinutes(NoShowCancelMinutes)
+            }).ToList();
+        }
+
+        public async Task<int> CancelNoShowMeetingsAsync()
+        {
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            // Chỉ xét cuộc họp vừa quá hạn trong vài giờ gần đây (không quét lại dữ liệu cũ khi máy chủ bật lại)
+            var items = await _meetingRepository.GetNoShowMeetingsAsync(now.AddMinutes(-NoShowCancelMinutes), now.AddHours(-6));
+            var cancelled = 0;
+            foreach (var meeting in items)
+            {
+                meeting.Status = MeetingStatus.Cancelled;
+                meeting.CancelReason = "Người chủ trì vắng mặt";
+                meeting.CancelledAt = now;
+                try
+                {
+                    await _meetingRepository.SaveChangesAsync();
+                }
+                catch (ConcurrencyConflictException)
+                {
+                    // Có người vừa bắt đầu hoặc sửa cuộc họp: bỏ qua, lượt sau xét lại
+                    continue;
+                }
+
+                cancelled++;
+                await _notificationService.NotifyAsync(NotificationTypes.MeetingCancelled,
+                    meeting.Participants.Select(p => p.UserId).Append(meeting.OrganizerId).Distinct(), null,
+                    $"Cuộc họp bị hủy: {meeting.Title}",
+                    $"Cuộc họp \"{meeting.Title}\" lúc {FormatTime(meeting.StartTime)} đã bị hủy vì quá {NoShowCancelMinutes} phút mà chưa ai bắt đầu. Lý do: Người chủ trì vắng mặt.",
+                    "Meeting", meeting.Id, MeetingLink(meeting.Id));
+            }
+
+            return cancelled;
+        }
+
         public Task<int> ReleaseExpiredHoldsAsync() =>
             _meetingRepository.ReleaseExpiredHoldsAsync(_timeProvider.GetUtcNow().UtcDateTime);
 
@@ -1314,19 +1365,19 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
             }
         }
 
-        // FR-MTG-19, BR-MTG-21: Scheduled → InProgress khi hôm nay (giờ Việt Nam) ≥ ngày bắt đầu
+        // FR-MTG-19, BR-MTG-23: Scheduled → InProgress, sớm nhất 15 phút trước giờ họp; người tổ chức, chủ trì, thư ký (và Admin) được bắt đầu
         public Task<MeetingGetResult> StartAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion)
         {
             return TransitionAsync(id, userId, isAdmin, expectedRowVersion, MeetingStatus.Scheduled, MeetingStatus.InProgress,
                 (meeting, now) =>
                 {
-                    if (ToVietnamDate(now) < ToVietnamDate(meeting.StartTime))
+                    if (now < meeting.StartTime.AddMinutes(-StartEarlyMinutes))
                     {
-                        throw InvalidTransition(meeting.Status, MeetingStatus.InProgress);
+                        throw new AppException(ErrorCodes.MeetingTooEarly);
                     }
 
                     meeting.StartedAt = now;
-                });
+                }, allowSecretary: true);
         }
 
         // FR-MTG-19, BR-MIN-02: InProgress → Closed, từ đây agenda, biên bản, điểm danh bị khóa
@@ -1361,9 +1412,9 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
 
         // Khung chung cho các chuyển trạng thái ở bảng 6.12 (người tổ chức, chủ trì, Admin): 404 → 403 → 409 trạng thái → 412 phiên bản.
         private async Task<MeetingGetResult> TransitionAsync(int id, int userId, bool isAdmin, byte[] expectedRowVersion,
-            MeetingStatus from, MeetingStatus to, Action<Meeting, DateTime>? apply)
+            MeetingStatus from, MeetingStatus to, Action<Meeting, DateTime>? apply, bool allowSecretary = false)
         {
-            var meeting = await LoadForManageAsync(id, userId, isAdmin, organizerOnly: false);
+            var meeting = await LoadForManageAsync(id, userId, isAdmin, organizerOnly: false, allowSecretary: allowSecretary);
             if (meeting.IsRoomBooking && (to != MeetingStatus.Cancelled || meeting.StartTime <= _timeProvider.GetUtcNow().UtcDateTime))
             {
                 throw new AppException(ErrorCodes.MeetingNotEditable, "Lượt đặt phòng chỉ có thể hủy trước giờ bắt đầu");
@@ -1519,7 +1570,7 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
 
         // Người không xem được thì 404; xem được nhưng không có quyền thao tác thì 403 (3B.1).
         // organizerOnly: chỉ người tổ chức và Admin (xóa Nháp); ngược lại thêm chủ trì (sửa, gửi lời mời, bắt đầu, kết thúc, hủy...)
-        private async Task<Meeting> LoadForManageAsync(int id, int userId, bool isAdmin, bool organizerOnly)
+        private async Task<Meeting> LoadForManageAsync(int id, int userId, bool isAdmin, bool organizerOnly, bool allowSecretary = false)
         {
             var meeting = await _meetingRepository.GetTrackedByIdAsync(id);
             if (meeting == null || !CanView(meeting, userId, isAdmin))
@@ -1527,7 +1578,8 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
                 throw new AppException(ErrorCodes.NotFound);
             }
 
-            var allowed = isAdmin || meeting.OrganizerId == userId || (!organizerOnly && meeting.ChairId == userId);
+            var allowed = isAdmin || meeting.OrganizerId == userId || (!organizerOnly && meeting.ChairId == userId)
+                || (allowSecretary && meeting.SecretaryId == userId);
             if (!allowed)
             {
                 throw new AppException(ErrorCodes.Forbidden);
@@ -1710,7 +1762,7 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
 
             Allow(isHost && isDraftOrScheduled, MeetingActions.Edit);
             Allow(isHost && status == MeetingStatus.Draft, MeetingActions.Publish);
-            Allow(isHost && status == MeetingStatus.Scheduled && ToVietnamDate(now) >= ToVietnamDate(meeting.StartTime), MeetingActions.Start);
+            Allow((isHost || isSecretary) && status == MeetingStatus.Scheduled && ToVietnamDate(now) >= ToVietnamDate(meeting.StartTime), MeetingActions.Start);
             Allow(isHost && status == MeetingStatus.InProgress, MeetingActions.Close);
             Allow(isHost && status == MeetingStatus.Closed, MeetingActions.Reopen);
             Allow(isHost && status == MeetingStatus.Scheduled, MeetingActions.Cancel);

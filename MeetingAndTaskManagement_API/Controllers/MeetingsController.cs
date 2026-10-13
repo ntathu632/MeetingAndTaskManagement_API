@@ -31,6 +31,13 @@ namespace MeetingAndTaskManagement_API.Controllers
             return CreatedAtAction(nameof(Get), new { id = result.Meeting.Id }, result.Meeting);
         }
 
+        // BR-MTG-23: cuộc họp sắp tới giờ mà tôi có quyền bắt đầu (trước 15 phút đến 15 phút sau giờ họp), cho thẻ nhắc nổi
+        [HttpGet("my-start")]
+        public async Task<ActionResult<List<MeetingStartReminderDTO>>> GetMyStart()
+        {
+            return Ok(await _meetingService.GetMyStartRemindersAsync(GetUserId()));
+        }
+
         // BR-MTG-22: lượt giữ phòng còn hạn của tôi (danh sách rỗng hoặc một phần tử), cho thẻ nhắc đếm ngược
         [HttpGet("my-hold")]
         public async Task<ActionResult<List<MeetingHoldDTO>>> GetMyHold()

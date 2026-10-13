@@ -19,6 +19,12 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
         // BR-MTG-22: lượt giữ phòng còn hạn của người dùng (tối đa một), để thẻ nhắc ở giao diện biết đường quay lại hoàn tất
         Task<List<MeetingHoldDTO>> GetMyHoldAsync(int userId);
 
+        // BR-MTG-23: cuộc họp sắp tới giờ mà người dùng có quyền bắt đầu (thẻ nhắc nổi)
+        Task<List<MeetingStartReminderDTO>> GetMyStartRemindersAsync(int userId);
+
+        // BR-MTG-23: tự hủy cuộc họp quá 15 phút sau giờ bắt đầu mà chưa ai mở, lý do "Người chủ trì vắng mặt"; tác vụ nền gọi mỗi 30 giây
+        Task<int> CancelNoShowMeetingsAsync();
+
         // Nhả các lượt giữ phòng quá hạn; tác vụ nền gọi mỗi 30 giây
         Task<int> ReleaseExpiredHoldsAsync();
         Task<MeetingCheckResultDTO> CheckAsync(int organizerId, CreateMeetingRequestDTO request, bool isAdmin = false);

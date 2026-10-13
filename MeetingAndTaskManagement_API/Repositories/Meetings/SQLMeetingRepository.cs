@@ -23,17 +23,20 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
         public async Task<(List<MeetingListRow> Items, int TotalItems)> SearchAsync(MeetingSearchCriteria criteria)
         {
             var userId = criteria.UserId;
+            var nowUtc = DateTime.UtcNow;
             var query = _dbContext.Meetings.AsNoTracking();
 
             // Chỉ trả cuộc họp người dùng xem được (3B.1); Nháp chỉ người tổ chức, chủ trì, thư ký thấy
             query = criteria.Scope switch
             {
+                // Sắp tới: đang họp, hoặc đã lên lịch và chưa quá giờ kết thúc; cuộc họp đã lên lịch nhưng qua giờ mà chưa ai bắt đầu thuộc tab Đã qua
                 MeetingListScope.Upcoming => query.Where(m =>
-                    (m.Status == MeetingStatus.Scheduled || m.Status == MeetingStatus.InProgress)
+                    (m.Status == MeetingStatus.InProgress || (m.Status == MeetingStatus.Scheduled && m.EndTime > nowUtc))
                     && (m.OrganizerId == userId || m.ChairId == userId || m.SecretaryId == userId
                         || m.Participants.Any(p => p.UserId == userId))),
                 MeetingListScope.Past => query.Where(m =>
-                    (m.Status == MeetingStatus.Closed || m.Status == MeetingStatus.Cancelled)
+                    (m.Status == MeetingStatus.Closed || m.Status == MeetingStatus.Cancelled
+                        || (m.Status == MeetingStatus.Scheduled && m.EndTime <= nowUtc))
                     && (m.OrganizerId == userId || m.ChairId == userId || m.SecretaryId == userId
                         || m.Participants.Any(p => p.UserId == userId))),
                 MeetingListScope.Organized => query.Where(m =>
@@ -206,6 +209,26 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
                     && m.Status == MeetingStatus.Scheduled)
                 .OrderBy(m => m.HoldExpiresAt)
                 .FirstOrDefaultAsync();
+        }
+
+        public Task<List<Meeting>> GetStartRemindersAsync(int userId, DateTime fromUtc, DateTime toUtc)
+        {
+            return _dbContext.Meetings.AsNoTracking()
+                .Include(m => m.Room)
+                .Where(m => !m.IsRoomBooking && m.Status == MeetingStatus.Scheduled
+                    && (m.OrganizerId == userId || m.ChairId == userId || m.SecretaryId == userId)
+                    && m.StartTime >= fromUtc && m.StartTime <= toUtc)
+                .OrderBy(m => m.StartTime)
+                .ToListAsync();
+        }
+
+        public Task<List<Meeting>> GetNoShowMeetingsAsync(DateTime startedBeforeUtc, DateTime notBeforeUtc)
+        {
+            return _dbContext.Meetings
+                .Include(m => m.Participants)
+                .Where(m => !m.IsRoomBooking && m.Status == MeetingStatus.Scheduled
+                    && m.StartTime <= startedBeforeUtc && m.StartTime >= notBeforeUtc)
+                .ToListAsync();
         }
 
         public Task<int> ReleaseExpiredHoldsAsync(DateTime nowUtc)

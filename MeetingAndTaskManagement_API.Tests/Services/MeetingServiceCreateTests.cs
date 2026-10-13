@@ -1132,13 +1132,13 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         private static async Task<AppException> FailTransition(Func<Task<MeetingGetResult>> action) =>
             await Assert.ThrowsAsync<AppException>(action);
 
-        // Cuộc họp đã lên lịch và đã tới ngày bắt đầu (theo giờ Việt Nam)
+        // Cuộc họp đã lên lịch, bắt đầu sau 10 phút: đã vào cửa sổ được bắt đầu sớm 15 phút (BR-MTG-23)
         private static async Task<(FakeMeetingRepository Repository, MeetingService Service, Meeting Meeting)> CreateStartableMeetingAsync(
             Action<CreateMeetingRequestDTO>? change = null)
         {
             var created = await CreateMeetingAsync(change);
-            created.Meeting.StartTime = Now.AddHours(1).UtcDateTime;
-            created.Meeting.EndTime = Now.AddHours(2).UtcDateTime;
+            created.Meeting.StartTime = Now.AddMinutes(10).UtcDateTime;
+            created.Meeting.EndTime = Now.AddMinutes(70).UtcDateTime;
             return created;
         }
 
@@ -1157,26 +1157,21 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         }
 
         [Fact]
-        public async Task Start_RefusedBeforeTheStartDate_UsingVietnamTime()
+        public async Task Start_AllowedFrom15MinutesBeforeStart_AndRefusedEarlierWithTooEarly()
         {
             var (repository, _, meeting) = await CreateMeetingAsync();
-            // 17:30 UTC ngày 12/10 đã là 00:30 ngày 13/10 ở Việt Nam
-            var lateEvening = new MeetingService(repository, new FixedTimeProvider(new DateTimeOffset(2026, 10, 12, 17, 30, 0, TimeSpan.Zero)), new RecordingNotificationService(), new RecordingActivityLogService());
-
-            // Cuộc họp bắt đầu 16:30 UTC ngày 13/10 = 23:30 ngày 13/10 ở Việt Nam: hôm nay (13/10) đã tới ngày bắt đầu
-            meeting.StartTime = new DateTime(2026, 10, 13, 16, 30, 0, DateTimeKind.Utc);
+            meeting.StartTime = Now.AddMinutes(16).UtcDateTime;
             meeting.EndTime = meeting.StartTime.AddHours(1);
-            var allowed = await lateEvening.StartAsync(meeting.Id, OrganizerId, false, meeting.RowVersion);
+            var service = new MeetingService(repository, new FixedTimeProvider(Now), new RecordingNotificationService(), new RecordingActivityLogService());
 
-            meeting.Status = MeetingStatus.Scheduled;
-            // Bắt đầu 17:30 UTC ngày 13/10 = 00:30 ngày 14/10 ở Việt Nam: chưa tới ngày
-            meeting.StartTime = new DateTime(2026, 10, 13, 17, 30, 0, DateTimeKind.Utc);
+            var refused = await FailTransition(() => service.StartAsync(meeting.Id, OrganizerId, false, meeting.RowVersion));
+
+            meeting.StartTime = Now.AddMinutes(15).UtcDateTime;
             meeting.EndTime = meeting.StartTime.AddHours(1);
-            var refused = await FailTransition(() => lateEvening.StartAsync(meeting.Id, OrganizerId, false, meeting.RowVersion));
+            var allowed = await service.StartAsync(meeting.Id, OrganizerId, false, meeting.RowVersion);
 
+            Assert.Equal(ErrorCodes.MeetingTooEarly, refused.Code);
             Assert.Equal(MeetingStatus.InProgress, allowed.Meeting.Status);
-            Assert.Equal(ErrorCodes.InvalidStatusTransition, refused.Code);
-            Assert.Equal(MeetingStatus.Scheduled, meeting.Status);
         }
 
         [Fact]
@@ -1186,9 +1181,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
 
             var exception = await FailTransition(() => service.StartAsync(meeting.Id, OrganizerId, false, meeting.RowVersion));
 
-            Assert.Equal(ErrorCodes.InvalidStatusTransition, exception.Code);
-            Assert.Equal("Scheduled", exception.Extensions["from"]);
-            Assert.Equal("InProgress", exception.Extensions["to"]);
+            Assert.Equal(ErrorCodes.MeetingTooEarly, exception.Code);
             Assert.Equal(MeetingStatus.Scheduled, meeting.Status);
             Assert.Null(meeting.StartedAt);
         }
@@ -1210,7 +1203,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         }
 
         [Fact]
-        public async Task Transitions_Permissions_SecretaryAndParticipantForbidden_StrangerNotFound_UnknownNotFound()
+        public async Task Transitions_Permissions_ParticipantForbidden_SecretaryMayOnlyStart_StrangerNotFound_UnknownNotFound()
         {
             var (_, service, meeting) = await CreateStartableMeetingAsync(r =>
             {
@@ -1218,13 +1211,14 @@ namespace MeetingAndTaskManagement_API.Tests.Services
                 r.Participants = new() { new() { UserId = 4 } };
             });
 
-            var secretary = await FailTransition(() => service.StartAsync(meeting.Id, 3, false, meeting.RowVersion));
+            // BR-MTG-23: thư ký được bắt đầu họp nhưng không được hủy
+            var secretaryCancel = await FailTransition(() => service.CancelAsync(meeting.Id, 3, false, meeting.RowVersion, new CancelMeetingRequestDTO { Reason = "x" }));
             var participant = await FailTransition(() => service.StartAsync(meeting.Id, 4, false, meeting.RowVersion));
             var stranger = await FailTransition(() => service.StartAsync(meeting.Id, 6, false, meeting.RowVersion));
             var unknown = await FailTransition(() => service.StartAsync(999, OrganizerId, false, meeting.RowVersion));
             var cancelForbidden = await FailTransition(() => service.CancelAsync(meeting.Id, 4, false, meeting.RowVersion, new CancelMeetingRequestDTO { Reason = "x" }));
 
-            Assert.Equal(ErrorCodes.Forbidden, secretary.Code);
+            Assert.Equal(ErrorCodes.Forbidden, secretaryCancel.Code);
             Assert.Equal(ErrorCodes.Forbidden, participant.Code);
             Assert.Equal(ErrorCodes.NotFound, stranger.Code);
             Assert.Equal(ErrorCodes.NotFound, unknown.Code);
@@ -3401,8 +3395,8 @@ namespace MeetingAndTaskManagement_API.Tests.Services
             var service = NewService(repository, notifications);
             await service.CreateAsync(OrganizerId, Request(r => r.Participants = new() { new() { UserId = 4 }, new() { UserId = 6 }, new() { UserId = 3 } }));
             var meeting = repository.Meetings.Single();
-            meeting.StartTime = Now.AddHours(1).UtcDateTime;
-            meeting.EndTime = Now.AddHours(2).UtcDateTime;
+            meeting.StartTime = Now.AddMinutes(10).UtcDateTime;
+            meeting.EndTime = Now.AddMinutes(70).UtcDateTime;
             await service.RespondAsync(meeting.Id, 4, false, Respond(ParticipantResponse.Accepted));
             await service.StartAsync(meeting.Id, OrganizerId, false, meeting.RowVersion);
             meeting.Participants.Single(p => p.UserId == 6).Attendance = MeetingAttendance.Present;
@@ -3507,6 +3501,10 @@ namespace MeetingAndTaskManagement_API.Tests.Services
                     .Select(u => u.Id).ToList());
 
             public Task<int> ReleaseExpiredHoldsAsync(DateTime nowUtc) => Task.FromResult(0);
+
+            public Task<List<Meeting>> GetStartRemindersAsync(int userId, DateTime fromUtc, DateTime toUtc) => Task.FromResult(new List<Meeting>());
+
+            public Task<List<Meeting>> GetNoShowMeetingsAsync(DateTime startedBeforeUtc, DateTime notBeforeUtc) => Task.FromResult(new List<Meeting>());
 
             public Task<Meeting?> GetActiveHoldAsync(int organizerId, DateTime nowUtc) => Task.FromResult<Meeting?>(null);
 

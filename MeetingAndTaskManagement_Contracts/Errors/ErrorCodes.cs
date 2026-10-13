@@ -49,6 +49,7 @@ namespace MeetingAndTaskManagement_Contracts.Errors
         public const string ParticipantBusy = "PARTICIPANT_BUSY";
         public const string RoomHoldExpired = "ROOM_HOLD_EXPIRED";
         public const string HoldPending = "HOLD_PENDING";
+        public const string MeetingTooEarly = "MEETING_TOO_EARLY";
         public const string ProjectArchived = "PROJECT_ARCHIVED";
         public const string LastProjectLead = "LAST_PROJECT_LEAD";
         public const string MemberHasOpenTasks = "MEMBER_HAS_OPEN_TASKS";
