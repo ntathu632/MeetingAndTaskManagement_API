@@ -216,13 +216,9 @@
                     button.appendChild(el('div', 'small text-muted', item.detail));
                 }
                 if (item.busy) {
-                    // BR-MTG-04a: người đang bận ở cuộc họp khác cùng giờ không chọn được
-                    button.disabled = true;
-                    button.classList.add('disabled');
                     button.appendChild(el('div', 'small text-danger', item.busy.text));
-                } else {
-                    button.addEventListener('click', function () { add(item); });
                 }
+                button.addEventListener('click', function () { add(item); });
                 results.appendChild(button);
             });
         }

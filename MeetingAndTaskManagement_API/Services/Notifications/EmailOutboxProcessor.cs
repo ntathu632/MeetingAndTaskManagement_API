@@ -52,9 +52,8 @@ namespace MeetingAndTaskManagement_API.Services.Notifications
 
             if (!_emailService.IsConfigured)
             {
-                // NFR-REL-04: chưa cấu hình SMTP thì ghi vào log (không ghi nội dung vì có thể chứa liên kết đặt lại mật khẩu) và coi như đã gửi
-                _logger.LogInformation("Email {EmailId} tới {ToEmail}: \"{Subject}\" (chưa cấu hình SMTP nên chỉ ghi log)", email.Id, email.ToEmail, email.Subject);
-                await _repository.UpdateAfterAttemptAsync(email.Id, EmailOutboxStatus.Sent, attempts, nowUtc, null);
+                _logger.LogWarning("Email {EmailId} đang chờ cấu hình SMTP", email.Id);
+                await _repository.UpdateAfterAttemptAsync(email.Id, EmailOutboxStatus.Pending, email.Attempts, nowUtc.Add(RetryDelay), "Chưa cấu hình SMTP, email chưa được gửi");
                 return;
             }
 

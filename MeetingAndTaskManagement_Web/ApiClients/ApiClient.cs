@@ -22,9 +22,9 @@ namespace MeetingAndTaskManagement_Web.ApiClients
             _httpClient = httpClient;
         }
 
-        public async Task<T> GetAsync<T>(string url)
+        public async Task<T> GetAsync<T>(string url, CancellationToken cancellationToken = default)
         {
-            using var response = await _httpClient.GetAsync(url);
+            using var response = await _httpClient.GetAsync(url, cancellationToken);
             return await ReadAsync<T>(response);
         }
 

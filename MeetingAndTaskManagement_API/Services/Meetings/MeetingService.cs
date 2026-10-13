@@ -524,7 +524,7 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
             }
         }
 
-        // Người tham dự (phản hồi ≠ Declined) đang có cuộc họp khác Scheduled/InProgress giao nhau. Đặt phòng thuần (chỉ người đặt) không tính
+        // Chỉ người đã xác nhận tham gia mới giữ lịch cá nhân; lời mời Pending không chặn lời mời khác.
         private async Task<List<MeetingWarningDTO>> BuildBusyAsync(Meeting meeting, int? excludeMeetingId, IReadOnlyCollection<int>? scope)
         {
             if (meeting.IsRoomBooking && meeting.Participants.All(p => p.UserId == meeting.OrganizerId))
@@ -533,7 +533,7 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
             }
 
             var ids = meeting.Participants
-                .Where(p => p.Response != ParticipantResponse.Declined && (scope == null || scope.Contains(p.UserId)))
+                .Where(p => p.Response == ParticipantResponse.Accepted && (scope == null || scope.Contains(p.UserId)))
                 .Select(p => p.UserId).ToList();
             var busy = await _meetingRepository.FindBusyParticipantsAsync(ids, meeting.StartTime, meeting.EndTime, excludeMeetingId);
             return await ToBusyWarningsAsync(busy);
@@ -1308,61 +1308,65 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
         // Không cần If-Match vì là dữ liệu con (SRS 8.1)
         public async Task RespondAsync(int id, int userId, bool isAdmin, RespondToMeetingRequestDTO request)
         {
-            var response = request.Response!.Value;
-            if (response == ParticipantResponse.Pending)
+            await _meetingRepository.RunWithRoomLockAsync<bool>(null, async () =>
             {
-                throw new AppException(ErrorCodes.ValidationError, "Phản hồi phải là Accepted, Declined hoặc Tentative");
-            }
-
-            var meeting = await _meetingRepository.GetTrackedByIdAsync(id);
-            if (meeting == null || !CanView(meeting, userId, isAdmin))
-            {
-                throw new AppException(ErrorCodes.NotFound);
-            }
-            if (meeting.IsRoomBooking) { throw new AppException(ErrorCodes.MeetingNotEditable); }
-
-
-            // 3B.1: người tổ chức luôn Accepted và không đổi được; Admin chỉ phản hồi khi chính Admin được mời
-            var participant = meeting.Participants.FirstOrDefault(p => p.UserId == userId);
-            if (meeting.IsRoomBooking && meeting.EndTime <= _timeProvider.GetUtcNow().UtcDateTime)
-            {
-                throw new AppException(ErrorCodes.MeetingClosed);
-            }
-            if (participant == null || meeting.OrganizerId == userId)
-            {
-                throw new AppException(ErrorCodes.Forbidden);
-            }
-            if (meeting.Status is not (MeetingStatus.Scheduled or MeetingStatus.InProgress))
-            {
-                throw new AppException(ErrorCodes.MeetingClosed);
-            }
-
-            // BR-MTG-04a: người đã từ chối rồi đổi ý phải còn rảnh ở khung giờ này
-            if (participant.Response == ParticipantResponse.Declined && response != ParticipantResponse.Declined)
-            {
-                var busy = await _meetingRepository.FindBusyParticipantsAsync(new List<int> { userId }, meeting.StartTime, meeting.EndTime, meeting.Id);
-                if (busy.Count > 0)
+                var response = request.Response!.Value;
+                if (response is not (ParticipantResponse.Accepted or ParticipantResponse.Declined))
                 {
-                    throw new AppException(ErrorCodes.ParticipantBusy, extensions: new Dictionary<string, object?> { ["warnings"] = await ToBusyWarningsAsync(busy) });
+                    throw new AppException(ErrorCodes.ValidationError, "Vui lòng xác nhận tham gia hoặc từ chối cuộc họp");
                 }
-            }
 
-            var previousResponse = participant.Response;
-            participant.Response = response;
-            participant.ResponseComment = request.Comment;
-            participant.RespondedAt = _timeProvider.GetUtcNow().UtcDateTime;
-            await _meetingRepository.SaveChangesAsync();
+                var meeting = await _meetingRepository.GetTrackedByIdAsync(id);
+                if (meeting == null || !CanView(meeting, userId, isAdmin))
+                {
+                    throw new AppException(ErrorCodes.NotFound);
+                }
+                if (meeting.IsRoomBooking) { throw new AppException(ErrorCodes.MeetingNotEditable); }
 
-            // BR-MTG-09: chỉ khi người bắt buộc chuyển sang từ chối, không báo lại khi chỉ sửa lời nhắn
-            if (response == ParticipantResponse.Declined && previousResponse != ParticipantResponse.Declined && participant.IsRequired)
-            {
-                var responder = (await _meetingRepository.GetUsersByIdsAsync(new List<int> { userId })).FirstOrDefault();
-                var name = responder == null ? "Một người tham dự" : DisplayName(responder);
-                var reason = string.IsNullOrWhiteSpace(request.Comment) ? string.Empty : $" Lời nhắn: {request.Comment}";
-                await NotifyAsync(NotificationTypes.MeetingDeclined, new[] { meeting.OrganizerId }, userId, meeting,
-                    $"{name} từ chối tham dự: {meeting.Title}",
-                    $"{name} đã từ chối cuộc họp \"{meeting.Title}\" lúc {FormatTime(meeting.StartTime)}.{reason}");
-            }
+
+                // 3B.1: người tổ chức luôn Accepted và không đổi được; Admin chỉ phản hồi khi chính Admin được mời
+                var participant = meeting.Participants.FirstOrDefault(p => p.UserId == userId);
+                if (meeting.IsRoomBooking && meeting.EndTime <= _timeProvider.GetUtcNow().UtcDateTime)
+                {
+                    throw new AppException(ErrorCodes.MeetingClosed);
+                }
+                if (participant == null || meeting.OrganizerId == userId)
+                {
+                    throw new AppException(ErrorCodes.Forbidden);
+                }
+                if (meeting.Status is not (MeetingStatus.Scheduled or MeetingStatus.InProgress))
+                {
+                    throw new AppException(ErrorCodes.MeetingClosed);
+                }
+
+                // Mọi lần xác nhận tham gia đều kiểm tra lịch đã nhận, kể cả lần đầu trả lời lời mời.
+                if (response == ParticipantResponse.Accepted)
+                {
+                    var busy = await _meetingRepository.FindBusyParticipantsAsync(new List<int> { userId }, meeting.StartTime, meeting.EndTime, meeting.Id);
+                    if (busy.Count > 0)
+                    {
+                        throw new AppException(ErrorCodes.ParticipantBusy, extensions: new Dictionary<string, object?> { ["warnings"] = await ToBusyWarningsAsync(busy) });
+                    }
+                }
+
+                var previousResponse = participant.Response;
+                participant.Response = response;
+                participant.ResponseComment = request.Comment;
+                participant.RespondedAt = _timeProvider.GetUtcNow().UtcDateTime;
+                await _meetingRepository.SaveChangesAsync();
+
+                // BR-MTG-09: chỉ khi người bắt buộc chuyển sang từ chối, không báo lại khi chỉ sửa lời nhắn
+                if (response == ParticipantResponse.Declined && previousResponse != ParticipantResponse.Declined && participant.IsRequired)
+                {
+                    var responder = (await _meetingRepository.GetUsersByIdsAsync(new List<int> { userId })).FirstOrDefault();
+                    var name = responder == null ? "Một người tham dự" : DisplayName(responder);
+                    var reason = string.IsNullOrWhiteSpace(request.Comment) ? string.Empty : $" Lời nhắn: {request.Comment}";
+                    await NotifyAsync(NotificationTypes.MeetingDeclined, new[] { meeting.OrganizerId }, userId, meeting,
+                        $"{name} từ chối tham dự: {meeting.Title}",
+                        $"{name} đã từ chối cuộc họp \"{meeting.Title}\" lúc {FormatTime(meeting.StartTime)}.{reason}");
+                }
+                return true;
+            });
         }
 
         // FR-MTG-19, BR-MTG-23: Scheduled → InProgress, sớm nhất 15 phút trước giờ họp; người tổ chức, chủ trì, thư ký (và Admin) được bắt đầu
@@ -1425,16 +1429,24 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
             }
             EnsureRowVersion(meeting, expectedRowVersion);
 
-            apply?.Invoke(meeting, _timeProvider.GetUtcNow().UtcDateTime);
-            meeting.Status = to;
-            try
+            await _meetingRepository.RunWithRoomLockAsync(meeting.RoomId, async () =>
             {
-                await _meetingRepository.SaveChangesAsync();
-            }
-            catch (ConcurrencyConflictException)
-            {
-                throw new AppException(ErrorCodes.ConcurrencyConflict);
-            }
+                if (to == MeetingStatus.InProgress)
+                {
+                    await EnsureAvailableAsync(meeting, meeting.Id);
+                }
+                apply?.Invoke(meeting, _timeProvider.GetUtcNow().UtcDateTime);
+                meeting.Status = to;
+                try
+                {
+                    await _meetingRepository.SaveChangesAsync();
+                }
+                catch (ConcurrencyConflictException)
+                {
+                    throw new AppException(ErrorCodes.ConcurrencyConflict);
+                }
+                return true;
+            });
 
             var (action, verb) = (from, to) switch
             {
@@ -1679,6 +1691,13 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
                 query.ProjectId, query.IsRoomBooking);
 
             var (rows, totalItems) = await _meetingRepository.SearchAsync(criteria);
+            var conflictingIds = new HashSet<int>();
+            foreach (var row in rows.Where(row => row.MyResponse != null && row.MyResponse != ParticipantResponse.Declined
+                && row.Status is MeetingStatus.Scheduled or MeetingStatus.InProgress))
+            {
+                var conflicts = await _meetingRepository.FindBusyParticipantsAsync(new[] { userId }, row.StartTime, row.EndTime, row.Id, includePending: true);
+                if (conflicts.Count > 0) conflictingIds.Add(row.Id);
+            }
             var now = _timeProvider.GetUtcNow().UtcDateTime;
             return new PagedResultDTO<MeetingListItemDTO>
             {
@@ -1700,6 +1719,9 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
                     Organizer = ToUserDTO(row.Organizer),
                     SeriesId = row.SeriesId,
                     ParticipantCount = row.ParticipantCount,
+                    HasTimeConflict = conflictingIds.Contains(row.Id),
+                    CanRespond = row.MyResponse != null && row.Organizer.Id != userId
+                        && row.Status is MeetingStatus.Scheduled or MeetingStatus.InProgress,
                     MyResponse = row.MyResponse
                 }).ToList(),
                 Page = page,

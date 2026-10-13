@@ -81,7 +81,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services.Notifications
         }
 
         [Fact]
-        public async Task EmailOutbox_WithoutSmtpSecrets_OnlyLogsAndMarksSent_WithoutSending()
+        public async Task EmailOutbox_WithoutSmtpSecretsWaitsAndSendsWhenConfigured()
         {
             var (processor, repository, email) = NewProcessor(NewEmail(1));
             email.Configured = false;
@@ -89,6 +89,11 @@ namespace MeetingAndTaskManagement_API.Tests.Services.Notifications
             await processor.ProcessAsync(Now);
 
             Assert.Empty(email.Sent);
+            Assert.Equal(EmailOutboxStatus.Pending, repository.Find(1).Status);
+            Assert.Equal(0, repository.Find(1).Attempts);
+            email.Configured = true;
+            await processor.ProcessAsync(Now.Add(EmailOutboxProcessor.RetryDelay));
+            Assert.Single(email.Sent);
             Assert.Equal(EmailOutboxStatus.Sent, repository.Find(1).Status);
         }
 

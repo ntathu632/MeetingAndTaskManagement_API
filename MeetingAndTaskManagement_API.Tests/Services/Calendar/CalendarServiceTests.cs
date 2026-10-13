@@ -51,6 +51,26 @@ namespace MeetingAndTaskManagement_API.Tests.Services.Calendar
             AssigneeId = UserId
         };
 
+        [Theory]
+        [InlineData(ParticipantResponse.Pending)]
+        [InlineData(ParticipantResponse.Tentative)]
+        [InlineData(ParticipantResponse.Declined)]
+        public async Task MeetingAppearsOnlyAfterAcceptingInvitation(ParticipantResponse initialResponse)
+        {
+            var repository = new FakeCalendarRepository();
+            var meeting = NewMeeting(1, "Họp kế hoạch", Vn(13, 9), Vn(13, 10), response: initialResponse);
+            repository.Meetings.Add(meeting);
+            var service = NewService(repository);
+            Assert.Empty(await service.GetEventsAsync(UserId, Range()));
+
+            meeting.Participants.Single().Response = ParticipantResponse.Accepted;
+            var accepted = Assert.Single(await service.GetEventsAsync(UserId, Range()));
+            Assert.Equal("m-1", accepted.Id);
+
+            meeting.Participants.Single().Response = ParticipantResponse.Declined;
+            Assert.Empty(await service.GetEventsAsync(UserId, Range()));
+        }
+
         [Fact]
         public async Task Returns_MeetingsAndTaskDeadlines_SortedByStart_WithLinksAndSummaryData()
         {

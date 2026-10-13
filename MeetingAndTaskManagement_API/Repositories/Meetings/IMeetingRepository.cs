@@ -74,11 +74,11 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
         Task<bool> HasRoomConflictAsync(int roomId, DateTime start, DateTime end, IReadOnlyCollection<int> excludeMeetingIds);
         // BR-MTG-13: mọi buổi của chuỗi, có theo dõi thay đổi, kèm người tham dự và agenda, theo thứ tự thời gian
         Task<List<Meeting>> GetTrackedSeriesMeetingsAsync(int seriesId);
-        // BR-MTG-04a: người có cuộc họp khác ở trạng thái Scheduled/InProgress giao nhau (không xét phòng) mà phản hồi ≠ Declined
-        Task<List<BusyParticipant>> FindBusyParticipantsAsync(IReadOnlyCollection<int> userIds, DateTime start, DateTime end, int? excludeMeetingId);
+        // Lịch đã Accepted dùng để chặn tham gia trùng giờ; includePending chỉ dùng để cảnh báo lời mời.
+        Task<List<BusyParticipant>> FindBusyParticipantsAsync(IReadOnlyCollection<int> userIds, DateTime start, DateTime end, int? excludeMeetingId, bool includePending = false);
         // FR-ROOM-04: phòng đang hoạt động, không trùng lịch, sức chứa đủ, sắp xếp theo sức chứa tăng dần
         Task<List<Room>> FindAvailableRoomsAsync(DateTime start, DateTime end, int minCapacity, int limit);
-        // BR-MTG-02: khóa bản ghi phòng trong một transaction để hai yêu cầu đồng thời không cùng được lưu
+        // Khóa lịch và phòng trong transaction, gồm cả xác nhận tham gia họp trực tuyến.
         Task<T> RunWithRoomLockAsync<T>(int? roomId, Func<Task<T>> action);
         // Lượt giữ phòng còn hạn của một người đặt (sắp hết hạn nhất), kèm phòng; null nếu không có (BR-MTG-22)
         Task<Meeting?> GetActiveHoldAsync(int organizerId, DateTime nowUtc);

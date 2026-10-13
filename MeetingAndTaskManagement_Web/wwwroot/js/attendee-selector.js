@@ -46,7 +46,7 @@
         return !!(p && p._picker && p._picker.getSelected().some(function (s) { return s.id === id; }));
     }
 
-    function selectable(member) { return !member.busy && !alreadyAdded(member.id); }
+    function selectable(member) { return !alreadyAdded(member.id); }
     function checkedBoxes() { return Array.prototype.slice.call(list.querySelectorAll('input[type=checkbox]:checked')); }
 
     function updateCount() {
@@ -70,7 +70,7 @@
             box.type = 'checkbox';
             box.value = String(m.id);
             var added = alreadyAdded(m.id);
-            box.disabled = !!m.busy || added;
+            box.disabled = added;
             box.addEventListener('change', updateCount);
             var text = el('div', 'flex-grow-1 min-w-0');
             text.appendChild(el('div', m.busy ? 'text-muted' : null, m.fullName));
@@ -81,7 +81,7 @@
             list.appendChild(row);
         });
         hint.textContent = timeWindow()
-            ? (busyCount ? busyCount + ' người đang bận ở khung giờ này nên không chọn được.' : 'Tất cả đều rảnh ở khung giờ này.')
+            ? (busyCount ? busyCount + ' người có lịch trùng giờ. Bạn vẫn có thể gửi lời mời; họ cần xác nhận hoặc từ chối.' : 'Tất cả đều rảnh ở khung giờ này.')
             : 'Nhập thời gian bắt đầu và kết thúc để biết ai đang bận.';
         allButton.disabled = shown.every(function (m) { return !selectable(m); });
         updateCount();

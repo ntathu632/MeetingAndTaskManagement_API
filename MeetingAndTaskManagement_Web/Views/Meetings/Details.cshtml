@@ -237,7 +237,6 @@ else if (Model.Status == MeetingStatus.Scheduled || Model.Status == MeetingStatu
                     </div>
                     <div class="d-grid d-sm-flex gap-2">
                         @if (myParticipant.Response != ParticipantResponse.Accepted) { <button type="submit" name="response" value="Accepted" class="btn btn-success">Tham gia</button> }
-                        @if (myParticipant.Response != ParticipantResponse.Tentative) { <button type="submit" name="response" value="Tentative" class="btn btn-warning">Chưa chắc</button> }
                         @if (myParticipant.Response != ParticipantResponse.Declined) { <button type="submit" name="response" value="Declined" class="btn btn-outline-danger">Từ chối</button> }
                     </div>
                 </form>

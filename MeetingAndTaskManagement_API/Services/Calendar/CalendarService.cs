@@ -45,7 +45,10 @@ namespace MeetingAndTaskManagement_API.Services.Calendar
             var tasks = await _calendarRepository.GetTasksDueAsync(
                 userId, DateOnly.FromDateTime(from + VietnamOffset), DateOnly.FromDateTime(to + VietnamOffset - TimeSpan.FromTicks(1)));
 
-            var events = meetings.Select(m => ToEvent(m, userId, now)).Concat(tasks.Select(t => ToEvent(t, today))).ToList();
+            var events = meetings
+                .Where(meeting => meeting.Participants.Any(participant => participant.UserId == userId
+                    && participant.Response == ParticipantResponse.Accepted))
+                .Select(m => ToEvent(m, userId, now)).Concat(tasks.Select(t => ToEvent(t, today))).ToList();
             return events.OrderBy(e => e.Start).ThenBy(e => e.Id).ToList();
         }
 

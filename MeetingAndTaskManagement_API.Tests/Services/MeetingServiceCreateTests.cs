@@ -1342,10 +1342,44 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         private static RespondToMeetingRequestDTO Respond(ParticipantResponse response, string? comment = null) =>
             new() { Response = response, Comment = comment };
 
+        [Fact]
+        public async Task Respond_RejectsTentativeAndKeepsInvitationPending()
+        {
+            var (_, service, meeting) = await CreateMeetingAsync(r => r.Participants = new() { new() { UserId = 4 } });
+            var exception = await Assert.ThrowsAsync<AppException>(() => service.RespondAsync(meeting.Id, 4, false, Respond(ParticipantResponse.Tentative)));
+            Assert.Equal(ErrorCodes.ValidationError, exception.Code);
+            Assert.Equal(ParticipantResponse.Pending, meeting.Participants.Single(p => p.UserId == 4).Response);
+        }
+
+        [Fact]
+        public async Task List_ConflictingInvitationsAreFlaggedAndCanBeAnswered()
+        {
+            var repository = NewRepository();
+            repository.Rows.Add(new MeetingListRow(20, "Planning", Start.UtcDateTime, Start.AddHours(1).UtcDateTime,
+                MeetingType.Offline, 1, "S1", MeetingStatus.Scheduled, false, null, repository.Users.Single(u => u.Id == OrganizerId), 2, ParticipantResponse.Pending));
+            repository.BusyParticipants.Add(Busy(4));
+            var result = await NewService(repository).GetListAsync(4, false, new MeetingQueryDTO { Scope = MeetingListScope.Invited });
+            var invitation = Assert.Single(result.Items);
+            Assert.True(invitation.HasTimeConflict);
+            Assert.True(invitation.CanRespond);
+            Assert.Equal(20, repository.LastBusyExcludeId);
+        }
+
+        [Fact]
+        public async Task Reopen_RejectsConflictingAcceptedParticipant()
+        {
+            var (repository, service, meeting) = await CreateMeetingAsync(r => r.Participants = new() { new() { UserId = 4 } });
+            meeting.Status = MeetingStatus.Closed;
+            meeting.Participants.Single(p => p.UserId == 4).Response = ParticipantResponse.Accepted;
+            repository.BusyParticipants.Add(Busy(4));
+            var exception = await Assert.ThrowsAsync<AppException>(() => service.ReopenAsync(meeting.Id, OrganizerId, false, meeting.RowVersion));
+            Assert.Equal(ErrorCodes.ParticipantBusy, exception.Code);
+            Assert.Equal(MeetingStatus.Closed, meeting.Status);
+        }
+
         [Theory]
         [InlineData(ParticipantResponse.Accepted)]
         [InlineData(ParticipantResponse.Declined)]
-        [InlineData(ParticipantResponse.Tentative)]
         public async Task Respond_RecordsResponseCommentAndTime(ParticipantResponse response)
         {
             var (_, service, meeting) = await CreateMeetingAsync(r => r.Participants = new() { new() { UserId = 4 } });
@@ -1365,7 +1399,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
             var participant = meeting.Participants.Single(p => p.UserId == 4);
 
             await service.RespondAsync(meeting.Id, 4, false, Respond(ParticipantResponse.Declined, "Bận"));
-            await service.RespondAsync(meeting.Id, 4, false, Respond(ParticipantResponse.Tentative, "   "));
+            await service.RespondAsync(meeting.Id, 4, false, Respond(ParticipantResponse.Declined, "   "));
             await service.RespondAsync(meeting.Id, 4, false, Respond(ParticipantResponse.Accepted));
 
             Assert.Equal(ParticipantResponse.Accepted, participant.Response);
@@ -1400,12 +1434,12 @@ namespace MeetingAndTaskManagement_API.Tests.Services
             var (_, service, meeting) = await CreateMeetingAsync(r => { r.ChairId = 2; r.SecretaryId = 3; });
 
             await service.RespondAsync(meeting.Id, 2, false, Respond(ParticipantResponse.Accepted));
-            await service.RespondAsync(meeting.Id, 3, false, Respond(ParticipantResponse.Tentative));
+            await service.RespondAsync(meeting.Id, 3, false, Respond(ParticipantResponse.Declined));
             var organizer = await Assert.ThrowsAsync<AppException>(() =>
                 service.RespondAsync(meeting.Id, OrganizerId, false, Respond(ParticipantResponse.Declined)));
 
             Assert.Equal(ParticipantResponse.Accepted, meeting.Participants.Single(p => p.UserId == 2).Response);
-            Assert.Equal(ParticipantResponse.Tentative, meeting.Participants.Single(p => p.UserId == 3).Response);
+            Assert.Equal(ParticipantResponse.Declined, meeting.Participants.Single(p => p.UserId == 3).Response);
             Assert.Equal(ErrorCodes.Forbidden, organizer.Code);
             Assert.Equal(ParticipantResponse.Accepted, meeting.Participants.Single(p => p.UserId == OrganizerId).Response);
         }
@@ -2090,30 +2124,26 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         }
 
         [Fact]
-        public async Task Create_BusyParticipant_IsBlockedAndSavesNothing()
+        public async Task Create_BusyInviteeCanReceiveAndDeclineButCannotAccept()
         {
             var repository = NewRepository();
             repository.BusyParticipants.Add(Busy(4));
             var service = NewService(repository);
-
-            var exception = await Fail(service, Request(r => r.Participants = new() { new() { UserId = 4 } }));
-
+            var result = await service.CreateAsync(OrganizerId, Request(r => r.Participants = new() { new() { UserId = 4 } }));
+            var meeting = Assert.Single(repository.Meetings);
+            Assert.Equal(ParticipantResponse.Pending, meeting.Participants.Single(p => p.UserId == 4).Response);
+            var exception = await Assert.ThrowsAsync<AppException>(() => service.RespondAsync(meeting.Id, 4, false, Respond(ParticipantResponse.Accepted)));
             Assert.Equal(ErrorCodes.ParticipantBusy, exception.Code);
-            var warning = Assert.Single(Warnings(exception));
-            Assert.Equal(MeetingWarningCodes.ParticipantBusy, warning.Code);
-            Assert.Equal(4, warning.UserId);
-            Assert.Equal("Người dự", warning.FullName);
-            Assert.Equal(new DateTime(2026, 10, 13, 9, 0, 0, DateTimeKind.Utc), warning.ConflictStart);
-            Assert.Equal(new DateTime(2026, 10, 13, 10, 30, 0, DateTimeKind.Utc), warning.ConflictEnd);
-            Assert.Null(warning.Capacity);
-            Assert.Empty(repository.Meetings);
+            Assert.Equal(ParticipantResponse.Pending, meeting.Participants.Single(p => p.UserId == 4).Response);
+            await service.RespondAsync(meeting.Id, 4, false, Respond(ParticipantResponse.Declined));
+            Assert.Equal(ParticipantResponse.Declined, meeting.Participants.Single(p => p.UserId == 4).Response);
         }
 
         [Fact]
-        public async Task Create_BusyParticipant_IsStillBlockedWhenIgnoreWarningsIsTrue()
+        public async Task Create_BusyOrganizerIsBlockedEvenWhenIgnoringWarnings()
         {
             var repository = NewRepository();
-            repository.BusyParticipants.Add(Busy(4));
+            repository.BusyParticipants.Add(Busy(OrganizerId));
             var service = NewService(repository);
 
             var exception = await Fail(service, Request(r =>
@@ -2168,23 +2198,14 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         }
 
         [Fact]
-        public async Task Create_BusyPeopleAreBlockedBeforeCapacityIsChecked()
+        public async Task Create_PendingInviteesDoNotBypassCapacityWarning()
         {
             var repository = NewRepository();
-            for (var id = 100; id < 107; id++)
-            {
-                repository.Users.Add(new AppUser { Id = id, FullName = $"U{id}", IsActive = true });
-            }
+            for (var id = 100; id < 107; id++) repository.Users.Add(new AppUser { Id = id, FullName = $"U{id}", IsActive = true });
             repository.BusyParticipants.Add(Busy(100));
-            repository.BusyParticipants.Add(Busy(101, startHour: 8));
             var service = NewService(repository);
-
-            var exception = await Fail(service, Request(r =>
-                r.Participants = Enumerable.Range(100, 6).Select(id => new MeetingParticipantInputDTO { UserId = id }).ToList()));
-
-            Assert.Equal(ErrorCodes.ParticipantBusy, exception.Code);
-            Assert.Equal(new[] { MeetingWarningCodes.ParticipantBusy, MeetingWarningCodes.ParticipantBusy },
-                Warnings(exception).Select(w => w.Code));
+            var exception = await Fail(service, Request(r => r.Participants = Enumerable.Range(100, 6).Select(id => new MeetingParticipantInputDTO { UserId = id }).ToList()));
+            Assert.Equal(MeetingWarningCodes.CapacityExceeded, Assert.Single(Warnings(exception)).Code);
         }
 
         [Fact]
@@ -2218,7 +2239,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         }
 
         [Fact]
-        public async Task Create_ChecksBusyForEveryoneInvitedIncludingKeyPeople()
+        public async Task Create_ChecksBusyOnlyForAlreadyAcceptedOrganizer()
         {
             var repository = NewRepository();
             var service = NewService(repository);
@@ -2230,7 +2251,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
                 r.Participants = new() { new() { UserId = 4 } };
             }));
 
-            Assert.Equal(new[] { 1, 2, 3, 4 }, repository.LastBusyQueryUserIds.OrderBy(id => id));
+            Assert.Equal(new[] { OrganizerId }, repository.LastBusyQueryUserIds.OrderBy(id => id));
             Assert.Null(repository.LastBusyExcludeId);
         }
 
@@ -2239,7 +2260,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         {
             var repository = NewRepository();
             repository.ConflictingRoomIds.Add(1);
-            repository.BusyParticipants.Add(Busy(4));
+            repository.BusyParticipants.Add(Busy(OrganizerId));
             repository.LockedRoomId = null;
             var service = NewService(repository);
 
@@ -2285,14 +2306,14 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         }
 
         [Fact]
-        public async Task Publish_WithBusyParticipant_IsBlockedAndStaysDraft_EvenWhenIgnoringWarnings()
+        public async Task Publish_BusyOrganizerIsBlockedAndStaysDraft()
         {
             var (repository, service, meeting) = await CreateMeetingAsync(r =>
             {
                 r.SaveAsDraft = true;
                 r.Participants = new() { new() { UserId = 4 } };
             });
-            repository.BusyParticipants.Add(Busy(4));
+            repository.BusyParticipants.Add(Busy(OrganizerId));
 
             var exception = await FailPublish(service, meeting);
             var statusAfterFailure = meeting.Status;
@@ -2320,14 +2341,14 @@ namespace MeetingAndTaskManagement_API.Tests.Services
 
             Assert.Equal(meeting.Id, repository.LastBusyExcludeId);
             Assert.DoesNotContain(6, repository.LastBusyQueryUserIds);
-            Assert.Contains(4, repository.LastBusyQueryUserIds);
+            Assert.DoesNotContain(4, repository.LastBusyQueryUserIds);
         }
 
         [Fact]
-        public async Task Update_ChangingTime_WithBusyParticipant_IsBlockedAndSavesNothing_EvenWhenIgnoringWarnings()
+        public async Task Update_ChangingTimeWithBusyOrganizerIsBlocked()
         {
             var (repository, service, meeting) = await CreateMeetingAsync(r => r.Participants = new() { new() { UserId = 4 } });
-            repository.BusyParticipants.Add(Busy(4));
+            repository.BusyParticipants.Add(Busy(OrganizerId));
             var moved = UpdateRequest(r => { r.StartTime = Start.AddHours(1); r.EndTime = Start.AddHours(2); });
             moved.IgnoreWarnings = true;
             var saved = repository.SaveCount;
@@ -2337,18 +2358,18 @@ namespace MeetingAndTaskManagement_API.Tests.Services
             Assert.Equal(ErrorCodes.ParticipantBusy, exception.Code);
             var warning = Assert.Single(Warnings(exception));
             Assert.Equal(MeetingWarningCodes.ParticipantBusy, warning.Code);
-            Assert.Equal(4, warning.UserId);
+            Assert.Equal(OrganizerId, warning.UserId);
             Assert.Equal(saved, repository.SaveCount);
         }
 
         [Fact]
-        public async Task Update_ChangingTime_ChecksEveryoneAndExcludesTheMeetingItself()
+        public async Task Update_ChangingTimeRequiresNewResponsesAndChecksOrganizer()
         {
             var (repository, service, meeting) = await CreateMeetingAsync(r => r.Participants = new() { new() { UserId = 4 } });
 
             await Update(service, meeting, UpdateRequest(r => { r.StartTime = Start.AddHours(1); r.EndTime = Start.AddHours(2); }));
 
-            Assert.Equal(new[] { 1, 4 }, repository.LastBusyQueryUserIds.OrderBy(id => id));
+            Assert.Equal(new[] { OrganizerId }, repository.LastBusyQueryUserIds.OrderBy(id => id));
             Assert.Equal(meeting.Id, repository.LastBusyExcludeId);
         }
 
@@ -2380,17 +2401,14 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         }
 
         [Fact]
-        public async Task Update_NewChair_IsCheckedForBeingBusy_ButTheExistingPeopleAreNot()
+        public async Task Update_BusyNewChairReceivesInvitationButCannotAccept()
         {
             var (repository, service, meeting) = await CreateMeetingAsync(r => r.Participants = new() { new() { UserId = 4 } });
             repository.BusyParticipants.Add(Busy(2));
-            repository.BusyParticipants.Add(Busy(4));
-
-            var exception = await FailUpdate(service, meeting, UpdateRequest(r => r.ChairId = 2));
-
-            var warning = Assert.Single(Warnings(exception));
-            Assert.Equal(2, warning.UserId);
-            Assert.Equal(new[] { 2 }, repository.LastBusyQueryUserIds);
+            await Update(service, meeting, UpdateRequest(r => r.ChairId = 2));
+            Assert.Equal(ParticipantResponse.Pending, meeting.Participants.Single(p => p.UserId == 2).Response);
+            var exception = await Assert.ThrowsAsync<AppException>(() => service.RespondAsync(meeting.Id, 2, false, Respond(ParticipantResponse.Accepted)));
+            Assert.Equal(ErrorCodes.ParticipantBusy, exception.Code);
         }
 
         [Fact]
@@ -2417,20 +2435,14 @@ namespace MeetingAndTaskManagement_API.Tests.Services
         }
 
         [Fact]
-        public async Task AddParticipants_BusyPerson_IsBlockedAndAddsNobody_EvenWhenIgnoringWarnings()
+        public async Task AddParticipants_BusyPersonCanBeInvitedButCannotAccept()
         {
             var (repository, service, meeting) = await CreateMeetingAsync();
             repository.BusyParticipants.Add(Busy(4));
-            var saved = repository.SaveCount;
-            var request = AddRequest(users: new[] { 4 });
-            request.IgnoreWarnings = true;
-
-            var exception = await Assert.ThrowsAsync<AppException>(() =>
-                service.AddParticipantsAsync(meeting.Id, OrganizerId, false, request));
-
+            await service.AddParticipantsAsync(meeting.Id, OrganizerId, false, AddRequest(users: new[] { 4 }));
+            Assert.Equal(ParticipantResponse.Pending, meeting.Participants.Single(p => p.UserId == 4).Response);
+            var exception = await Assert.ThrowsAsync<AppException>(() => service.RespondAsync(meeting.Id, 4, false, Respond(ParticipantResponse.Accepted)));
             Assert.Equal(ErrorCodes.ParticipantBusy, exception.Code);
-            Assert.Equal(4, Assert.Single(Warnings(exception)).UserId);
-            Assert.Equal(saved, repository.SaveCount);
         }
 
         [Fact]
@@ -2445,7 +2457,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
             repository.BusyQueries = 0;
             await service.AddParticipantsAsync(meeting.Id, OrganizerId, false, AddRequest(users: new[] { 6 }));
 
-            Assert.Equal(new[] { 3 }, queried);
+            Assert.Empty(queried);
             Assert.Equal(0, repository.BusyQueries);
         }
 
@@ -3508,7 +3520,7 @@ namespace MeetingAndTaskManagement_API.Tests.Services
 
             public Task<Meeting?> GetActiveHoldAsync(int organizerId, DateTime nowUtc) => Task.FromResult<Meeting?>(null);
 
-            public Task<List<BusyParticipant>> FindBusyParticipantsAsync(IReadOnlyCollection<int> userIds, DateTime start, DateTime end, int? excludeMeetingId)
+            public Task<List<BusyParticipant>> FindBusyParticipantsAsync(IReadOnlyCollection<int> userIds, DateTime start, DateTime end, int? excludeMeetingId, bool includePending = false)
             {
                 BusyQueries++;
                 LastBusyQueryUserIds = userIds.ToList();
