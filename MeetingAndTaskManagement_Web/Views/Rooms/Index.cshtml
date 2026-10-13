@@ -41,6 +41,20 @@
                         <div class="ms-room-body">
                             <h2 class="ms-room-name"><a asp-action="Schedule" asp-route-id="@room.Id">@room.Name</a></h2>
                             <div class="ms-room-capacity"><i class="fas fa-users" aria-hidden="true"></i> @room.Capacity người</div>
+                            @if (Model.RoomDayBookings.TryGetValue(room.Id, out var dayBookings))
+                            {
+                                <div class="ms-room-day small">
+                                    @if (dayBookings.Count == 0)
+                                    {
+                                        <span class="text-success"><i class="far fa-circle-check" aria-hidden="true"></i> Hôm nay chưa có lịch đặt</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">Hôm nay đã đặt:</span>
+                                        <span>@string.Join(" · ", dayBookings.Select(b => VietnamTime.FromUtc(b.StartTime).ToString("HH:mm") + "–" + VietnamTime.FromUtc(b.EndTime).ToString("HH:mm")))</span>
+                                    }
+                                </div>
+                            }
                             @if (room.Equipment.Count > 0)
                             {
                                 <div class="ms-room-tags" title="@string.Join(", ", room.Equipment.Select(e => e.Name))">
@@ -92,5 +106,6 @@
 <partial name="_ValidationScriptsPartial" />
 <script src="~/js/user-picker.js" asp-append-version="true"></script>
 <script src="~/js/room-booking.js" asp-append-version="true"></script>
+<script src="~/js/room-day.js" asp-append-version="true"></script>
     <script src="~/js/vietnam-datetime.js" asp-append-version="true"></script>
 }

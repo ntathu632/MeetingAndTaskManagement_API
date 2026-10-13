@@ -64,6 +64,15 @@ namespace MeetingAndTaskManagement_Web.Models.Meetings
         public int? ProjectId { get; set; }
         public string? ProjectName { get; set; }
 
+        // Hoàn tất cuộc họp từ lượt giữ phòng (BR-MTG-22): mã lượt giữ, hạn giữ và tên phòng; giờ và phòng không sửa được
+        public int? BookingId { get; set; }
+        public DateTime? HoldExpiresAtUtc { get; set; }
+        public string? BookingRoomName { get; set; }
+
+        // Người đang tạo cuộc họp (dữ liệu hiển thị, không gửi lên): để báo ngay khi chính họ đang bận ở khung giờ đã chọn
+        public int? OrganizerId { get; set; }
+        public string? OrganizerName { get; set; }
+
         public List<MeetingParticipantFormItem> Participants { get; set; } = new();
         public List<int> DepartmentIds { get; set; } = new();
         // Tên phòng ban để vẽ lại ô chọn khi form bị trả về do lỗi (không gửi lên)
@@ -85,6 +94,8 @@ namespace MeetingAndTaskManagement_Web.Models.Meetings
         public List<RoomOption> RoomOptions { get; set; } = new();
         public List<ProjectOption> ProjectOptions { get; set; } = new();
         public List<MeetingWarningDTO> Warnings { get; set; } = new();
+        // Người đang bận ở cuộc họp khác cùng giờ: chặn cứng, không có nút "Vẫn lưu" (BR-MTG-04a)
+        public List<MeetingWarningDTO> BusyPeople { get; set; } = new();
         public List<SuggestedRoomDTO> SuggestedRooms { get; set; } = new();
         public bool RoomConflict { get; set; }
         // Các ngày (yyyy-MM-dd) trùng phòng khi tạo chuỗi lặp

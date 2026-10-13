@@ -9,6 +9,13 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
     <h1 class="h4 mb-0">@Model.Title</h1><span class="room-booking-status">@Model.DisplayLabel</span>
 </div>
+@if (Model.HoldExpiresAt is { } holdEnd && Model.Status == MeetingStatus.Scheduled && holdEnd > DateTime.UtcNow)
+{
+    <div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <span>Phòng đang được giữ đến @VietnamTime.FromUtc(holdEnd).ToString("HH:mm dd/MM/yyyy"). Hoàn tất thông tin cuộc họp trước giờ này, nếu không phòng sẽ tự được nhả.</span>
+        <a asp-controller="Meetings" asp-action="Create" asp-route-bookingId="@Model.Id" class="btn btn-primary btn-sm">Hoàn tất cuộc họp</a>
+    </div>
+}
 <section class="room-booking-panel">
     <dl class="row mb-0">
         <dt class="col-sm-3">Phòng họp</dt><dd class="col-sm-9">@Model.RoomName</dd>

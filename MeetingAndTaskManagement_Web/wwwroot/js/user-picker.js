@@ -5,6 +5,10 @@
 //   data-multiple="true|false"        chọn nhiều hay một
 //   data-required-toggle="true"       mỗi người có ô "Bắt buộc"; trường gửi lên là Field[i].UserId / IsRequired / FullName
 //   data-selected='[{"id":1,"fullName":"...","isRequired":true}]'   giá trị ban đầu
+//   data-restrict-to="Participants"   chỉ cho chọn trong số người đã chọn ở ô có data-field này (thư ký chọn trong người tham dự)
+//   data-time-inputs="StartLocal,EndLocal"   tên hai ô giờ họp (giờ Việt Nam): kết quả tìm và chip báo người đang bận (BR-MTG-04a)
+//   data-start-utc / data-end-utc / data-exclude-id   khung giờ cố định thay cho data-time-inputs
+// Sự kiện: picker:add (detail.items) thêm người từ bên ngoài; picker:change khi danh sách đổi
 (function () {
     function debounce(fn, wait) {
         var timer;
@@ -37,6 +41,29 @@
         var hidden = root.querySelector('.user-picker-hidden');
         var departments = null;
 
+        // ----- Khung giờ họp để báo người đang bận -----
+        function inputByName(name) { return name ? document.querySelector('[name="' + name + '"]') : null; }
+        function toUtc(localValue) {
+            if (!localValue) { return null; }
+            var d = new Date(localValue + (localValue.length === 16 ? ':00' : '') + '+07:00');
+            return isNaN(d.getTime()) ? null : d.toISOString();
+        }
+        function timeWindow() {
+            var names = (root.dataset.timeInputs || '').split(',');
+            if (names.length === 2 && names[0]) {
+                var a = inputByName(names[0]), b = inputByName(names[1]);
+                var s = toUtc(a && a.value), e = toUtc(b && b.value);
+                return s && e && e > s ? { start: s, end: e } : null;
+            }
+            if (root.dataset.startUtc && root.dataset.endUtc) { return { start: root.dataset.startUtc, end: root.dataset.endUtc }; }
+            return null;
+        }
+        function busyQuery() {
+            var w = timeWindow();
+            if (!w) { return ''; }
+            return '&start=' + encodeURIComponent(w.start) + '&end=' + encodeURIComponent(w.end) + (root.dataset.excludeId ? '&excludeId=' + root.dataset.excludeId : '');
+        }
+
         function render() {
             chips.replaceChildren();
             hidden.replaceChildren();
@@ -60,7 +87,11 @@
                 var chip = el('span', 'badge bg-light text-dark border d-inline-flex align-items-center gap-2 py-2 px-2 text-wrap text-start');
                 chip.appendChild(el('span', null, item.fullName));
                 if (item.detail) { chip.title = item.detail; }
-                if (requiredToggle) {
+                if (item.busy) {
+                    chip.classList.add('border-danger');
+                    chip.appendChild(el('span', 'small text-danger', item.busy));
+                }
+                if (requiredToggle && root.dataset.hideRequiredBox !== 'true') {
                     var label = el('label', 'form-check-label small mb-0');
                     var box = el('input', 'form-check-input me-1');
                     box.type = 'checkbox';
@@ -87,6 +118,7 @@
                     action.appendChild(remove);
                     var nameCell = el('td', null, item.fullName);
                     if (item.detail) { nameCell.title = item.detail; nameCell.appendChild(el('div', 'small text-muted', item.detail)); }
+                    if (item.busy) { nameCell.appendChild(el('div', 'small text-danger', item.busy)); }
                     row.append(el('td', null, String(index + 1)), nameCell, action);
                     tableBody.appendChild(row);
                 } else { chips.appendChild(chip); }
@@ -109,6 +141,14 @@
             if (!multiple) {
                 input.classList.toggle('d-none', selected.length > 0);
             }
+            chips.classList.toggle('d-none', root.dataset.hideChips === 'true');
+            root.dispatchEvent(new CustomEvent('picker:render'));
+        }
+
+        function removeById(id) {
+            selected = selected.filter(function (s) { return s.id !== id; });
+            render();
+            changed();
         }
 
         function addHidden(name, value) {
@@ -121,6 +161,32 @@
 
         function changed() {
             root.dispatchEvent(new CustomEvent('picker:change', { bubbles: true }));
+            refreshBusy();
+        }
+
+        // Hỏi máy chủ ai trong số đã chọn đang bận ở khung giờ hiện tại rồi vẽ lại chip (chỉ khi có khung giờ)
+        var refreshBusy = debounce(function () {
+            if (!multiple || selected.length === 0 || !timeWindow()) {
+                var had = selected.some(function (s) { return s.busy; });
+                selected.forEach(function (s) { s.busy = null; });
+                if (had) { render(); }
+                return;
+            }
+            get('/ajax/users/busy?ids=' + selected.map(function (s) { return s.id; }).join(',') + busyQuery()).then(function (map) {
+                var m = Array.isArray(map) ? {} : map;
+                selected.forEach(function (s) { s.busy = m[s.id] || null; });
+                render();
+            });
+        }, 300);
+
+        function addMany(items) {
+            items.forEach(function (item) {
+                if (!selected.some(function (s) { return s.id === item.id; })) {
+                    selected.push({ id: item.id, fullName: item.fullName, detail: item.detail, isRequired: false });
+                }
+            });
+            render();
+            changed();
         }
 
         function add(item) {
@@ -136,10 +202,10 @@
             changed();
         }
 
-        function showResults(items) {
+        function showResults(items, emptyText) {
             results.replaceChildren();
             if (items.length === 0) {
-                results.appendChild(el('div', 'list-group-item small text-muted', 'Không tìm thấy kết quả'));
+                results.appendChild(el('div', 'list-group-item small text-muted', emptyText || 'Không tìm thấy kết quả'));
                 return;
             }
             items.forEach(function (item) {
@@ -149,7 +215,14 @@
                 if (item.detail) {
                     button.appendChild(el('div', 'small text-muted', item.detail));
                 }
-                button.addEventListener('click', function () { add(item); });
+                if (item.busy) {
+                    // BR-MTG-04a: người đang bận ở cuộc họp khác cùng giờ không chọn được
+                    button.disabled = true;
+                    button.classList.add('disabled');
+                    button.appendChild(el('div', 'small text-danger', item.busy.text));
+                } else {
+                    button.addEventListener('click', function () { add(item); });
+                }
                 results.appendChild(button);
             });
         }
@@ -171,20 +244,39 @@
                 else { get('/ajax/departments').then(function (all) { departments = all; apply(all); }); }
                 return;
             }
+            if (root.dataset.restrictTo) {
+                var base = document.querySelector('.user-picker[data-field="' + root.dataset.restrictTo + '"]');
+                var pool = base && base._picker ? base._picker.getSelected() : [];
+                var lower = keyword.toLowerCase();
+                showResults(pool.filter(function (p) { return !lower || p.fullName.toLowerCase().indexOf(lower) >= 0; }),
+                    pool.length ? null : 'Hãy thêm người tham dự trước, rồi chọn trong số họ');
+                return;
+            }
             if (keyword.length < 2) {
                 results.replaceChildren();
                 return;
             }
-            get((source === 'tasks' ? '/ajax/tasks/search?keyword=' : '/ajax/users/search?keyword=') + encodeURIComponent(keyword)).then(showResults);
+            var extra = source === 'users' ? busyQuery() : '';
+            get((source === 'tasks' ? '/ajax/tasks/search?keyword=' : '/ajax/users/search?keyword=') + encodeURIComponent(keyword) + extra).then(showResults);
         }, 250);
 
         input.addEventListener('input', search);
-        input.addEventListener('focus', function () { if (source === 'departments') { search(); } });
+        input.addEventListener('focus', function () { if (source === 'departments' || root.dataset.restrictTo) { search(); } });
         document.addEventListener('click', function (event) {
             if (!root.contains(event.target)) { results.replaceChildren(); }
         });
 
+        // Cho mã ngoài (bảng chọn theo phòng ban, ô thư ký) đọc và thêm người
+        root._picker = { getSelected: function () { return selected.slice(); }, addMany: addMany, remove: removeById };
+        root.addEventListener('picker:add', function (event) { addMany((event.detail && event.detail.items) || []); });
+        var names = (root.dataset.timeInputs || '').split(',');
+        names.forEach(function (name) {
+            var field = inputByName(name);
+            if (field) { field.addEventListener('change', refreshBusy); field.addEventListener('input', refreshBusy); }
+        });
+
         render();
+        refreshBusy();
     }
 
     document.querySelectorAll('.user-picker').forEach(init);

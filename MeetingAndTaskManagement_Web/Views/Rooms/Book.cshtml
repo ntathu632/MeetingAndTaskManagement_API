@@ -4,7 +4,7 @@
 @model RoomBookingFormViewModel
 @{
     var editing = Model.Id != null;
-    ViewData["Title"] = editing ? "Sửa lượt đặt phòng" : "Xác nhận đặt phòng";
+    ViewData["Title"] = editing ? "Sửa lượt đặt phòng" : "Giữ phòng";
 }
 <nav aria-label="breadcrumb"><ol class="breadcrumb small mb-2">
     <li class="breadcrumb-item"><a asp-action="Index">Đặt phòng</a></li>
@@ -17,4 +17,5 @@
     <script src="~/js/vietnam-datetime.js" asp-append-version="true"></script>
     <script src="~/js/user-picker.js" asp-append-version="true"></script>
     <script src="~/js/room-booking.js" asp-append-version="true"></script>
+    <script src="~/js/room-day.js" asp-append-version="true"></script>
 }

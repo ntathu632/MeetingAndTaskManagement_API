@@ -1,0 +1,10 @@
+@* Thẻ nổi đếm ngược khi đang giữ phòng chờ hoàn tất cuộc họp (BR-MTG-22); hold-widget.js hỏi /ajax/my-hold rồi tự hiện *@
+<div id="holdWidget" class="hold-widget d-none" role="status">
+    <button type="button" class="hold-widget-close" aria-label="Ẩn thông báo giữ phòng">&times;</button>
+    <a class="hold-widget-link" href="#">
+        <span class="small text-muted d-block">Đang giữ phòng</span>
+        <span class="fw-semibold d-block hold-room"></span>
+        <span class="hold-time d-block">--:--</span>
+        <span class="small d-block hold-cta">Bấm để hoàn tất cuộc họp &rarr;</span>
+    </a>
+</div>

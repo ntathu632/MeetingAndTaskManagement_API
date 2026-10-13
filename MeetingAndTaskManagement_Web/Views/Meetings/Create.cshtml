@@ -1,24 +1,36 @@
 @using MeetingAndTaskManagement_Web.Models.Meetings
 @model MeetingFormViewModel
 @{
-    ViewData["Title"] = "Tạo cuộc họp";
+    ViewData["Title"] = Model.BookingId != null ? "Hoàn tất cuộc họp" : "Tạo cuộc họp";
 }
 
 <nav aria-label="breadcrumb">
     <ol class="breadcrumb small mb-2">
         <li class="breadcrumb-item"><a asp-action="Index">Cuộc họp</a></li>
-        <li class="breadcrumb-item active" aria-current="page">Tạo cuộc họp</li>
+        <li class="breadcrumb-item active" aria-current="page">@ViewData["Title"]</li>
     </ol>
 </nav>
-<h1 class="h4 mb-3">Tạo cuộc họp</h1>
+<h1 class="h4 mb-3">@ViewData["Title"]</h1>
 
 <form asp-action="Create" method="post" id="meetingForm" class="meeting-form">
     <partial name="_Form" model="Model" />
 </form>
 
+@if (Model.BookingId != null)
+{
+    @* Hủy giữ phòng: form riêng ngoài form cuộc họp (không lồng form), nút "Hủy đặt phòng" trỏ tới đây bằng thuộc tính form *@
+    <form id="cancelHoldForm" asp-action="CancelHold" method="post">
+        <input type="hidden" name="bookingId" value="@Model.BookingId" />
+    </form>
+}
+
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <script src="~/js/user-picker.js" asp-append-version="true"></script>
+    <script src="~/js/attendee-selector.js" asp-append-version="true"></script>
+    <script src="~/js/role-select.js" asp-append-version="true"></script>
+    <script src="~/js/attendee-table.js" asp-append-version="true"></script>
+    <script src="~/js/hold-countdown.js" asp-append-version="true"></script>
     <script src="~/js/vietnam-datetime.js" asp-append-version="true"></script>
     <script src="~/js/meeting-form.js" asp-append-version="true"></script>
     <script src="~/js/recurrence-builder.js" asp-append-version="true"></script>

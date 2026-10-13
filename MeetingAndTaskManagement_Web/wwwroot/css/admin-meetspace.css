@@ -237,12 +237,3 @@ html, body { height: 100%; }
   .sidebar .nav-item .nav-link { width: auto; }
 }
 .temp-password { font-family: SFMono-Regular, Consolas, monospace; font-size: 1.3rem; letter-spacing: 0.05em; color: var(--ms-brown); background-color: var(--ms-cream); }
-
-/* Tổng quan: thẻ hoạt động theo người dùng cao bằng cột biểu đồ bên cạnh, danh sách cuộn nếu thiếu chỗ */
-.ms-chart-box { position: relative; height: 15rem; }
-.ms-activity-list { max-height: 28rem; overflow-y: auto; }
-@media (min-width: 992px) {
-  .ms-activity-col { position: relative; min-height: 24rem; }
-  .ms-activity-col > .ms-activity-card { position: absolute; top: 0; bottom: 0; left: 15px; right: 15px; display: flex; flex-direction: column; }
-  .ms-activity-card .ms-activity-list { flex: 1 1 auto; min-height: 0; max-height: none; }
-}

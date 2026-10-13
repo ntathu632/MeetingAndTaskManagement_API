@@ -1071,37 +1071,45 @@ input::-ms-reveal, input::-ms-clear { display: none; width: 0; height: 0; }
 .ms-cal-detail::-webkit-scrollbar-thumb { background: #D8CDBB; border-radius: 8px; }
 .ms-cal-detail::-webkit-scrollbar-button { display: none; }
 
-/* Keep meeting fields proportional to the content they contain. */
+/* Form cuộc họp: điện thoại xếp một cột theo thứ tự Thông tin, Thời gian, Người tham gia, Nâng cao;
+   máy tính chia hai cột: bên trái Thông tin + Người tham gia (rộng), bên phải Thời gian và địa điểm + Tùy chọn nâng cao. */
 .meeting-form { width: 100%; }
-.meeting-form-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+.meeting-form-layout {
+  display: flex;
+  flex-direction: column;
   gap: 1rem;
   margin-bottom: 1rem;
-  align-items: start;
 }
+.meeting-form-col { display: contents; }
 .meeting-form .meeting-form-section {
   min-width: 0;
   margin-bottom: 0;
   border-color: var(--ms-line);
+  border-radius: 1rem;
 }
-@media (min-width: 576px) {
-  .meeting-form .meeting-datetime-field { flex: 0 0 auto; width: 19rem; max-width: 50%; }
-  .meeting-form .meeting-type-field { flex: 0 0 auto; width: 16rem; max-width: 100%; }
-  .meeting-form .meeting-room-field { flex: 0 0 auto; width: 26rem; max-width: 100%; }
+.meeting-order-1 { order: 1; }
+.meeting-order-2 { order: 2; }
+.meeting-order-3 { order: 3; }
+.meeting-order-4 { order: 4; }
+.meeting-order-5 { order: 5; }
+.meeting-form .meeting-form-section > h2 {
+  font-size: 1rem;
+  font-weight: 700;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--ms-line);
 }
-
-/* Compact labels and supporting notes on desktop. */
+.meeting-form .meeting-form-disclosure > summary { font-size: 1rem; font-weight: 700; }
 @media (min-width: 992px) {
-  .meeting-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .meeting-form .meeting-datetime-field { width: 19rem; max-width: 100%; }
-  .meeting-form .meeting-type-field { width: 38%; }
-  .meeting-form .meeting-room-field { width: 62%; }
+  .meeting-form-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: stretch;
+  }
+  /* Hai cột cao bằng nhau: thẻ cuối mỗi cột (Người tham gia / Người tham dự) giãn ra cho đáy hai bên thẳng hàng */
+  .meeting-form .meeting-grow { flex: 1 1 auto; }
+  .meeting-form-col { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
   .meeting-form .form-label { margin-bottom: 0.2rem; font-size: 0.9rem; }
   .meeting-form .form-text { font-size: 0.78rem; margin-top: 0.15rem; }
-}
-@media (min-width: 1400px) {
-  .meeting-form .meeting-datetime-field { width: 50%; }
 }
 
 /* Đặt phòng: dùng cùng bảng màu và khoảng cách của MeetSpace. */
@@ -1164,9 +1172,7 @@ input::-ms-reveal, input::-ms-clear { display: none; width: 0; height: 0; }
 @media (min-width: 1100px) { .room-workspace.has-booking .room-catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .room-workspace-booking .room-booking-grid { grid-template-columns: minmax(0, 1fr); }
 .room-workspace-booking { scroll-margin-top: 6rem; }
-@media (min-width: 1100px) and (max-width: 1299px) {
-  .room-workspace-booking .col-xl-6 { width: 100%; }
-}
+.room-workspace-booking .col-sm-6 { width: 100%; }
 @media (min-width: 1100px) {
   .room-workspace.has-booking { grid-template-columns: minmax(0, 1fr) minmax(24rem, 0.85fr); align-items: start; }
   .room-workspace.has-booking .col-xl-4 { width: 50%; }
@@ -1198,3 +1204,21 @@ input::-ms-reveal, input::-ms-clear { display: none; width: 0; height: 0; }
 }
 
 @media (min-width: 576px) { .room-booking-datetime { flex: 0 0 auto; width: 19rem; max-width: 50%; } }
+
+/* Trang giữ phòng: hai thẻ Phòng họp và Thời gian cân nhau, thanh nút nằm sát đáy */
+.room-booking-form .room-booking-panel > h2 { font-weight: 700; padding-bottom: .6rem; border-bottom: 1px solid var(--ms-line); }
+.room-booking-form .room-booking-count { max-width: 10rem; }
+
+/* Danh sách gợi ý của ô chọn người: nền đặc, nổi lên trên nội dung bên dưới (trước đây trong suốt nên chữ chồng lên nhau) */
+.user-picker-results { background: #fff; border: 1px solid var(--ms-line); border-radius: .75rem; overflow: hidden; }
+.user-picker-results:empty { display: none; }
+.user-picker-results .list-group-item { background: #fff; }
+.user-picker-results .list-group-item-action:hover, .user-picker-results .list-group-item-action:focus { background: #F3EBDD; }
+
+.attendee-table th { font-size: .78rem; color: var(--ms-muted); font-weight: 600; text-transform: none; }
+.attendee-table td { vertical-align: middle; }
+
+/* Bảng người tham dự và danh sách trong cửa sổ chọn: quá dài thì có thanh cuộn, tiêu đề cột đứng yên */
+.attendee-table-scroll { max-height: 19rem; overflow-y: auto; }
+.attendee-table-scroll thead th { position: sticky; top: 0; background: #fff; z-index: 1; }
+.attendee-modal-list { max-height: 50vh; overflow-y: auto; }

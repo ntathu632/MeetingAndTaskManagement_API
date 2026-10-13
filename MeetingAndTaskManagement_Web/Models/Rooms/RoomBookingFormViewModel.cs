@@ -30,6 +30,8 @@ namespace MeetingAndTaskManagement_Web.Models.Rooms
         public List<int> EquipmentIds { get; set; } = new();
         public List<MeetingParticipantFormItem> Participants { get; set; } = new();
         public bool IgnoreWarnings { get; set; }
+        // Lượt giữ phòng đang chờ hoàn tất của chính người đặt: phải hoàn tất hoặc hủy trước khi giữ phòng khác (BR-MTG-22)
+        public MeetingHoldDTO? PendingHold { get; set; }
         public bool IsPrivate { get; set; }
         public RoomDTO? Room { get; set; }
         public List<RoomDTO> RoomOptions { get; set; } = new();

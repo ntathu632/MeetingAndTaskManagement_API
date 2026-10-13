@@ -57,6 +57,8 @@ namespace MeetingAndTaskManagement_Web.Models.Rooms
     {
         public RoomBookingFormViewModel? Booking { get; set; }
         public List<RoomScheduleItemDTO> SelectedRoomSchedule { get; set; } = new();
+        // Các khung đã đặt trong hôm nay của từng phòng (lấy từ dashboard), để thẻ phòng hiện "Hôm nay đã đặt..."
+        public Dictionary<int, List<MeetingAndTaskManagement_Contracts.DTO.Dashboard.DashboardSlotDTO>> RoomDayBookings { get; set; } = new();
         public RoomDTO? SelectedRoom { get; set; }
         public RoomAvailabilityFormViewModel Form { get; set; } = new();
         public List<EquipmentDTO> Equipment { get; set; } = new();

@@ -91,6 +91,13 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 var detail = string.Join("; ", warnings.Select(MeetingLabels.Warning));
                 return Conflict(new { message = $"Không dời được lịch: {detail}. Mở cuộc họp để sửa và xác nhận nếu vẫn muốn dời." });
             }
+            catch (ApiException exception) when (exception.Code == ErrorCodes.ParticipantBusy)
+            {
+                var busy = exception.Problem.Extensions.TryGetValue("warnings", out var busyElement)
+                    ? System.Text.Json.JsonSerializer.Deserialize<List<MeetingWarningDTO>>(busyElement.GetRawText(), new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)) ?? new()
+                    : new List<MeetingWarningDTO>();
+                return Conflict(new { message = $"Không dời được lịch vì có người đang bận ở cuộc họp khác: {MeetingLabels.BusyPeople(busy)}." });
+            }
             catch (ApiException exception) when (exception.Code == ErrorCodes.RoomConflict)
             {
                 return Conflict(new { message = "Không dời được lịch: phòng đã có cuộc họp khác trong khoảng thời gian này." });

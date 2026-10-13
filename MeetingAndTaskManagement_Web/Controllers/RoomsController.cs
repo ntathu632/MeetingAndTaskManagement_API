@@ -84,6 +84,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 var dashboard = await _apiClient.GetAsync<MeetingAndTaskManagement_Contracts.DTO.Dashboard.DashboardDTO>("dashboard");
                 var now = DateTime.UtcNow;
                 model.BusyRoomIds = dashboard.RoomTimelines.Where(r => r.Bookings.Any(b => b.StartTime <= now && b.EndTime > now)).Select(r => r.Id).ToHashSet();
+                model.RoomDayBookings = dashboard.RoomTimelines.ToDictionary(r => r.Id, r => r.Bookings);
             }
             if (form.RoomId is int chosenRoomId)
             {
@@ -95,6 +96,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
                     EndLocal = form.End ?? start.AddHours(1), ExpectedAttendees = form.Capacity,
                     EquipmentIds = form.EquipmentIds.ToList()
                 };
+                await LoadPendingHoldAsync(model.Booking);
                 model.SelectedRoomSchedule = await _apiClient.GetAsync<List<RoomScheduleItemDTO>>(
                     $"rooms/{chosenRoomId}/schedule?from={start:yyyy-MM-dd}&to={(form.End ?? start.AddHours(1)):yyyy-MM-dd}");
             }
@@ -184,6 +186,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             model.EndLocal = end ?? from.AddHours(1);
             model.EquipmentIds = (equipmentIds ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
                 .Select(value => int.TryParse(value, out var id) ? id : 0).Where(id => id > 0).ToList();
+            await LoadPendingHoldAsync(model);
             return View(model);
         }
 
@@ -191,6 +194,8 @@ namespace MeetingAndTaskManagement_Web.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Book(RoomBookingFormViewModel model)
         {
+            // BR-MTG-22: bước 1 chỉ giữ phòng; tên, người tham dự... điền ở bước hoàn tất cuộc họp
+            ModelState.Remove(nameof(model.Title));
             if (ModelState.IsValid)
             {
                 try
@@ -200,20 +205,21 @@ namespace MeetingAndTaskManagement_Web.Controllers
                     {
                         var created = await _apiClient.PostAsync<MeetingCreatedDTO>("meetings", new CreateMeetingRequestDTO
                         {
-                            IsRoomBooking = true, Title = model.Title, Description = model.Description,
+                            IsRoomBooking = true, HoldForMeeting = true, Title = string.IsNullOrWhiteSpace(model.Title) ? "Cuộc họp (đang giữ phòng)" : model.Title, Description = model.Description,
                             StartTime = ToOffset(model.StartLocal!.Value), EndTime = ToOffset(model.EndLocal!.Value),
                             Type = MeetingType.Offline, RoomId = model.RoomId, ExpectedAttendees = model.ExpectedAttendees,
                             BookingEquipmentIds = model.EquipmentIds,
                             IsPrivate = model.IsPrivate, GuestsCanInviteOthers = false, IgnoreWarnings = model.IgnoreWarnings,
                             Participants = model.Participants.Select(p => new MeetingParticipantInputDTO { UserId = p.UserId, IsRequired = p.IsRequired }).ToList()
                         });
-                        TempData[AccountController.SuccessMessageKey] = "Đặt phòng thành công";
-                        return RedirectToAction(nameof(Booking), new { id = created.Id });
+                        TempData[AccountController.SuccessMessageKey] = "Đã giữ phòng 30 phút. Hãy điền thông tin cuộc họp để hoàn tất.";
+                        return RedirectToAction("Create", "Meetings", new { bookingId = created.Id });
                     }
                 }
                 catch (ApiException exception) when (AddBookingError(model, exception)) { }
             }
             await FillBookingRoomAsync(model);
+            await LoadPendingHoldAsync(model);
             return View(model);
         }
 
@@ -333,6 +339,19 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return RedirectToAction(nameof(Booking), new { id });
         }
 
+        // Lượt giữ phòng còn hạn của người đang đăng nhập (nếu có)
+        private async Task LoadPendingHoldAsync(RoomBookingFormViewModel model)
+        {
+            try
+            {
+                model.PendingHold = (await _apiClient.GetAsync<List<MeetingHoldDTO>>("meetings/my-hold")).FirstOrDefault();
+            }
+            catch (ApiException)
+            {
+                model.PendingHold = null;
+            }
+        }
+
         private async Task FillBookingRoomAsync(RoomBookingFormViewModel model)
         {
             if (model.RoomId is int id) { model.Room = await _apiClient.GetAsync<RoomDTO>($"rooms/{id}"); }
@@ -361,6 +380,16 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 model.Warnings = ReadExtension<MeetingWarningDTO>(exception, "warnings");
                 model.IgnoreWarnings = false;
                 ModelState.Remove(nameof(model.IgnoreWarnings));
+            }
+            else if (exception.Code == ErrorCodes.HoldPending)
+            {
+                // Khung "Bạn có phòng chưa hoàn tất" hiện ở đầu form (PendingHold nạp lại sau khi xử lý lỗi)
+                ModelState.AddModelError(string.Empty, "Bạn có phòng chưa hoàn tất. Hãy hoàn tất cuộc họp hoặc hủy lượt giữ phòng đó trước khi đặt phòng khác.");
+            }
+            else if (exception.Code == ErrorCodes.ParticipantBusy)
+            {
+                var busy = ReadExtension<MeetingWarningDTO>(exception, "warnings");
+                ModelState.AddModelError(string.Empty, "Có người được mời đang bận ở cuộc họp khác: " + MeetingLabels.BusyPeople(busy));
             }
             else if (exception.Code == ErrorCodes.RoomConflict)
             {

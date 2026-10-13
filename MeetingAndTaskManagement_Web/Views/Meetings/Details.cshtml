@@ -410,7 +410,7 @@
             <form asp-action="AddParticipants" asp-route-id="@Model.Id" method="post">
                 <div class="mb-2">
                     <label class="form-label small mb-1">Người</label>
-                    <partial name="_UserPicker" model="@(new UserPickerViewModel { Field = "userIds", Multiple = true, Placeholder = "Gõ tên để thêm người" })" />
+                    <partial name="_UserPicker" model="@(new UserPickerViewModel { Field = "userIds", Multiple = true, Placeholder = "Gõ tên để thêm người", StartUtc = Model.StartTime, EndUtc = Model.EndTime, ExcludeMeetingId = Model.Id })" />
                 </div>
                 <div class="mb-2">
                     <label class="form-label small mb-1">Phòng ban</label>

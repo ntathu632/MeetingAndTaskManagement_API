@@ -7,8 +7,15 @@
      data-multiple="@(Model.Multiple ? "true" : "false")"
      data-table-selection="@(Model.TableSelection ? "true" : "false")"
      data-required-toggle="@(Model.RequiredToggle ? "true" : "false")"
+     data-hide-chips="@(Model.HideChips ? "true" : "false")"
+     data-hide-required-box="@(Model.HideRequiredBox ? "true" : "false")"
      data-name-field="@Model.NameField"
      data-empty-field="@(Model.Multiple ? "false" : "true")"
+     data-restrict-to="@Model.RestrictTo"
+     data-time-inputs="@Model.TimeInputs"
+     data-exclude-id="@Model.ExcludeMeetingId"
+     data-start-utc="@Model.StartUtc?.ToString("o")"
+     data-end-utc="@Model.EndUtc?.ToString("o")"
      data-selected="@JsonSerializer.Serialize(Model.Selected.Select(s => new { id = s.Id, fullName = s.FullName, isRequired = s.IsRequired }))">
     <div class="user-picker-chips d-flex flex-wrap gap-2 mb-2"></div>
     <input type="text" class="form-control user-picker-input" placeholder="@Model.Placeholder" autocomplete="off"

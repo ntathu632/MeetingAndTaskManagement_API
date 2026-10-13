@@ -4,12 +4,28 @@
 @model MeetingFormViewModel
 @{
     var isCreate = Model.Id == null;
-    var hasProblem = Model.Warnings.Count > 0 || Model.RoomConflict;
+    // BR-MTG-22: hoàn tất cuộc họp từ lượt giữ phòng: giờ và phòng đã cố định ở bước đặt phòng
+    var isHold = Model.BookingId != null;
+    var hasProblem = Model.Warnings.Count > 0 || Model.RoomConflict || Model.BusyPeople.Count > 0;
 }
 
 <p class="small text-muted mb-3"><span class="text-danger" aria-hidden="true">*</span> Trường bắt buộc</p>
 
 <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+@if (Model.BusyPeople.Count > 0)
+{
+    <div class="alert alert-danger" role="alert">
+        <div class="fw-semibold mb-1">Không thể lưu: có người đang bận ở cuộc họp khác</div>
+        <ul class="mb-2 ps-3">
+            @foreach (var warning in Model.BusyPeople)
+            {
+                <li>@MeetingLabels.Warning(warning)</li>
+            }
+        </ul>
+        <div class="small">Một người không thể tham dự hai cuộc họp cùng lúc. Hãy bỏ người đó khỏi danh sách hoặc đổi thời gian cuộc họp.</div>
+    </div>
+}
 
 @if (Model.Warnings.Count > 0)
 {
@@ -50,11 +66,25 @@
     </div>
 }
 
+@if (isHold)
+{
+    <input type="hidden" asp-for="BookingId" />
+    <div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2" role="status"
+         data-hold-expires="@Model.HoldExpiresAtUtc?.ToString("o")" data-hold-redirect="@Url.Action("Index", "Rooms")">
+        <div>
+            <div class="fw-semibold">Đang giữ phòng @Model.BookingRoomName</div>
+            <div class="small hold-text">Còn <strong data-hold-countdown>30:00</strong> để hoàn tất cuộc họp. Hết giờ phòng sẽ tự được nhả.</div>
+        </div>
+        <button type="submit" form="cancelHoldForm" class="btn btn-outline-danger btn-sm">Hủy đặt phòng</button>
+    </div>
+}
+
 <input type="hidden" asp-for="ETag" />
 <input type="hidden" name="IgnoreWarnings" value="false" />
 
-<div class="meeting-form-grid">
-<section class="meeting-form-section" aria-labelledby="meetingInfoHeading">
+<div class="meeting-form-layout">
+<div class="meeting-form-col meeting-form-col-main">
+<section class="meeting-form-section meeting-order-1" aria-labelledby="meetingInfoHeading">
 <h2 id="meetingInfoHeading" class="h6 mb-3">Thông tin cuộc họp</h2>
 <div class="mb-3">
     <label asp-for="Title" class="form-label">@Html.DisplayNameFor(m => m.Title)<span class="text-danger ms-1" aria-hidden="true">*</span><span class="visually-hidden"> (bắt buộc)</span></label>
@@ -80,85 +110,40 @@
     <details class="meeting-form-help"><summary aria-label="Thông tin thêm"><i class="far fa-question-circle" aria-hidden="true"></i></summary><div class="form-text">Thành viên dự án xem được cuộc họp này (trừ khi đặt riêng tư).</div></details>
 </div>
 </section>
-<section class="meeting-form-section" aria-labelledby="meetingTimeHeading">
-<h2 id="meetingTimeHeading" class="h6 mb-3">Thời gian và địa điểm</h2>
-<div class="row">
-    <div class="col-12 col-sm-6 mb-3 meeting-datetime-field">
-        <label asp-for="StartLocal" class="form-label">@Html.DisplayNameFor(m => m.StartLocal)<span class="text-danger ms-1" aria-hidden="true">*</span><span class="visually-hidden"> (bắt buộc)</span></label>
-        <input asp-for="StartLocal" type="datetime-local" data-vietnam-datetime asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" step="300" />
-        <span asp-validation-for="StartLocal" class="text-danger"></span>
-    </div>
-    <div class="col-12 col-sm-6 mb-3 meeting-datetime-field">
-        <label asp-for="EndLocal" class="form-label">@Html.DisplayNameFor(m => m.EndLocal)<span class="text-danger ms-1" aria-hidden="true">*</span><span class="visually-hidden"> (bắt buộc)</span></label>
-        <input asp-for="EndLocal" type="datetime-local" data-vietnam-datetime asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" step="300" />
-        <span asp-validation-for="EndLocal" class="text-danger"></span>
-    </div>
-</div>
-<div class="form-text mb-3 mt-n2">Giờ Việt Nam (UTC+7).</div>
-
-<div class="row">
-<div class="col-12 col-sm-4 mb-3 meeting-type-field">
-    <label asp-for="Type" class="form-label">@Html.DisplayNameFor(m => m.Type)<span class="text-danger ms-1" aria-hidden="true">*</span><span class="visually-hidden"> (bắt buộc)</span></label>
-    <select asp-for="Type" class="form-select" id="meetingType">
-        @foreach (var type in Enum.GetValues<MeetingType>())
-        {
-            <option value="@type" selected="@(Model.Type == type)">@MeetingLabels.Type(type)</option>
-        }
-    </select>
-    <span asp-validation-for="Type" class="text-danger"></span>
-</div>
-<div class="col-12 col-sm-8 mb-3 meeting-room-field" data-visible-for="Offline,Hybrid">
-    <label asp-for="RoomId" class="form-label">@Html.DisplayNameFor(m => m.RoomId)<span class="text-danger ms-1" aria-hidden="true">*</span><span class="visually-hidden"> (bắt buộc)</span></label>
-    <select asp-for="RoomId" class="form-select" id="meetingRoom">
-        <option value="">Chọn phòng họp</option>
-        @foreach (var room in Model.RoomOptions)
-        {
-            <option value="@room.Id" selected="@(Model.RoomId == room.Id)">@room.Name (@room.Capacity chỗ)</option>
-        }
-    </select>
-    <span asp-validation-for="RoomId" class="text-danger"></span>
-</div>
-<div class="col-12 mb-3" data-visible-for="Online,Hybrid">
-    <label asp-for="OnlineLink" class="form-label">@Html.DisplayNameFor(m => m.OnlineLink)<span class="text-danger ms-1" aria-hidden="true">*</span><span class="visually-hidden"> (bắt buộc)</span></label>
-    <input asp-for="OnlineLink" class="form-control" maxlength="500" autocomplete="off" placeholder="https://" />
-    <span asp-validation-for="OnlineLink" class="text-danger"></span>
-</div>
-</div>
-
-<div class="mb-3">
-    <div class="d-flex flex-wrap gap-2">
-        <button type="button" class="btn btn-outline-secondary btn-sm" id="checkMeeting" data-check-url="/ajax/meetings/check">Kiểm tra phòng và lịch</button>
-        <button type="button" class="btn btn-outline-secondary btn-sm" id="showAvailability" data-availability-url="/ajax/availability">Xem lịch rảnh/bận</button>
-    </div>
-    <div id="checkResult" class="mt-2" aria-live="polite"></div>
-    <div id="availabilityResult" class="mt-2" aria-live="polite"></div>
-</div>
-</section>
-<section class="meeting-form-section" aria-labelledby="meetingPeopleHeading">
+<section class="meeting-form-section meeting-order-3 meeting-grow" aria-labelledby="meetingPeopleHeading">
 <h2 id="meetingPeopleHeading" class="h6 mb-3">Người tham gia</h2>
+@if (isCreate) { <div class="alert alert-danger py-2 small d-none" role="alert" data-organizer-busy></div> }
 
 <div class="row">
+@{
+    // Chủ trì và thư ký chọn trong người tổ chức + những người đã được thêm vào danh sách tham dự (role-select.js cập nhật khi danh sách đổi)
+    var roleOptions = new List<(int Id, string Name)>();
+    if (Model.OrganizerId is int organizerOption) { roleOptions.Add((organizerOption, Model.OrganizerName ?? "Người tổ chức")); }
+    foreach (var person in Model.Participants) { if (roleOptions.All(o => o.Id != person.UserId)) { roleOptions.Add((person.UserId, person.FullName ?? "Người tham dự")); } }
+    if (Model.ChairId is int chairOption && roleOptions.All(o => o.Id != chairOption)) { roleOptions.Add((chairOption, Model.ChairName ?? "Chủ trì")); }
+    if (Model.SecretaryId is int secretaryOption && roleOptions.All(o => o.Id != secretaryOption)) { roleOptions.Add((secretaryOption, Model.SecretaryName ?? "Thư ký")); }
+    var chairSelected = Model.ChairId ?? (isCreate ? Model.OrganizerId : null);
+}
 <div class="col-12 col-sm-6 mb-3">
-    <label class="form-label">Chủ trì @if (!isCreate) { <span class="text-danger ms-1" aria-hidden="true">*</span><span class="visually-hidden"> (bắt buộc)</span> }</label>
-    <details class="meeting-form-help"><summary aria-label="Thông tin về chủ trì"><i class="far fa-question-circle" aria-hidden="true"></i></summary><div class="form-text">Mặc định là người tổ chức; có thể chọn người khác.</div></details>
-    <partial name="_UserPicker" model="@(new UserPickerViewModel
-    {
-        Field = nameof(MeetingFormViewModel.ChairId),
-        NameField = nameof(MeetingFormViewModel.ChairName),
-        Placeholder = "Chọn chủ trì",
-        Selected = Model.ChairId is { } chairId ? new() { new PickedItem(chairId, Model.ChairName ?? "Chủ trì") } : new()
-    })" />
+    <label class="form-label" for="ChairId">Chủ trì @if (!isCreate) { <span class="text-danger ms-1" aria-hidden="true">*</span><span class="visually-hidden"> (bắt buộc)</span> }</label>
+    <select id="ChairId" name="ChairId" class="form-select" data-role-select data-organizer-id="@Model.OrganizerId" data-organizer-name="@Model.OrganizerName" data-empty-label="@(isCreate ? "" : "— Chọn chủ trì —")">
+        @if (!isCreate) { <option value="">— Chọn chủ trì —</option> }
+        @foreach (var option in roleOptions)
+        {
+            <option value="@option.Id" selected="@(chairSelected == option.Id)">@option.Name@(option.Id == Model.OrganizerId ? " (người tổ chức)" : "")</option>
+        }
+    </select>
     <span asp-validation-for="ChairId" class="text-danger"></span>
 </div>
 <div class="col-12 col-sm-6 mb-3">
-    <label class="form-label">Thư ký</label>
-    <partial name="_UserPicker" model="@(new UserPickerViewModel
-    {
-        Field = nameof(MeetingFormViewModel.SecretaryId),
-        NameField = nameof(MeetingFormViewModel.SecretaryName),
-        Placeholder = "Chọn thư ký",
-        Selected = Model.SecretaryId is { } secretaryId ? new() { new PickedItem(secretaryId, Model.SecretaryName ?? "Thư ký") } : new()
-    })" />
+    <label class="form-label" for="SecretaryId">Thư ký</label>
+    <select id="SecretaryId" name="SecretaryId" class="form-select" data-role-select data-organizer-id="@Model.OrganizerId" data-organizer-name="@Model.OrganizerName" data-empty-label="— Không chọn thư ký —">
+        <option value="">— Không chọn thư ký —</option>
+        @foreach (var option in roleOptions)
+        {
+            <option value="@option.Id" selected="@(Model.SecretaryId == option.Id)">@option.Name@(option.Id == Model.OrganizerId ? " (người tổ chức)" : "")</option>
+        }
+    </select>
 </div>
 </div>
 
@@ -171,31 +156,53 @@
             Field = nameof(MeetingFormViewModel.Participants),
             Multiple = true,
             RequiredToggle = true,
+            HideRequiredBox = true,
+            HideChips = true,
             Placeholder = "Thêm người tham dự",
+            TimeInputs = "StartLocal,EndLocal",
+            ExcludeMeetingId = Model.BookingId ?? Model.Id,
             Selected = Model.Participants.Select(p => new PickedItem(p.UserId, p.FullName ?? "Người tham dự", p.IsRequired)).ToList()
         })" />
-        <details class="meeting-form-help"><summary aria-label="Thông tin thêm"><i class="far fa-question-circle" aria-hidden="true"></i></summary><div class="form-text">Người tổ chức, chủ trì và thư ký tự động là người tham dự bắt buộc.</div></details>
+        <div class="form-text">Người tổ chức, chủ trì và thư ký tự động được thêm vào danh sách tham dự.</div>
     </div>
-    <details class="meeting-form-disclosure mb-3">
-        <summary>Mời cả phòng ban</summary>
-        <div class="mt-3">
-        <partial name="_UserPicker" model="@(new UserPickerViewModel
-        {
-            Source = "departments",
-            Field = nameof(MeetingFormViewModel.DepartmentIds),
-            Multiple = true,
-            Placeholder = "Chọn phòng ban",
-            Selected = Model.DepartmentIds.Select(d => new PickedItem(d, Model.DepartmentNames.GetValueOrDefault(d, "Phòng ban"))).ToList()
-        })" />
-        <details class="meeting-form-help"><summary aria-label="Thông tin thêm"><i class="far fa-question-circle" aria-hidden="true"></i></summary><div class="form-text">Mời các thành viên đang hoạt động trực tiếp của phòng ban tại thời điểm này.</div></details>
+    <button type="button" class="btn btn-outline-primary btn-sm mb-2" data-bs-toggle="modal" data-bs-target="#attendeeModal"><i class="fas fa-people-group me-1" aria-hidden="true"></i> Chọn theo phòng ban</button>
+    <div class="modal fade" id="attendeeModal" tabindex="-1" aria-labelledby="attendeeModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content" data-attendee-panel data-target-field="@nameof(MeetingFormViewModel.Participants)" data-time-inputs="StartLocal,EndLocal" data-exclude-id="@(Model.BookingId ?? Model.Id)" data-organizer-id="@Model.OrganizerId">
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="attendeeModalTitle">Chọn người tham dự theo phòng ban</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-2">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small mb-1" for="attendeeDept">Phòng ban</label>
+                            <select id="attendeeDept" class="form-select" data-attendee-dept>
+                                <option value="">— Chọn phòng ban —</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small mb-1" for="attendeeFilter">Lọc theo tên</label>
+                            <input id="attendeeFilter" type="search" class="form-control" placeholder="Gõ tên để lọc danh sách" data-attendee-filter autocomplete="off" />
+                        </div>
+                    </div>
+                    <div class="small text-muted mt-2" data-attendee-hint>Chọn một phòng ban để xem nhân viên.</div>
+                    <div class="list-group mt-2 attendee-modal-list" data-attendee-list></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm me-auto" data-attendee-all disabled>Chọn tất cả người rảnh</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-attendee-add disabled>Thêm vào danh sách (<span data-attendee-count>0</span>)</button>
+                </div>
+            </div>
+        </div>
     </div>
-    </details>
 }
 </section>
-<details class="meeting-form-section meeting-form-disclosure" id="meetingAdvanced">
+<details class="meeting-form-section meeting-form-disclosure meeting-order-4" id="meetingAdvanced">
     <summary>Tùy chọn nâng cao</summary>
     <div class="mt-3">
-@if (isCreate)
+@if (isCreate && !isHold)
 {
     <div class="mb-3" id="recurrenceBlock">
         <label class="form-label" for="recurrenceFreq">Lặp lại</label>
@@ -278,12 +285,87 @@ else if (Model.SeriesId != null)
     </div>
 </details>
 </div>
+<div class="meeting-form-col meeting-form-col-side">
+<section class="meeting-form-section meeting-order-2" aria-labelledby="meetingTimeHeading">
+<h2 id="meetingTimeHeading" class="h6 mb-3">Thời gian và địa điểm</h2>
+<div class="row">
+    <div class="col-12 col-sm-6 col-lg-12 mb-3">
+        <label asp-for="StartLocal" class="form-label">@Html.DisplayNameFor(m => m.StartLocal)<span class="text-danger ms-1" aria-hidden="true">*</span><span class="visually-hidden"> (bắt buộc)</span></label>
+        <input asp-for="StartLocal" type="datetime-local" data-vietnam-datetime asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" step="300" readonly="@isHold" />
+        <span asp-validation-for="StartLocal" class="text-danger"></span>
+    </div>
+    <div class="col-12 col-sm-6 col-lg-12 mb-3">
+        <label asp-for="EndLocal" class="form-label">@Html.DisplayNameFor(m => m.EndLocal)<span class="text-danger ms-1" aria-hidden="true">*</span><span class="visually-hidden"> (bắt buộc)</span></label>
+        <input asp-for="EndLocal" type="datetime-local" data-vietnam-datetime asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" step="300" readonly="@isHold" />
+        <span asp-validation-for="EndLocal" class="text-danger"></span>
+    </div>
+</div>
+<div class="form-text mb-3 mt-n2">Giờ Việt Nam (UTC+7).</div>
+
+<div class="row">
+<div class="col-12 col-sm-5 col-lg-12 mb-3">
+    <label asp-for="Type" class="form-label">@Html.DisplayNameFor(m => m.Type)<span class="text-danger ms-1" aria-hidden="true">*</span><span class="visually-hidden"> (bắt buộc)</span></label>
+    @if (isHold) { <input type="hidden" name="Type" value="@MeetingType.Offline" /> }
+    <select asp-for="Type" class="form-select" id="meetingType" disabled="@isHold">
+        @foreach (var type in Enum.GetValues<MeetingType>())
+        {
+            <option value="@type" selected="@(Model.Type == type)">@MeetingLabels.Type(type)</option>
+        }
+    </select>
+    <span asp-validation-for="Type" class="text-danger"></span>
+</div>
+<div class="col-12 col-sm-7 col-lg-12 mb-3" data-visible-for="Offline,Hybrid">
+    <label asp-for="RoomId" class="form-label">@Html.DisplayNameFor(m => m.RoomId)<span class="text-danger ms-1" aria-hidden="true">*</span><span class="visually-hidden"> (bắt buộc)</span></label>
+    @if (isHold) { <input type="hidden" name="RoomId" value="@Model.RoomId" /> }
+    <select asp-for="RoomId" class="form-select" id="meetingRoom" disabled="@isHold">
+        <option value="">Chọn phòng họp</option>
+        @foreach (var room in Model.RoomOptions)
+        {
+            <option value="@room.Id" selected="@(Model.RoomId == room.Id)">@room.Name (@room.Capacity chỗ)</option>
+        }
+    </select>
+    <span asp-validation-for="RoomId" class="text-danger"></span>
+</div>
+<div class="col-12 mb-3" data-visible-for="Online,Hybrid">
+    <label asp-for="OnlineLink" class="form-label">@Html.DisplayNameFor(m => m.OnlineLink)<span class="text-danger ms-1" aria-hidden="true">*</span><span class="visually-hidden"> (bắt buộc)</span></label>
+    <input asp-for="OnlineLink" class="form-control" maxlength="500" autocomplete="off" placeholder="https://" />
+    <span asp-validation-for="OnlineLink" class="text-danger"></span>
+</div>
+</div>
+
+<div class="mb-3">
+    <div class="d-flex flex-wrap gap-2">
+        @if (!isHold) { <button type="button" class="btn btn-outline-secondary btn-sm" id="checkMeeting" data-check-url="/ajax/meetings/check">Kiểm tra phòng và lịch</button> }
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="showAvailability" data-availability-url="/ajax/availability">Xem lịch rảnh/bận</button>
+    </div>
+    <div id="checkResult" class="mt-2" aria-live="polite"></div>
+    <div id="availabilityResult" class="mt-2" aria-live="polite"></div>
+</div>
+</section>
+@if (isCreate)
+{
+    <section class="meeting-form-section meeting-order-5 meeting-grow" aria-labelledby="attendeeTableHeading" data-attendee-table data-organizer-id="@Model.OrganizerId" data-organizer-name="@Model.OrganizerName">
+        <h2 id="attendeeTableHeading" class="h6 mb-3">Người tham dự (<span data-attendee-table-count>1</span>)</h2>
+        <div class="attendee-table-scroll">
+            <table class="table table-sm align-middle mb-0 attendee-table">
+                <thead><tr><th scope="col" class="text-center" style="width:2.5rem">STT</th><th scope="col">Họ và tên</th><th scope="col">Vai trò</th><th scope="col" class="text-end"><span class="visually-hidden">Thao tác</span></th></tr></thead>
+                <tbody data-attendee-table-body></tbody>
+            </table>
+        </div>
+        <p class="small text-muted mb-0 mt-2 d-none" data-attendee-table-empty>Chưa thêm người tham dự nào. Gõ tên hoặc chọn theo phòng ban ở bên trái.</p>
+    </section>
+}
+</div>
+</div>
 <div class="meeting-form-actions d-flex flex-column flex-sm-row gap-2">
     @if (isCreate)
     {
-        <button type="submit" name="SubmitAction" value="send" class="btn btn-primary">Gửi lời mời</button>
-        <button type="submit" name="SubmitAction" value="draft" class="btn btn-outline-secondary">Lưu nháp</button>
-        <a class="btn btn-outline-secondary" asp-action="Index">Hủy</a>
+        <button type="submit" name="SubmitAction" value="send" class="btn btn-primary">@(isHold ? "Tạo cuộc họp và gửi lời mời" : "Gửi lời mời")</button>
+        @if (!isHold)
+        {
+            <button type="submit" name="SubmitAction" value="draft" class="btn btn-outline-secondary">Lưu nháp</button>
+            <a class="btn btn-outline-secondary" asp-action="Index">Hủy</a>
+        }
     }
     else
     {

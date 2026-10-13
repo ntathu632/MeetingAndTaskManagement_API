@@ -6,6 +6,12 @@ namespace MeetingAndTaskManagement_Web.Models.Meetings
     public static class MeetingLabels
     {
         // Dòng mô tả một cảnh báo mềm (BR-MTG-04)
+        // Lý do bị chặn khi có người đang bận (BR-MTG-04a): "A (09:00 đến 10:30 ...); B (...)"
+        public static string BusyPeople(IEnumerable<MeetingAndTaskManagement_Contracts.DTO.Meetings.MeetingWarningDTO> warnings)
+        {
+            return string.Join("; ", warnings.Select(Warning));
+        }
+
         public static string Warning(MeetingAndTaskManagement_Contracts.DTO.Meetings.MeetingWarningDTO warning)
         {
             if (warning.Code == MeetingAndTaskManagement_Contracts.DTO.Meetings.MeetingWarningCodes.ParticipantBusy)
