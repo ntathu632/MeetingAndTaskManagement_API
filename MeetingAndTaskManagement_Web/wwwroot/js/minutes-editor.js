@@ -5,6 +5,8 @@
         return;
     }
 
+    var contentField = document.getElementById('minutesContent');
+    var savedContent = contentField.value;
     tinymce.init({
         selector: '#minutesContent',
         license_key: 'gpl',
@@ -25,7 +27,10 @@
         target_list: false,
         link_title: false,
         valid_elements: 'p,br,strong/b,em/i,u,s/strike,ul,ol,li,h3,h4,blockquote,a[href],table,thead,tbody,tr,th,td',
-        paste_data_images: false
+        paste_data_images: false,
+        setup: function (editor) {
+            editor.on('init', function () { editor.setContent(savedContent); });
+        }
     });
 
     // Đảm bảo nội dung trình soạn được ghi vào textarea trước khi gửi

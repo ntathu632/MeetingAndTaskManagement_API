@@ -163,18 +163,9 @@ else
 @section Scripts {
     <script>
         (function () {
-            var key = 'meeting-response-scroll:' + location.pathname + location.search;
-            var saved = sessionStorage.getItem(key);
-            if (saved !== null) {
-                sessionStorage.removeItem(key);
-                requestAnimationFrame(function () { window.scrollTo(0, Number(saved)); });
-            }
             document.querySelectorAll('[data-meeting-response]').forEach(function (form) {
                 form.querySelector('select[name="response"]').addEventListener('change', function () {
                     form.requestSubmit();
-                });
-                form.addEventListener('submit', function () {
-                    sessionStorage.setItem(key, String(window.scrollY));
                 });
             });
         })();

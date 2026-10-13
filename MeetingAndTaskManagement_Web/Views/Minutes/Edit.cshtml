@@ -32,6 +32,7 @@
 
     <div class="d-flex flex-column flex-sm-row gap-2">
         <button type="submit" class="btn btn-primary">Lưu biên bản</button>
+        <a class="btn btn-outline-secondary" asp-action="Pdf" asp-route-meetingId="@Model.MeetingId"><i class="fas fa-file-pdf me-1" aria-hidden="true"></i>Xuất PDF</a>
         <a class="btn btn-outline-secondary" asp-controller="Meetings" asp-action="Details" asp-route-id="@Model.MeetingId">Quay lại cuộc họp</a>
     </div>
 </form>

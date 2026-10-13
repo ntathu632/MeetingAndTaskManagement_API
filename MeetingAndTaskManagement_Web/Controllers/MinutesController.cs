@@ -85,7 +85,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
                         await _apiClient.PutAsync<MinutesDTO>($"meetings/{meetingId}/minutes", request, model.ETag);
                     }
                     TempData[AccountController.SuccessMessageKey] = "Đã lưu biên bản";
-                    return RedirectToAction("Details", "Meetings", new { id = meetingId });
+                    return RedirectToAction(nameof(Edit), new { meetingId });
                 }
                 catch (ApiException exception) when (exception.Code == ErrorCodes.ConcurrencyConflict)
                 {

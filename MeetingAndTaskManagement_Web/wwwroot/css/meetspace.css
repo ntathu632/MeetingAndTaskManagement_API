@@ -1299,6 +1299,7 @@ input::-ms-reveal, input::-ms-clear { display: none; width: 0; height: 0; }
 .notification-open { flex: 1; min-width: 0; border: 0; padding: 0; background: transparent; color: inherit; }
 .notification-read { flex: 0 0 auto; align-self: center; display: inline-flex; align-items: center; justify-content: center; width: 1.8rem; height: 1.8rem; padding: 0; border-radius: .5rem; border: 1px solid var(--ms-dusty-blue); background-color: var(--ms-surface); color: var(--ms-primary); font-size: .85rem; }
 .notification-read:hover, .notification-read:focus-visible { background-color: var(--ms-soft-blue); border-color: var(--ms-primary); color: var(--ms-primary); }
+.ms-success-toast { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: max-content; z-index: 1090; display: flex; align-items: center; gap: .65rem; max-width: min(24rem, calc(100vw - 2rem)); padding: .8rem 1rem; border: 1px solid var(--ms-sage); border-radius: var(--ms-radius-sm); background: var(--ms-surface); color: var(--ms-navy); box-shadow: var(--ms-shadow); pointer-events: none; }
 .notification-row.notification-unread::after { display: none; }
 .list-group-item.notification-unread { position: relative; background-color: var(--ms-soft-blue); border-left: 3px solid var(--ms-dusty-blue); padding-right: 1.5rem; }
 .list-group-item.notification-unread::after { content: ''; position: absolute; right: .65rem; top: 1rem; width: .4rem; height: .4rem; border-radius: 50%; background-color: var(--ms-primary); }

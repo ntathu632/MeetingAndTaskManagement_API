@@ -15,6 +15,6 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Models
         [Required(ErrorMessage = "Vui lòng chọn màu")]
         [RegularExpression("^#[0-9A-Fa-f]{6}$", ErrorMessage = "Màu phải có dạng #RRGGBB")]
         [Display(Name = "Màu")]
-        public string Color { get; set; } = "#0D6EFD";
+        public string Color { get; set; } = "#7198B8";
     }
 }

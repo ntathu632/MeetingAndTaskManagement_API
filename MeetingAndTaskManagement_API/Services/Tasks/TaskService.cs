@@ -753,7 +753,7 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
             return names.Count == 0 ? null : string.Join(", ", names);
         }
 
-        private static LabelDTO ToLabelDTO(Label label) => new() { Id = label.Id, Name = label.Name, Color = label.Color };
+        private static LabelDTO ToLabelDTO(Label label) => new() { Id = label.Id, Name = label.Name, Color = MeetingAndTaskManagement_API.Services.Labels.LabelColors.Normalize(label.Color) };
 
         private static TaskWatcherDTO ToWatcherDTO(TaskWatcher watcher)
         {

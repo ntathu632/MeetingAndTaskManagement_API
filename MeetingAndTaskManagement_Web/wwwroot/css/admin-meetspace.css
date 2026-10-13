@@ -111,6 +111,9 @@ label, .col-form-label { font-weight: 500; color: var(--ms-navy); }
 /* ---------- Thanh bên (kiểu SB Admin 2, màu kem và xanh bụi) ---------- */
 .sidebar { background-color: var(--ms-surface); border-right: 1px solid var(--ms-line); }
 .sidebar .sidebar-brand { color: var(--ms-brown); height: 4.5rem; text-decoration: none; }
+.admin-brand { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; }
+.admin-brand-logo { display: block; width: 11.5rem; max-width: 100%; height: auto; }
+.sidebar.toggled .admin-brand-logo { width: 5rem; }
 .sidebar .sidebar-brand-text { font-family: var(--ms-font-head); font-weight: 800; font-size: 1.15rem; color: var(--ms-brown); text-transform: none; letter-spacing: 0; }
 .sidebar .sidebar-brand-text small { display: block; font-family: var(--ms-font-body); font-weight: 500; font-size: 0.7rem; color: var(--ms-muted); letter-spacing: 0.06em; text-transform: uppercase; }
 .sidebar hr.sidebar-divider { border-top: 1px solid var(--ms-line); }
@@ -215,6 +218,12 @@ input[type="date"].form-control { min-width: 10.5rem; }
 
 /* ---------- Nhãn công việc ---------- */
 .label-chip { color: #fff; font-size: 0.85rem; padding: 0.4em 0.8em; border-radius: 999px; }
+.label-chip[style*="#D6AC76"],
+.label-chip[style*="#7198B8"],
+.label-chip[style*="#90A991"],
+.label-chip[style*="#DCE8F2"],
+.label-chip[style*="#EDE2D3"],
+.label-chip[style*="#FBF7F0"] { color: #35495B; }
 .label-swatch { display: inline-block; width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 2px solid var(--ms-surface); box-shadow: 0 0 0 1px var(--ms-line); vertical-align: middle; }
 .label-swatch-btn { padding: 0; cursor: pointer; }
 .label-swatch-btn:hover { box-shadow: 0 0 0 2px var(--ms-primary); }

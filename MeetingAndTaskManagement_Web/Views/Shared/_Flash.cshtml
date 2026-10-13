@@ -2,7 +2,7 @@
 @* Thông báo một lần sau thao tác (TempData): thành công hoặc lỗi nghiệp vụ *@
 @if (TempData[AccountController.SuccessMessageKey] is string successMessage)
 {
-    <div class="alert alert-success" role="status">@successMessage</div>
+    <div class="ms-success-toast" role="status" data-success-toast><i class="fas fa-check" aria-hidden="true"></i><span>@successMessage</span></div>
 }
 @if (TempData[AccountController.ErrorMessageKey] is string errorMessage)
 {

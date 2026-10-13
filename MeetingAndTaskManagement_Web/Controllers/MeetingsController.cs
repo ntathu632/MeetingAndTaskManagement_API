@@ -473,9 +473,22 @@ namespace MeetingAndTaskManagement_Web.Controllers
         // FR-MTG-13: điểm danh khi Đang họp
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public Task<IActionResult> SaveAttendance(int id, List<AttendanceItemDTO> items) =>
-            RunAsync(id, () => _apiClient.PutAsync<List<MeetingParticipantDTO>>($"meetings/{id}/attendance", new UpdateAttendanceRequestDTO { Items = items }),
-                "Đã lưu điểm danh");
+        public async Task<IActionResult> SaveAttendance(int id, List<AttendanceItemDTO> items)
+        {
+            if (Request.Headers["X-Requested-With"] != "XMLHttpRequest")
+            {
+                return await RunAsync(id, () => _apiClient.PutAsync<List<MeetingParticipantDTO>>($"meetings/{id}/attendance", new UpdateAttendanceRequestDTO { Items = items }), "Đã lưu điểm danh");
+            }
+            try
+            {
+                await _apiClient.PutAsync<List<MeetingParticipantDTO>>($"meetings/{id}/attendance", new UpdateAttendanceRequestDTO { Items = items });
+                return Json(new { message = "Đã lưu điểm danh" });
+            }
+            catch (ApiException exception)
+            {
+                return StatusCode(exception.Status, new { message = exception.Problem.Detail ?? exception.Problem.Title ?? "Không lưu được điểm danh. Vui lòng thử lại." });
+            }
+        }
 
         // FR-MTG-20: agenda
         [HttpPost]

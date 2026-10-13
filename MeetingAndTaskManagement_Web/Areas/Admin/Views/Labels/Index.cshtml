@@ -32,7 +32,7 @@ else
                     {
                         <tr>
                             <td><span class="badge label-chip" style="background-color:@item.Color">@item.Name</span></td>
-                            <td class="small"><span class="label-swatch mr-2" style="background-color:@item.Color"></span><code>@item.Color</code></td>
+                            <td class="small"><span class="label-swatch mr-2" style="background-color:@item.Color"></span><code class="text-muted">@item.Color</code></td>
                             <td class="text-right text-nowrap">
                                 <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@item.Id" title="Sửa"><i class="fas fa-pen"></i></a>
                                 <a class="btn btn-outline-danger btn-sm" asp-action="ConfirmDelete" asp-route-id="@item.Id" title="Xóa"><i class="fas fa-trash"></i></a>

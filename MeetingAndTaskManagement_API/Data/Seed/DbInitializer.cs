@@ -438,10 +438,10 @@ namespace MeetingAndTaskManagement_API.Data.Seed
 
             var labels = new[]
             {
-                new Label { Name = "Gấp", Color = "#DC3545", CreatedBy = adminId },
-                new Label { Name = "Giao diện", Color = "#0D6EFD", CreatedBy = adminId },
-                new Label { Name = "Máy chủ", Color = "#6F42C1", CreatedBy = adminId },
-                new Label { Name = "Khách hàng", Color = "#198754", CreatedBy = adminId }
+                new Label { Name = "Gấp", Color = "#D6AC76", CreatedBy = adminId },
+                new Label { Name = "Giao diện", Color = "#7198B8", CreatedBy = adminId },
+                new Label { Name = "Máy chủ", Color = "#79573F", CreatedBy = adminId },
+                new Label { Name = "Khách hàng", Color = "#90A991", CreatedBy = adminId }
             };
             context.Labels.AddRange(labels);
             await context.SaveChangesAsync();

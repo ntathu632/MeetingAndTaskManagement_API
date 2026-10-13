@@ -81,7 +81,7 @@
         </div>
     }
 
-    <footer class="border-top footer text-muted">
+    <footer class="border-top footer text-muted text-center">
         <div class="container">
             &copy; 2026 - MeetSpace
         </div>
@@ -100,6 +100,8 @@
         <script src="~/js/hold-widget.js" asp-append-version="true"></script>
         <script src="~/js/start-widget.js" asp-append-version="true"></script>
     }
-    @await RenderSectionAsync("Scripts", required: false)
+    <div id="pageScripts">
+        @await RenderSectionAsync("Scripts", required: false)
+    </div>
 </body>
 </html>

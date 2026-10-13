@@ -73,11 +73,11 @@ namespace MeetingAndTaskManagement_API.Services.Labels
             }
         }
 
-        private static string NormalizeColor(string color) => color.ToUpperInvariant();
+        private static string NormalizeColor(string color) => LabelColors.Normalize(color);
 
         private static LabelDTO ToDTO(Label label)
         {
-            return new LabelDTO { Id = label.Id, Name = label.Name, Color = label.Color };
+            return new LabelDTO { Id = label.Id, Name = label.Name, Color = LabelColors.Normalize(label.Color) };
         }
     }
 }
