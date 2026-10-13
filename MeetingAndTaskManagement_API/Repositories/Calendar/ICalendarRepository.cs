@@ -4,7 +4,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Calendar
 {
     public interface ICalendarRepository
     {
-        // FR-CAL-01: cuộc họp Scheduled / InProgress / Closed mà người dùng tham dự với phản hồi ≠ Declined,
+        // Cuộc họp trên lịch của một người (FR-CAL-01): Scheduled / InProgress / Closed mà họ tham dự với phản hồi ≠ Declined,
         // và cuộc họp Nháp của người tổ chức / chủ trì / thư ký, giao với [fromUtc, toUtc). Kèm phòng và dòng tham dự của chính người dùng
         Task<List<Meeting>> GetMeetingsAsync(int userId, DateTime fromUtc, DateTime toUtc);
 

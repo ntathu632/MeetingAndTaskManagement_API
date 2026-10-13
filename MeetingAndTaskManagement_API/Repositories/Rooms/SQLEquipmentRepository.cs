@@ -13,6 +13,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Rooms
             _dbContext = dbContext;
         }
 
+        // Danh sách thiết bị theo tên. includeInactive = false thì ẩn thiết bị đã ngừng dùng.
         public Task<List<Equipment>> GetAllAsync(bool includeInactive)
         {
             return _dbContext.Equipment.AsNoTracking()
@@ -31,6 +32,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Rooms
             return _dbContext.Equipment.FirstOrDefaultAsync(e => e.Id == id);
         }
 
+        // Tên thiết bị đã tồn tại chưa (bỏ qua chính nó khi sửa).
         public Task<bool> NameExistsAsync(string name, int? excludeId)
         {
             return _dbContext.Equipment.AnyAsync(e => e.Name == name && (excludeId == null || e.Id != excludeId));

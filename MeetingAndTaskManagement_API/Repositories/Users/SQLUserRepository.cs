@@ -14,6 +14,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Users
             _dbContext = dbContext;
         }
 
+        // Tìm người dùng (kèm vai trò) theo từ khóa, phòng ban, vai trò, trạng thái; sắp xếp và phân trang.
         public async Task<(List<UserWithRole> Items, int TotalItems)> SearchAsync(UserSearchCriteria criteria)
         {
             var query = QueryWithRole();
@@ -79,6 +80,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Users
                 .ToListAsync();
         }
 
+        // Nối bảng người dùng với bảng vai trò của Identity (UserRoles, Roles) vì vai trò không nằm trong AppUser. Mỗi người đúng một vai trò nên không bị nhân dòng.
         private IQueryable<UserRow> QueryWithRole()
         {
             return from user in _dbContext.Users.AsNoTracking().Include(u => u.Department)
@@ -87,6 +89,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Users
                    select new UserRow { User = user, Role = role.Name };
         }
 
+        // Dòng tạm gom người dùng và tên vai trò sau khi JOIN.
         private class UserRow
         {
             public AppUser User { get; set; } = null!;

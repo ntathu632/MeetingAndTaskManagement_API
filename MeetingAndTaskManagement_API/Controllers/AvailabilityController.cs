@@ -18,6 +18,7 @@ namespace MeetingAndTaskManagement_API.Controllers
             _availabilityService = availabilityService;
         }
 
+        // Xem lịch rảnh/bận của nhiều người trong một khoảng thời gian, dùng cho màn hình chọn giờ họp.
         [HttpGet]
         public async Task<ActionResult<List<UserAvailabilityDTO>>> Get([FromQuery] AvailabilityQueryDTO query)
         {

@@ -8,6 +8,7 @@ namespace MeetingAndTaskManagement_API.Repositories.System
         Task<List<SystemSetting>> GetAllAsync();
         // Có theo dõi thay đổi
         Task<List<SystemSetting>> GetAllTrackedAsync();
+        // Thêm khóa cấu hình mới khi chưa có trong bảng
         void Add(SystemSetting setting);
         Task SaveChangesAsync();
     }

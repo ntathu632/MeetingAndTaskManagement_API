@@ -35,6 +35,7 @@ namespace MeetingAndTaskManagement_API.Repositories.System
 
         // Kèm người thực hiện; mới nhất trước
         Task<(List<ActivityLog> Items, int TotalItems)> SearchAsync(ActivityLogSearchCriteria criteria);
+        // Thêm nhật ký hoạt động, ghi xuống DB ở SaveChangesAsync
         void Add(ActivityLog log);
         Task SaveChangesAsync();
     }

@@ -14,6 +14,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Rooms
             _dbContext = dbContext;
         }
 
+        // Danh sách phòng có lọc theo từ khóa, trạng thái, sức chứa tối thiểu, địa điểm, thiết bị; có phân trang.
         public async Task<(List<Room> Items, int TotalItems)> SearchAsync(RoomSearchCriteria criteria)
         {
             var query = _dbContext.Rooms.AsNoTracking();
@@ -65,6 +66,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Rooms
                 .FirstOrDefaultAsync(r => r.Id == id);
         }
 
+        // Phòng có theo dõi thay đổi, dùng khi sửa (kèm danh sách thiết bị của phòng).
         public Task<Room?> GetTrackedByIdAsync(int id)
         {
             return _dbContext.Rooms
@@ -77,11 +79,13 @@ namespace MeetingAndTaskManagement_API.Repositories.Rooms
             return _dbContext.Rooms.AnyAsync(r => r.Name == name && (excludeId == null || r.Id != excludeId));
         }
 
+        // Còn cuộc họp tương lai đang dùng phòng này không. Có thì không cho ngừng hoạt động.
         public Task<bool> HasFutureScheduledMeetingsAsync(int roomId, DateTime nowUtc)
         {
             return _dbContext.Meetings.AnyAsync(m => m.RoomId == roomId && m.Status == MeetingStatus.Scheduled && m.StartTime > nowUtc);
         }
 
+        // Phòng từng được dùng cho cuộc họp nào chưa. Có rồi thì không cho xóa, chỉ cho ngừng dùng.
         public Task<bool> HasAnyMeetingAsync(int roomId)
         {
             return _dbContext.Meetings.AnyAsync(m => m.RoomId == roomId);
@@ -92,8 +96,10 @@ namespace MeetingAndTaskManagement_API.Repositories.Rooms
             return _dbContext.Equipment.AsNoTracking().Where(e => ids.Contains(e.Id)).ToListAsync();
         }
 
+        // Các trạng thái đang chiếm phòng (Nháp và Đã hủy thì không).
         private static readonly MeetingStatus[] RoomHoldingStatuses = { MeetingStatus.Scheduled, MeetingStatus.InProgress, MeetingStatus.Closed };
 
+        // Các cuộc họp chiếm phòng và giao với khoảng ngày cần xem, theo thứ tự thời gian.
         public Task<List<Meeting>> GetScheduleAsync(int roomId, DateTime fromUtc, DateTime toUtc)
         {
             return _dbContext.Meetings.AsNoTracking()
@@ -104,6 +110,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Rooms
                 .ToListAsync();
         }
 
+        // Tìm phòng trống: phòng đang hoạt động, không có cuộc họp nào chiếm trong khung giờ, rồi lọc thêm sức chứa, địa điểm, thiết bị. Phòng nhỏ nhất đủ dùng xếp trước.
         public async Task<(List<Room> Items, int TotalItems)> SearchAvailableAsync(DateTime startUtc, DateTime endUtc, int? minCapacity, List<int> equipmentIds, int page, int pageSize, string? location = null)
         {
             var query = _dbContext.Rooms.AsNoTracking()

@@ -20,6 +20,8 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
             _dbContext = dbContext;
         }
 
+        // Danh sách cuộc họp cho các tab ở trang Cuộc họp. Mỗi tab (Scope) là một điều kiện Where khác nhau trên cùng một query,
+        // sau đó mới cộng thêm bộ lọc ngày, trạng thái, từ khóa, rồi đếm tổng và cắt trang. Chỉ Select các cột cần hiển thị cho nhẹ.
         public async Task<(List<MeetingListRow> Items, int TotalItems)> SearchAsync(MeetingSearchCriteria criteria)
         {
             var userId = criteria.UserId;
@@ -90,6 +92,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
 
             var totalItems = await query.CountAsync();
 
+            // Sắp xếp theo tiêu đề hoặc giờ bắt đầu. ThenBy Id ở dưới để thứ tự ổn định khi trùng giá trị, tránh nhảy dòng giữa các trang.
             var ordered = (criteria.SortBy, criteria.Descending) switch
             {
                 (MeetingSortField.Title, true) => query.OrderByDescending(m => m.Title),
@@ -121,6 +124,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
             return (items, totalItems);
         }
 
+        // Lấy một cuộc họp đầy đủ để hiển thị (không theo dõi thay đổi). AsSplitQuery tách thành nhiều câu SQL nhỏ thay vì một câu JOIN rất lớn, tránh nhân dòng khi Include nhiều tập con.
         public Task<Meeting?> GetByIdAsync(int id)
         {
             return _dbContext.Meetings.AsNoTracking()
@@ -135,6 +139,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
                 .FirstOrDefaultAsync(m => m.Id == id);
         }
 
+        // Lấy cuộc họp để sửa: có theo dõi thay đổi, chỉ kèm người tham dự và agenda.
         public Task<Meeting?> GetTrackedByIdAsync(int id)
         {
             return _dbContext.Meetings
@@ -143,6 +148,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
                 .FirstOrDefaultAsync(m => m.Id == id);
         }
 
+        // Phòng kèm danh sách thiết bị.
         public Task<Room?> GetRoomAsync(int roomId)
         {
             return _dbContext.Rooms.AsNoTracking().Include(r => r.RoomEquipments).ThenInclude(re => re.Equipment)
@@ -169,6 +175,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
             return _dbContext.Departments.AsNoTracking().Where(d => ids.Contains(d.Id)).Select(d => d.Id).ToListAsync();
         }
 
+        // Id các thành viên đang hoạt động của phòng ban (khi mời cả phòng ban).
         public Task<List<int>> GetActiveDepartmentMemberIdsAsync(IReadOnlyCollection<int> departmentIds)
         {
             return _dbContext.Users.AsNoTracking()
@@ -177,6 +184,8 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
                 .ToListAsync();
         }
 
+        // Phòng đã có cuộc họp khác chiếm trong khoảng này chưa. Hai khoảng giao nhau khi bắt đầu của khoảng này < kết thúc của khoảng kia và ngược lại,
+        // nên hai cuộc họp nối tiếp (kết thúc 09:00, bắt đầu 09:00) không bị coi là trùng.
         public Task<bool> HasRoomConflictAsync(int roomId, DateTime start, DateTime end, int? excludeMeetingId = null)
         {
             return _dbContext.Meetings.AsNoTracking().AnyAsync(m =>
@@ -187,6 +196,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
                 && start < m.EndTime);
         }
 
+        // Giống hàm trên nhưng bỏ qua nhiều cuộc họp cùng lúc, dùng khi sửa cả một chuỗi họp lặp.
         public Task<bool> HasRoomConflictAsync(int roomId, DateTime start, DateTime end, IReadOnlyCollection<int> excludeMeetingIds)
         {
             return _dbContext.Meetings.AsNoTracking().AnyAsync(m =>
@@ -197,6 +207,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
                 && start < m.EndTime);
         }
 
+        // Mọi buổi của một chuỗi họp lặp, theo thứ tự thời gian, có theo dõi thay đổi.
         public Task<List<Meeting>> GetTrackedSeriesMeetingsAsync(int seriesId)
         {
             return _dbContext.Meetings
@@ -209,6 +220,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
                 .ToListAsync();
         }
 
+        // Lượt giữ phòng còn hạn của một người: lượt đặt phòng, còn Đã lên lịch và HoldExpiresAt chưa tới. Lấy lượt sắp hết hạn nhất.
         public Task<Meeting?> GetActiveHoldAsync(int organizerId, DateTime nowUtc)
         {
             return _dbContext.Meetings.AsNoTracking()
@@ -219,6 +231,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
                 .FirstOrDefaultAsync();
         }
 
+        // Cuộc họp bắt đầu trong khoảng [fromUtc, toUtc] mà người này tham dự (không tính người đã từ chối) hoặc là người tổ chức/chủ trì/thư ký. Dùng cho thẻ nhắc nổi.
         public Task<List<Meeting>> GetStartRemindersAsync(int userId, DateTime fromUtc, DateTime toUtc)
         {
             return _dbContext.Meetings.AsNoTracking()
@@ -231,6 +244,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
                 .ToListAsync();
         }
 
+        // Cuộc họp vẫn Đã lên lịch dù đã quá giờ bắt đầu một khoảng. Worker dùng danh sách này để tự hủy vì chủ trì vắng mặt.
         public Task<List<Meeting>> GetNoShowMeetingsAsync(DateTime startedBeforeUtc, DateTime notBeforeUtc)
         {
             return _dbContext.Meetings
@@ -250,6 +264,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
                 .ToListAsync();
         }
 
+        // Hủy hàng loạt các lượt giữ phòng quá hạn bằng một câu UPDATE duy nhất (ExecuteUpdate), không cần nạp từng bản ghi lên bộ nhớ.
         public Task<int> ReleaseExpiredHoldsAsync(DateTime nowUtc)
         {
             return _dbContext.Meetings
@@ -260,6 +275,9 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
                     .SetProperty(m => m.CancelledAt, nowUtc));
         }
 
+        // Tìm những người đang bận ở khung giờ này: đã nhận lời một cuộc họp khác (Đã lên lịch hoặc Đang họp) giao với khung giờ.
+        // includePending = true thì tính cả người chưa trả lời, chỉ dùng để cảnh báo. Lượt đặt phòng thuần túy không tính là bận.
+        // Mỗi người có thể trùng nhiều cuộc họp, nên gom theo người và chỉ lấy cuộc họp bắt đầu sớm nhất để hiển thị.
         public async Task<List<BusyParticipant>> FindBusyParticipantsAsync(IReadOnlyCollection<int> userIds, DateTime start, DateTime end, int? excludeMeetingId, bool includePending = false)
         {
             if (userIds.Count == 0)
@@ -286,6 +304,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
                 .ToList();
         }
 
+        // Gợi ý phòng trống thay thế: đang hoạt động, đủ chỗ, không có cuộc họp nào chiếm trong khung giờ. Phòng nhỏ nhất đủ dùng xếp trước để khỏi lãng phí phòng lớn.
         public Task<List<Room>> FindAvailableRoomsAsync(DateTime start, DateTime end, int minCapacity, int limit)
         {
             return _dbContext.Rooms.AsNoTracking()
@@ -301,6 +320,9 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
                 .ToListAsync();
         }
 
+        // Chạy một đoạn xử lý ghi lịch trong một transaction có khóa, để hai người đặt cùng phòng cùng giờ không thể cùng thấy "còn trống".
+        // Bước 1: xin khóa ứng dụng (sp_getapplock) tên "MeetSpace:MeetingSchedule" ở chế độ Exclusive, chờ tối đa 15 giây. Mọi thao tác ghi lịch xếp hàng ở khóa này.
+        // Bước 2: nếu có phòng thì khóa thêm dòng của phòng đó (UPDLOCK, ROWLOCK). Khóa tự nhả khi commit hoặc rollback transaction.
         public async Task<T> RunWithRoomLockAsync<T>(int? roomId, Func<Task<T>> action)
         {
             await using var transaction = await _dbContext.Database.BeginTransactionAsync();
@@ -320,6 +342,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
             _dbContext.Meetings.Add(meeting);
         }
 
+        // Xóa cuộc họp (chỉ Nháp). Khóa ngoại không tự xóa dây chuyền nên phải xóa người tham dự và agenda trước.
         public void Remove(Meeting meeting)
         {
             _dbContext.MeetingParticipants.RemoveRange(meeting.Participants);
@@ -337,6 +360,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
             _dbContext.MeetingParticipants.Remove(participant);
         }
 
+        // Lưu thay đổi. Nếu RowVersion không khớp (người khác vừa sửa bản ghi này) thì đổi sang ConcurrencyConflictException để Service trả 412.
         public async Task SaveChangesAsync()
         {
             try

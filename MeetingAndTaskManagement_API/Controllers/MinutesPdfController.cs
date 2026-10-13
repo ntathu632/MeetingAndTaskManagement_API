@@ -21,9 +21,11 @@ namespace MeetingAndTaskManagement_API.Controllers
             _pdfService = pdfService;
         }
 
+        // Xuất biên bản ra file PDF cho trình duyệt tải về.
         [HttpGet]
         public async Task<IActionResult> Get(int meetingId)
         {
+            // Lấy id người dùng từ claim "sub" trong JWT, không có thì trả 401.
             var userId = int.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var value)
                 ? value
                 : throw new AppException(ErrorCodes.Unauthorized);

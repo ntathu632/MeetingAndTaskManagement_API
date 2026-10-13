@@ -15,6 +15,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Availability
             _dbContext = dbContext;
         }
 
+        // Các khoảng bận của nhiều người trong khoảng thời gian: cuộc họp Đã lên lịch hoặc Đang họp mà họ chưa từ chối. Chỉ lấy giờ và phản hồi, không lấy tiêu đề để không lộ nội dung.
         public Task<List<AvailabilityRow>> GetRowsAsync(IReadOnlyCollection<int> userIds, DateTime fromUtc, DateTime toUtc)
         {
             return _dbContext.MeetingParticipants.AsNoTracking()

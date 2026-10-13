@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace MeetingAndTaskManagement_API.Controllers
 {
+    // Nhật ký hoạt động của hệ thống, chỉ Admin được xem.
     [ApiController]
     [Route("api/v1/admin/activity-logs")]
     [Authorize(Roles = nameof(Role.Admin))]

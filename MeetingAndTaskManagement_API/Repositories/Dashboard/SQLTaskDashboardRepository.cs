@@ -14,18 +14,21 @@ namespace MeetingAndTaskManagement_API.Repositories.Dashboard
             _dbContext = dbContext;
         }
 
+        // Việc sắp đến hạn của tôi, hạn gần nhất trước, giới hạn số dòng hiển thị nhưng vẫn trả tổng số.
         public async Task<(List<WorkTask> Items, int TotalItems)> GetOpenTasksDueAsync(int userId, DateOnly dueFrom, DateOnly dueTo, int maxItems)
         {
             var query = OpenTasks(userId).Where(t => t.DueDate >= dueFrom && t.DueDate <= dueTo);
             return (await Take(query.OrderBy(t => t.DueDate), maxItems), await query.CountAsync());
         }
 
+        // Việc quá hạn của tôi, quá hạn lâu nhất trước.
         public async Task<(List<WorkTask> Items, int TotalItems)> GetOverdueTasksAsync(int userId, DateOnly today, int maxItems)
         {
             var query = OpenTasks(userId).Where(t => t.DueDate < today);
             return (await Take(query.OrderBy(t => t.DueDate), maxItems), await query.CountAsync());
         }
 
+        // Đếm việc được giao cho tôi theo trạng thái (không tính đã hủy).
         public async Task<Dictionary<WorkTaskStatus, int>> CountTasksByStatusAsync(int userId)
         {
             return await _dbContext.Tasks.AsNoTracking()
@@ -44,6 +47,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Dashboard
                     && t.Status != WorkTaskStatus.Done && t.Status != WorkTaskStatus.Cancelled);
         }
 
+        // Lấy tối đa maxItems dòng đầu, kèm dự án. ThenBy Id để thứ tự ổn định khi trùng hạn chót.
         private static Task<List<WorkTask>> Take(IOrderedQueryable<WorkTask> query, int maxItems)
         {
             return query.ThenBy(t => t.Id).Take(maxItems).Include(t => t.Project).ToListAsync();

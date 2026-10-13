@@ -15,6 +15,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Projects
             _dbContext = dbContext;
         }
 
+        // Danh sách dự án: Admin thấy hết, người khác chỉ thấy dự án mình là thành viên. Lọc theo lưu trữ, trạng thái, tên rồi phân trang kèm số thành viên.
         public async Task<(List<ProjectListRow> Items, int TotalItems)> SearchAsync(ProjectSearchCriteria criteria)
         {
             var query = _dbContext.Projects.AsNoTracking()
@@ -73,6 +74,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Projects
             return _dbContext.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).ToListAsync();
         }
 
+        // Người này còn việc chưa xong trong dự án không. Còn thì không cho bỏ họ khỏi dự án.
         public Task<bool> HasOpenTasksAssignedToAsync(int projectId, int userId)
         {
             return _dbContext.Tasks.AnyAsync(t => t.ProjectId == projectId
@@ -81,6 +83,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Projects
                 && t.Status != WorkTaskStatus.Cancelled);
         }
 
+        // Đếm công việc của dự án theo từng trạng thái bằng GroupBy; trạng thái nào không có việc thì không xuất hiện trong kết quả.
         public async Task<Dictionary<WorkTaskStatus, int>> CountTasksByStatusAsync(int projectId)
         {
             var counts = await _dbContext.Tasks.AsNoTracking()
@@ -101,6 +104,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Projects
             _dbContext.ProjectMembers.Remove(member);
         }
 
+        // Lưu thay đổi. Nếu RowVersion không khớp (người khác vừa sửa bản ghi này) thì đổi sang ConcurrencyConflictException để Service trả 412.
         public async Task SaveChangesAsync()
         {
             try

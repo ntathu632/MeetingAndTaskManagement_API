@@ -6,6 +6,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Dashboard
 {
     public class SQLDashboardRepository : IDashboardRepository
     {
+        // Trạng thái đang chiếm phòng.
         private static readonly MeetingStatus[] HoldingStatuses = { MeetingStatus.Scheduled, MeetingStatus.InProgress, MeetingStatus.Closed };
 
         private readonly AppDbContext _dbContext;
@@ -15,6 +16,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Dashboard
             _dbContext = dbContext;
         }
 
+        // Phòng đang hoạt động kèm tên thiết bị. Lấy ra dạng ẩn danh trước rồi mới dựng DashboardRoomRow vì EF không dựng record có danh sách con trực tiếp trong câu Select.
         public async Task<List<DashboardRoomRow>> GetActiveRoomsAsync()
         {
             var rooms = await _dbContext.Rooms.AsNoTracking()
@@ -25,6 +27,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Dashboard
             return rooms.Select(r => new DashboardRoomRow(r.Id, r.Name, r.Capacity, r.Location, r.ImageFile, r.Equipment)).ToList();
         }
 
+        // Thiết bị đang dùng, cho ô lọc theo thiết bị.
         public async Task<List<(int Id, string Name)>> GetActiveEquipmentAsync()
         {
             var items = await _dbContext.Equipment.AsNoTracking()
@@ -35,6 +38,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Dashboard
             return items.Select(e => (e.Id, e.Name)).ToList();
         }
 
+        // Các lượt đang giữ phòng trong khoảng thời gian, để tính phòng nào trống/bận.
         public Task<List<RoomBookingRow>> GetRoomBookingsAsync(DateTime fromUtc, DateTime toUtc)
         {
             return _dbContext.Meetings.AsNoTracking()
@@ -43,6 +47,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Dashboard
                 .ToListAsync();
         }
 
+        // Cuộc họp của tôi trong khoảng thời gian: cuộc họp thật (không phải đặt phòng thuần) mà tôi chưa từ chối, theo giờ bắt đầu.
         public Task<List<MyMeetingRow>> GetMyMeetingsAsync(int userId, DateTime fromUtc, DateTime toUtc)
         {
             return _dbContext.Meetings.AsNoTracking()

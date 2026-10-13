@@ -21,9 +21,11 @@ namespace MeetingAndTaskManagement_API.Controllers
             _calendarService = calendarService;
         }
 
+        // Trả các sự kiện trong khoảng from..to của người đang đăng nhập (cuộc họp đã nhận lời và hạn công việc).
         [HttpGet]
         public async Task<ActionResult<List<CalendarEventDTO>>> GetEvents([FromQuery] CalendarQueryDTO query)
         {
+            // Lấy id người dùng từ claim "sub" trong JWT, không có thì trả 401.
             var userId = int.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var value)
                 ? value
                 : throw new AppException(ErrorCodes.Unauthorized);

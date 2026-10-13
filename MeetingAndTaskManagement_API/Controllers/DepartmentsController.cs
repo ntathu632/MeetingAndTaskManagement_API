@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace MeetingAndTaskManagement_API.Controllers
 {
+    // Phòng ban. Mọi người xem được, tạo/sửa/xóa chỉ Admin.
     [ApiController]
     [Route("api/v1/departments")]
     [Authorize]
@@ -18,28 +19,28 @@ namespace MeetingAndTaskManagement_API.Controllers
             _departmentService = departmentService;
         }
 
-        // FR-USR-11
+        // Cây phòng ban (phòng cha chứa phòng con). (FR-USR-11)
         [HttpGet]
         public async Task<ActionResult<List<DepartmentTreeNodeDTO>>> GetTree()
         {
             return Ok(await _departmentService.GetTreeAsync());
         }
 
-        // FR-USR-11
+        // Chi tiết một phòng ban. (FR-USR-11)
         [HttpGet("{id:int}")]
         public async Task<ActionResult<DepartmentDTO>> Get(int id)
         {
             return Ok(await _departmentService.GetAsync(id));
         }
 
-        // FR-USR-11
+        // Thành viên của phòng ban. Admin thấy cả người đã vô hiệu, người khác chỉ thấy người đang hoạt động. (FR-USR-11)
         [HttpGet("{id:int}/members")]
         public async Task<ActionResult<List<DepartmentMemberDTO>>> GetMembers(int id)
         {
             return Ok(await _departmentService.GetMembersAsync(id, User.IsInRole(nameof(Role.Admin))));
         }
 
-        // FR-USR-09
+        // Tạo phòng ban mới (Admin). (FR-USR-09)
         [HttpPost]
         [Authorize(Roles = nameof(Role.Admin))]
         public async Task<ActionResult<DepartmentDTO>> Create(SaveDepartmentRequestDTO request)
@@ -48,7 +49,7 @@ namespace MeetingAndTaskManagement_API.Controllers
             return CreatedAtAction(nameof(Get), new { id = department.Id }, department);
         }
 
-        // FR-USR-09
+        // Sửa thông tin phòng ban, kể cả đổi phòng cha và chỉ định trưởng phòng (Admin). (FR-USR-09)
         [HttpPut("{id:int}")]
         [Authorize(Roles = nameof(Role.Admin))]
         public async Task<ActionResult<DepartmentDTO>> Update(int id, SaveDepartmentRequestDTO request)
@@ -56,7 +57,7 @@ namespace MeetingAndTaskManagement_API.Controllers
             return Ok(await _departmentService.UpdateAsync(id, request));
         }
 
-        // FR-USR-10
+        // Xóa phòng ban (Admin). Service từ chối nếu phòng còn người hoặc còn phòng con. (FR-USR-10)
         [HttpDelete("{id:int}")]
         [Authorize(Roles = nameof(Role.Admin))]
         public async Task<IActionResult> Delete(int id)

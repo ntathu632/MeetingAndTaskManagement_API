@@ -7,6 +7,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Calendar
 {
     public class SQLCalendarRepository : ICalendarRepository
     {
+        // Trạng thái hiện trên lịch.
         private static readonly MeetingStatus[] ScheduleStatuses = { MeetingStatus.Scheduled, MeetingStatus.InProgress, MeetingStatus.Closed };
 
         private readonly AppDbContext _dbContext;
@@ -16,6 +17,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Calendar
             _dbContext = dbContext;
         }
 
+        // Cuộc họp trên lịch của tôi: giao với khoảng thời gian và tôi đã nhận lời. Include có Where để chỉ nạp dòng tham dự của chính tôi, không nạp cả danh sách.
         public Task<List<Meeting>> GetMeetingsAsync(int userId, DateTime fromUtc, DateTime toUtc)
         {
             return _dbContext.Meetings.AsNoTracking()
@@ -28,6 +30,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Calendar
                 .ToListAsync();
         }
 
+        // Việc được giao cho tôi có hạn chót trong khoảng ngày, chưa xong, hiển thị như sự kiện cả ngày.
         public Task<List<WorkTask>> GetTasksDueAsync(int userId, DateOnly fromDate, DateOnly toDate)
         {
             return _dbContext.Tasks.AsNoTracking()

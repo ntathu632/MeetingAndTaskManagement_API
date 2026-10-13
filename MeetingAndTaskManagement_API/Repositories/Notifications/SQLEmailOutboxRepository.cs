@@ -14,6 +14,8 @@ namespace MeetingAndTaskManagement_API.Repositories.Notifications
             _dbContext = dbContext;
         }
 
+        // Lấy các email đến hạn gửi và "thuê" chúng: đẩy NextAttemptAt ra xa thêm một khoảng lease.
+        // Làm vậy để hai lượt chạy worker chồng nhau (hoặc hai máy chủ) không gửi trùng một email. Lượt nào làm hỏng giữa chừng thì email tự đến hạn lại sau lease.
         public async Task<List<EmailOutbox>> ClaimDueAsync(DateTime nowUtc, TimeSpan lease, int batchSize)
         {
             var candidateIds = await _dbContext.EmailOutbox.AsNoTracking()
@@ -40,12 +42,14 @@ namespace MeetingAndTaskManagement_API.Repositories.Notifications
             return await _dbContext.EmailOutbox.AsNoTracking().Where(e => claimed.Contains(e.Id)).OrderBy(e => e.Id).ToListAsync();
         }
 
+        // Xếp một email vào hàng đợi và lưu ngay.
         public Task AddAsync(EmailOutbox email)
         {
             _dbContext.EmailOutbox.Add(email);
             return _dbContext.SaveChangesAsync();
         }
 
+        // Ghi kết quả một lần gửi: trạng thái mới, số lần đã thử, lần thử kế tiếp và lỗi (nếu có). Chỉ cập nhật đúng dòng bằng ExecuteUpdate.
         public Task UpdateAfterAttemptAsync(int id, EmailOutboxStatus status, int attempts, DateTime nextAttemptAt, string? lastError)
         {
             return _dbContext.EmailOutbox

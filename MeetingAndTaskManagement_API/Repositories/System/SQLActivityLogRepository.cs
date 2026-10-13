@@ -14,6 +14,7 @@ namespace MeetingAndTaskManagement_API.Repositories.System
             _dbContext = dbContext;
         }
 
+        // Tìm nhật ký hoạt động theo người, phòng ban, từ khóa, loại thao tác, can thiệp của Admin và khoảng thời gian; mới nhất trước, có phân trang.
         public async Task<(List<ActivityLog> Items, int TotalItems)> SearchAsync(ActivityLogSearchCriteria criteria)
         {
             var query = _dbContext.ActivityLogs.AsNoTracking().AsQueryable();
@@ -63,6 +64,8 @@ namespace MeetingAndTaskManagement_API.Repositories.System
             return (items, totalItems);
         }
 
+        // Mỗi người một dòng: tổng số thao tác, thao tác gần nhất và thời điểm. Tính bằng các truy vấn con trong cùng câu Select.
+        // Người hoạt động gần nhất xếp trước; người chưa có hoạt động nào xếp cuối (LastActionAt null).
         public async Task<(List<UserActivitySummary> Items, int TotalItems)> GetUserSummariesAsync(int page, int pageSize)
         {
             var users = _dbContext.Users.AsNoTracking().Where(u => !u.IsAnonymized);
@@ -88,6 +91,7 @@ namespace MeetingAndTaskManagement_API.Repositories.System
             return (rows.Select(r => new UserActivitySummary(r.User, r.DepartmentName, r.TotalActions, r.LastAction, r.LastActionAt)).ToList(), totalItems);
         }
 
+        // Số thao tác từng ngày, dùng cho biểu đồ. Nhóm theo ngày giờ Việt Nam nên cộng 7 giờ vào giờ UTC trước khi lấy phần ngày.
         public async Task<List<ActivityDailyCount>> GetDailyCountsAsync(DateTime fromUtc, DateTime toUtc)
         {
             return await _dbContext.ActivityLogs.AsNoTracking()

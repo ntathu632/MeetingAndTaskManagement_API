@@ -20,6 +20,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Users
             return _dbContext.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id);
         }
 
+        // Công việc chưa xong mà người này là người nhận hoặc người giao, để chuyển sang người khác.
         public Task<List<WorkTask>> GetOpenTasksAsync(int userId)
         {
             return _dbContext.Tasks
@@ -30,6 +31,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Users
                 .ToListAsync();
         }
 
+        // Cuộc họp Nháp hoặc Đã lên lịch do người này tổ chức, để chuyển giao quyền tổ chức.
         public Task<List<Meeting>> GetOpenMeetingsAsync(int userId)
         {
             return _dbContext.Meetings
@@ -57,6 +59,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Users
             _dbContext.TaskHistories.Add(history);
         }
 
+        // Lưu thay đổi. Nếu RowVersion không khớp (người khác vừa sửa bản ghi này) thì đổi sang ConcurrencyConflictException để Service trả 412.
         public async Task SaveChangesAsync()
         {
             try

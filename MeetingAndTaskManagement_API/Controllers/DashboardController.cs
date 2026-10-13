@@ -21,9 +21,11 @@ namespace MeetingAndTaskManagement_API.Controllers
             _dashboardService = dashboardService;
         }
 
+        // Số liệu trang tổng quan của người đang đăng nhập.
         [HttpGet]
         public async Task<ActionResult<DashboardDTO>> Get()
         {
+            // Lấy id người dùng từ claim "sub" trong JWT, không có thì trả 401.
             var userId = int.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var value)
                 ? value
                 : throw new AppException(ErrorCodes.Unauthorized);

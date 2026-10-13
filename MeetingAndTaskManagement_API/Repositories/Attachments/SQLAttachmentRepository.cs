@@ -14,6 +14,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Attachments
             _dbContext = dbContext;
         }
 
+        // Tệp đính kèm của một đối tượng (cuộc họp hoặc công việc), mới nhất trước, kèm người tải lên.
         public Task<List<Attachment>> ListAsync(AttachmentEntityType entityType, int entityId)
         {
             return _dbContext.Attachments.AsNoTracking()
@@ -24,6 +25,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Attachments
                 .ToListAsync();
         }
 
+        // Số tệp hiện có, để kiểm tra giới hạn số tệp mỗi mục.
         public Task<int> CountAsync(AttachmentEntityType entityType, int entityId)
         {
             return _dbContext.Attachments.CountAsync(a => a.EntityType == entityType && a.EntityId == entityId);

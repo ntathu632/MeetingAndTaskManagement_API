@@ -22,6 +22,7 @@ namespace MeetingAndTaskManagement_API.Controllers
             _minutesService = minutesService;
         }
 
+        // Xem biên bản của cuộc họp, kèm ETag trong header để lần lưu sau gửi lại.
         [HttpGet]
         public async Task<ActionResult<MinutesDTO>> Get(int meetingId)
         {
@@ -31,6 +32,7 @@ namespace MeetingAndTaskManagement_API.Controllers
         }
 
         // Đã có biên bản: bắt buộc If-Match (không khớp → 412). Chưa có: bắt buộc If-None-Match: * (SRS 8.1, 9.1); thiếu cả hai → 428
+        // Lưu biên bản (tạo mới hoặc sửa). Có sẵn rồi thì phải gửi If-Match; chưa có thì gửi If-None-Match: *; thiếu cả hai trả 428.
         [HttpPut]
         public async Task<ActionResult<MinutesDTO>> Save(int meetingId, SaveMinutesRequestDTO request)
         {
@@ -39,6 +41,7 @@ namespace MeetingAndTaskManagement_API.Controllers
             return Ok(result.Minutes);
         }
 
+        // Gắn ETag (phiên bản mới của biên bản) vào header trả về.
         private void AddETag(MinutesResult result)
         {
             if (result.ETag != null)
@@ -74,8 +77,10 @@ namespace MeetingAndTaskManagement_API.Controllers
                 : throw new AppException(ErrorCodes.ValidationError, "Giá trị If-Match không hợp lệ");
         }
 
+        // Người gọi có vai trò Admin hay không, để Service mở rộng phạm vi xem/sửa.
         private bool IsAdmin() => User.IsInRole(nameof(Role.Admin));
 
+        // Id người đang đăng nhập nằm trong claim "sub" của JWT. Claim thiếu hoặc không phải số thì coi như chưa đăng nhập (401).
         private int GetUserId()
         {
             return int.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var userId)

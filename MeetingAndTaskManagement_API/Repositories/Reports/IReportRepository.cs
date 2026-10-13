@@ -42,9 +42,11 @@ namespace MeetingAndTaskManagement_API.Repositories.Reports
 
     public interface IReportRepository
     {
+        // Công việc thuộc báo cáo theo bộ lọc và phạm vi xem.
         Task<List<TaskReportRow>> GetTasksAsync(TaskReportCriteria criteria);
         // Dự án mà người dùng là trưởng dự án
         Task<List<int>> GetLedProjectIdsAsync(int userId);
+        // Danh sách phòng ban (id, tên) cho ô lọc.
         Task<List<NamedItem>> GetDepartmentsAsync();
         // Phòng chưa xóa mềm
         Task<List<NamedItem>> GetRoomsAsync();

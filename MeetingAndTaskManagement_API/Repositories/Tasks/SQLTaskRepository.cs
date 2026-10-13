@@ -15,6 +15,8 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
             _dbContext = dbContext;
         }
 
+        // Danh sách công việc: bắt đầu từ tập công việc người dùng được xem (VisibleTasks), thu hẹp theo phạm vi, rồi cộng dần các bộ lọc.
+        // Đếm tổng trước khi cắt trang để phân trang hiển thị đúng số trang.
         public async Task<(List<WorkTask> Items, int TotalItems)> SearchAsync(TaskSearchCriteria criteria)
         {
             var query = VisibleTasks(criteria.UserId, criteria.IsAdmin, criteria.ManagedDepartmentIds);
@@ -33,6 +35,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
             {
                 query = query.Where(t => t.Status == criteria.Status);
             }
+            // Tab "Cần làm" và "Đã xong": chưa xong là mọi trạng thái trừ Hoàn thành và Hủy.
             if (criteria.Completed != null)
             {
                 query = criteria.Completed.Value
@@ -51,6 +54,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
             {
                 query = query.Where(t => t.DueDate <= criteria.DueTo);
             }
+            // Quá hạn: có hạn chót đã qua, và chưa Hoàn thành hay Hủy. Việc không có hạn chót thì không bao giờ quá hạn.
             if (criteria.Overdue == true)
             {
                 var today = criteria.Today;
@@ -68,6 +72,8 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
 
             var totalItems = await query.CountAsync();
 
+            // Sắp theo độ ưu tiên thì phải quy ra số (Khẩn cấp = 3 ... Thấp = 0) vì cột lưu enum không sắp được theo mức độ.
+            // Sắp theo hạn chót thì việc không có hạn chót đẩy xuống cuối (OrderBy theo "hạn null" trước).
             var ordered = criteria.SortBy switch
             {
                 TaskSortField.Priority => criteria.Descending
@@ -92,6 +98,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
             return (items, totalItems);
         }
 
+        // Một cột của bảng Kanban: công việc theo trạng thái, của dự án đang xem hoặc của riêng người dùng, xếp theo SortOrder.
         public async Task<(List<WorkTask> Items, int TotalItems)> GetBoardColumnAsync(TaskBoardCriteria criteria)
         {
             var query = VisibleTasks(criteria.UserId, criteria.IsAdmin, criteria.ManagedDepartmentIds)
@@ -112,6 +119,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
             return (items, totalItems);
         }
 
+        // SortOrder nhỏ nhất của cột. Dùng khi kéo một thẻ lên đầu cột: đặt giá trị nhỏ hơn số này.
         public Task<double?> GetFirstSortOrderAsync(WorkTaskStatus status, int excludedTaskId)
         {
             return _dbContext.Tasks
@@ -119,6 +127,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
                 .MinAsync(t => (double?)t.SortOrder);
         }
 
+        // SortOrder liền sau một giá trị trong cột. Kéo thẻ vào giữa hai thẻ thì lấy trung bình hai SortOrder, nên SortOrder là số thực (double).
         public Task<double?> GetNextSortOrderAsync(WorkTaskStatus status, double sortOrder, int excludedTaskId)
         {
             return _dbContext.Tasks
@@ -143,6 +152,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
                 || (t.Assignee.DepartmentId != null && managedIds.Contains(t.Assignee.DepartmentId.Value)));
         }
 
+        // Chi tiết công việc kèm dự án, người giao, người nhận, người theo dõi, nhãn (không theo dõi thay đổi).
         public Task<WorkTask?> GetByIdAsync(int id)
         {
             return _dbContext.Tasks.AsNoTracking()
@@ -155,6 +165,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
                 .FirstOrDefaultAsync(t => t.Id == id);
         }
 
+        // Như GetByIdAsync nhưng có theo dõi thay đổi, dùng khi sửa.
         public Task<WorkTask?> GetTrackedByIdAsync(int id)
         {
             return _dbContext.Tasks
@@ -198,6 +209,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
             _dbContext.TaskComments.Add(comment);
         }
 
+        // Trong danh sách id, ai có vai trò Admin. Vai trò nằm ở bảng của Identity nên phải JOIN UserRoles với Roles.
         public async Task<HashSet<int>> GetAdminUserIdsAsync(IReadOnlyCollection<int> userIds)
         {
             var adminRoleName = nameof(Role.Admin);
@@ -213,6 +225,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
             return _dbContext.TaskWatchers.FirstOrDefaultAsync(w => w.TaskId == taskId && w.UserId == userId);
         }
 
+        // Các nhãn còn hiệu lực theo danh sách id (nhãn đã xóa mềm tự bị loại bởi bộ lọc chung).
         public Task<List<Label>> GetLabelsAsync(IReadOnlyCollection<int> ids)
         {
             return _dbContext.Labels.Where(l => ids.Contains(l.Id)).ToListAsync();
@@ -312,6 +325,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Tasks
             _dbContext.TaskHistories.Add(history);
         }
 
+        // Lưu thay đổi. Nếu RowVersion không khớp (người khác vừa sửa bản ghi này) thì đổi sang ConcurrencyConflictException để Service trả 412.
         public async Task SaveChangesAsync()
         {
             try

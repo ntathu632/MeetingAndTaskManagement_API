@@ -10,6 +10,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace MeetingAndTaskManagement_API.Controllers
 {
+    // Dự án: tạo, sửa, đổi trạng thái, lưu trữ và quản lý thành viên.
+    // Các thao tác sửa dự án đều bắt buộc If-Match để không ghi đè nhau.
     [ApiController]
     [Route("api/v1/projects")]
     [Authorize]
@@ -22,7 +24,7 @@ namespace MeetingAndTaskManagement_API.Controllers
             _projectService = projectService;
         }
 
-        // FR-PRJ-05
+        // Danh sách dự án mà người gọi được xem, có lọc theo tên, trạng thái và lưu trữ. (FR-PRJ-05)
         [HttpGet]
         public async Task<ActionResult<PagedResultDTO<ProjectListItemDTO>>> GetList([FromQuery] ProjectQueryDTO query)
         {
@@ -39,7 +41,7 @@ namespace MeetingAndTaskManagement_API.Controllers
             return CreatedAtAction(nameof(Get), new { id = result.Project.Id }, result.Project);
         }
 
-        // FR-PRJ-05
+        // Chi tiết dự án kèm thành viên. (FR-PRJ-05)
         [HttpGet("{id:int}")]
         public async Task<ActionResult<ProjectDTO>> Get(int id)
         {
@@ -74,14 +76,14 @@ namespace MeetingAndTaskManagement_API.Controllers
             return RespondWith(await _projectService.SetArchivedAsync(id, GetUserId(), IsAdmin(), GetExpectedRowVersion(), archived: false));
         }
 
-        // FR-PRJ-06
+        // Tiến độ dự án: số công việc, phần trăm hoàn thành, đếm theo trạng thái. (FR-PRJ-06)
         [HttpGet("{id:int}/progress")]
         public async Task<ActionResult<ProjectProgressDTO>> GetProgress(int id)
         {
             return Ok(await _projectService.GetProgressAsync(id, GetUserId(), IsAdmin()));
         }
 
-        // FR-PRJ-04
+        // Danh sách thành viên và vai trò trong dự án. (FR-PRJ-04)
         [HttpGet("{id:int}/members")]
         public async Task<ActionResult<List<ProjectMemberDTO>>> GetMembers(int id)
         {
@@ -95,14 +97,14 @@ namespace MeetingAndTaskManagement_API.Controllers
             return Ok(await _projectService.AddMembersAsync(id, GetUserId(), IsAdmin(), request));
         }
 
-        // FR-PRJ-04: đổi vai trò trong dự án
+        // Đổi vai trò một thành viên (trưởng dự án hoặc thành viên) (FR-PRJ-04)
         [HttpPut("{id:int}/members/{userId:int}")]
         public async Task<ActionResult<List<ProjectMemberDTO>>> ChangeMemberRole(int id, int userId, ChangeProjectMemberRoleRequestDTO request)
         {
             return Ok(await _projectService.ChangeMemberRoleAsync(id, GetUserId(), IsAdmin(), userId, request.ProjectRole!.Value));
         }
 
-        // FR-PRJ-04
+        // Bỏ thành viên khỏi dự án. (FR-PRJ-04)
         [HttpDelete("{id:int}/members/{userId:int}")]
         public async Task<IActionResult> RemoveMember(int id, int userId)
         {
@@ -110,6 +112,7 @@ namespace MeetingAndTaskManagement_API.Controllers
             return NoContent();
         }
 
+        // Người gọi có vai trò Admin hay không, để Service mở rộng phạm vi xem/sửa.
         private bool IsAdmin() => User.IsInRole(nameof(Role.Admin));
 
         // Trả 200 kèm chi tiết dự án và ETag mới
@@ -119,6 +122,9 @@ namespace MeetingAndTaskManagement_API.Controllers
             return Ok(result.Project);
         }
 
+        // Đọc header If-Match để lấy phiên bản (RowVersion) client đang giữ, dùng cho cơ chế chống ghi đè (optimistic concurrency).
+        // ETag là chuỗi base64 của RowVersion 8 byte, có thể kèm dấu nháy và tiền tố W/ nên phải gỡ ra trước khi giải mã.
+        // Thiếu header trả 428, giải mã không ra đúng 8 byte trả 400. Buffer 16 byte chỉ để chứa đủ kết quả, số byte thật lấy từ biến written.
         private byte[] GetExpectedRowVersion()
         {
             var header = Request.Headers.IfMatch.ToString();
@@ -140,6 +146,7 @@ namespace MeetingAndTaskManagement_API.Controllers
                 : throw new AppException(ErrorCodes.ValidationError, "Giá trị If-Match không hợp lệ");
         }
 
+        // Id người đang đăng nhập nằm trong claim "sub" của JWT. Claim thiếu hoặc không phải số thì coi như chưa đăng nhập (401).
         private int GetUserId()
         {
             return int.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var userId)

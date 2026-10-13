@@ -14,6 +14,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Notifications
             _dbContext = dbContext;
         }
 
+        // Từng người tham dự (chưa từ chối, còn hoạt động) của các cuộc họp sắp bắt đầu, kèm số phút nhắc họ chọn. Service tự xét đã đến lúc nhắc chưa.
         public Task<List<MeetingReminderCandidate>> GetMeetingCandidatesAsync(DateTime nowUtc, DateTime upToUtc)
         {
             return _dbContext.MeetingParticipants.AsNoTracking()
@@ -31,6 +32,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Notifications
                 .ToListAsync();
         }
 
+        // Công việc có hạn chót đúng ngày này mà chưa xong, để nhắc người được giao.
         public Task<List<TaskReminderCandidate>> GetTasksDueOnAsync(DateOnly dueDate)
         {
             return _dbContext.Tasks.AsNoTracking()
@@ -39,6 +41,8 @@ namespace MeetingAndTaskManagement_API.Repositories.Notifications
                 .ToListAsync();
         }
 
+        // Ghi lại một lần nhắc để không nhắc lặp. Bảng ReminderLogs có chỉ mục duy nhất theo (người, loại, đối tượng, thời điểm),
+        // nên nếu đã có thì SaveChanges ném lỗi; bắt lỗi đó, bỏ bản ghi thừa và trả false nghĩa là "đã nhắc rồi".
         public async Task<bool> TryLogAsync(int userId, string reminderType, int entityId, DateTime scheduledFor, DateTime sentAtUtc)
         {
             var log = new ReminderLog { UserId = userId, ReminderType = reminderType, EntityId = entityId, ScheduledFor = scheduledFor, SentAt = sentAtUtc };

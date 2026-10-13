@@ -12,6 +12,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Notifications
         // Xếp một email vào hàng đợi để EmailOutboxWorker gửi
         Task AddAsync(EmailOutbox email);
 
+        // Ghi kết quả một lần gửi: trạng thái, số lần thử, lần thử kế tiếp và lỗi cuối
         Task UpdateAfterAttemptAsync(int id, EmailOutboxStatus status, int attempts, DateTime nextAttemptAt, string? lastError);
     }
 }

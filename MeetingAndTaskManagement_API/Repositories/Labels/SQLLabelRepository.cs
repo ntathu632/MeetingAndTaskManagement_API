@@ -24,6 +24,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Labels
             return _dbContext.Labels.FirstOrDefaultAsync(l => l.Id == id);
         }
 
+        // Tên nhãn đã có chưa (bỏ qua chính nhãn đang sửa).
         public Task<bool> NameExistsAsync(string name, int? excludeId)
         {
             return _dbContext.Labels.AnyAsync(l => l.Name == name && (excludeId == null || l.Id != excludeId));

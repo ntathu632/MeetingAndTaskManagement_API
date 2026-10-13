@@ -59,11 +59,15 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
         Task<Meeting?> GetByIdAsync(int id);
         // Có theo dõi thay đổi, kèm người tham dự; dùng khi sửa
         Task<Meeting?> GetTrackedByIdAsync(int id);
+        // Phòng kèm thiết bị, không theo dõi thay đổi.
         Task<Room?> GetRoomAsync(int roomId);
         // BR-MTG-19
         Task<Project?> GetProjectAsync(int projectId);
+        // Người này có phải thành viên của dự án không.
         Task<bool> IsProjectMemberAsync(int projectId, int userId);
+        // Lấy nhiều người dùng theo danh sách id.
         Task<List<AppUser>> GetUsersByIdsAsync(IReadOnlyCollection<int> ids);
+        // Trong danh sách id gửi lên, những id nào thật sự là phòng ban (để báo lỗi id sai).
         Task<List<int>> GetExistingDepartmentIdsAsync(IReadOnlyCollection<int> ids);
         // BR-MTG-08: thành viên đang hoạt động trực tiếp của các phòng ban
         Task<List<int>> GetActiveDepartmentMemberIdsAsync(IReadOnlyCollection<int> departmentIds);
@@ -88,16 +92,19 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
 
         // BR-MTG-23: cuộc họp Đã lên lịch đã quá giờ bắt đầu mà chưa ai mở (kèm người tham dự), chỉ xét trong khoảng gần đây
         Task<List<Meeting>> GetNoShowMeetingsAsync(DateTime startedBeforeUtc, DateTime notBeforeUtc);
+        // Cuộc họp đang họp mà đã quá giờ kết thúc, để worker tự kết thúc. Bỏ qua cuộc họp từng được mở lại vì người tổ chức cố ý họp tiếp.
         Task<List<Meeting>> GetOverdueInProgressMeetingsAsync(DateTime endedBeforeUtc);
 
         // Hủy các lượt giữ phòng quá hạn (BR-MTG-22) để nhả phòng; trả về số lượt đã hủy
         Task<int> ReleaseExpiredHoldsAsync(DateTime nowUtc);
 
+        // Thêm cuộc họp mới (chưa ghi xuống CSDL cho tới khi gọi SaveChangesAsync).
         void Add(Meeting meeting);
         // Xóa hẳn cuộc họp Nháp cùng người tham dự và agenda (BR-MTG-14); các khóa ngoại không xóa dây chuyền nên phải xóa từng bảng con
         void Remove(Meeting meeting);
         void RemoveParticipant(MeetingParticipant participant);
         void RemoveAgendaItem(MeetingAgendaItem item);
+        // Ghi mọi thay đổi đang chờ; ném ConcurrencyConflictException nếu RowVersion không khớp.
         Task SaveChangesAsync();
     }
 }

@@ -26,6 +26,7 @@ namespace MeetingAndTaskManagement_API.Controllers
             _attachmentService = attachmentService;
         }
 
+        // Danh sách tệp đính kèm của một cuộc họp hoặc công việc (entityType + entityId).
         [HttpGet]
         public async Task<ActionResult<AttachmentListDTO>> GetList([FromQuery] AttachmentEntityType entityType, [FromQuery] int entityId)
         {
@@ -33,6 +34,7 @@ namespace MeetingAndTaskManagement_API.Controllers
             return Ok(await _attachmentService.ListAsync(entityType, entityId, GetUserId(), IsAdmin()));
         }
 
+        // Tải tệp lên. Controller chỉ kiểm tra có file và loại đối tượng hợp lệ; đuôi tệp, kích thước, số lượng và quyền do Service kiểm tra.
         [HttpPost]
         [Consumes("multipart/form-data")]
         [RequestSizeLimit(MaxRequestBytes)]
@@ -50,6 +52,7 @@ namespace MeetingAndTaskManagement_API.Controllers
             return CreatedAtAction(nameof(Download), new { id = attachment.Id }, attachment);
         }
 
+        // Tải tệp về. Quyền xem tính theo cuộc họp/công việc chứa tệp đó.
         [HttpGet("{id:int}")]
         public async Task<IActionResult> Download(int id)
         {
@@ -60,6 +63,7 @@ namespace MeetingAndTaskManagement_API.Controllers
             return File(download.Content, download.ContentType, download.FileName);
         }
 
+        // Xóa tệp đính kèm.
         [HttpDelete("{id:int}")]
         public async Task<IActionResult> Delete(int id)
         {
@@ -68,6 +72,7 @@ namespace MeetingAndTaskManagement_API.Controllers
         }
 
         // Model binding nhận cả số nguyên bất kỳ cho enum
+        // Enum trong C# nhận được cả số nguyên bất kỳ (ví dụ 99) nên phải kiểm tra thủ công giá trị có nằm trong enum không.
         private static void EnsureEntityType(AttachmentEntityType entityType)
         {
             if (!Enum.IsDefined(entityType))
@@ -76,8 +81,10 @@ namespace MeetingAndTaskManagement_API.Controllers
             }
         }
 
+        // Người gọi có vai trò Admin hay không, để Service mở rộng phạm vi xem/sửa.
         private bool IsAdmin() => User.IsInRole(nameof(Role.Admin));
 
+        // Id người đang đăng nhập nằm trong claim "sub" của JWT. Claim thiếu hoặc không phải số thì coi như chưa đăng nhập (401).
         private int GetUserId()
         {
             return int.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var userId)

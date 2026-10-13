@@ -18,6 +18,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Users
             return _dbContext.Departments.AsNoTracking().ToListAsync();
         }
 
+        // Tất cả phòng ban kèm trưởng phòng, dùng để dựng cây phòng ban.
         public Task<List<Department>> GetAllWithManagersAsync()
         {
             return _dbContext.Departments.AsNoTracking().Include(d => d.Manager).ToListAsync();
@@ -36,21 +37,25 @@ namespace MeetingAndTaskManagement_API.Repositories.Users
             return _dbContext.Departments.FirstOrDefaultAsync(d => d.Id == id);
         }
 
+        // Các phòng ban mà người này đang là trưởng phòng (có theo dõi thay đổi) để gỡ chức khi họ nghỉ.
         public Task<List<Department>> GetTrackedByManagerIdAsync(int userId)
         {
             return _dbContext.Departments.Where(d => d.ManagerId == userId).ToListAsync();
         }
 
+        // Mã phòng ban đã có chưa (mã phải duy nhất).
         public Task<bool> CodeExistsAsync(string code, int? excludeId)
         {
             return _dbContext.Departments.AnyAsync(d => d.Code == code && (excludeId == null || d.Id != excludeId));
         }
 
+        // Phòng ban còn phòng con không. Còn thì không xóa được.
         public Task<bool> HasChildrenAsync(int id)
         {
             return _dbContext.Departments.AnyAsync(d => d.ParentId == id);
         }
 
+        // Phòng ban còn người đang hoạt động không. Còn thì không xóa được.
         public Task<bool> HasActiveMembersAsync(int id)
         {
             return _dbContext.Users.AnyAsync(u => u.DepartmentId == id && u.IsActive);

@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace MeetingAndTaskManagement_API.Controllers
 {
+    // Đăng nhập, làm mới phiên, đăng xuất, quên và đổi mật khẩu.
     [ApiController]
     [Route("api/v1/auth")]
     public class AuthController : ControllerBase
@@ -22,7 +23,7 @@ namespace MeetingAndTaskManagement_API.Controllers
             _authService = authService;
         }
 
-        // FR-AUTH-01, FR-AUTH-07
+        // Đăng nhập, trả access token và refresh token. Có giới hạn số lần thử theo IP để chống dò mật khẩu. (FR-AUTH-01, FR-AUTH-07)
         [HttpPost("login")]
         [EnableRateLimiting(RateLimitPolicies.Login)]
         [AllowAnonymous]
@@ -32,7 +33,7 @@ namespace MeetingAndTaskManagement_API.Controllers
         }
 
 
-        // FR-AUTH-04: luôn trả 200 dù email có tồn tại hay không
+        // Gửi email đặt lại mật khẩu. Luôn trả 200 kể cả khi email không có trong hệ thống, để người ngoài không dò được email nào tồn tại (FR-AUTH-04)
         [HttpPost("forgot-password")]
         [EnableRateLimiting(RateLimitPolicies.ForgotPassword)]
         [AllowAnonymous]
@@ -42,7 +43,7 @@ namespace MeetingAndTaskManagement_API.Controllers
             return Ok();
         }
 
-        // FR-AUTH-04
+        // Đặt mật khẩu mới bằng mã trong email. (FR-AUTH-04)
         [HttpPost("reset-password")]
         [AllowAnonymous]
         public async Task<IActionResult> ResetPassword(ResetPasswordRequestDTO request)
@@ -51,7 +52,7 @@ namespace MeetingAndTaskManagement_API.Controllers
             return Ok();
         }
 
-        // FR-AUTH-02
+        // Đổi refresh token lấy cặp token mới khi access token hết hạn. Gọi được cả khi tài khoản đang bị buộc đổi mật khẩu. (FR-AUTH-02)
         [HttpPost("refresh")]
         [AllowAnonymous]
         [AllowWhenPasswordChangeRequired]
@@ -60,7 +61,7 @@ namespace MeetingAndTaskManagement_API.Controllers
             return Ok(await _authService.RefreshAsync(request, GetIpAddress()));
         }
 
-        // FR-AUTH-03
+        // Đăng xuất: thu hồi phiên (session) hiện tại. (FR-AUTH-03)
         [HttpPost("logout")]
         [Authorize]
         [AllowWhenPasswordChangeRequired]
@@ -70,7 +71,7 @@ namespace MeetingAndTaskManagement_API.Controllers
             return NoContent();
         }
 
-        // FR-AUTH-10
+        // Thông tin người đang đăng nhập (vai trò, có phải đổi mật khẩu không). (FR-AUTH-10)
         [HttpGet("me")]
         [Authorize]
         [AllowWhenPasswordChangeRequired]
@@ -79,7 +80,7 @@ namespace MeetingAndTaskManagement_API.Controllers
             return Ok(await _authService.GetCurrentUserAsync(GetUserId(), GetSessionId()));
         }
 
-        // FR-AUTH-05, FR-AUTH-06
+        // Đổi mật khẩu khi đã đăng nhập. Mật khẩu cũ phải đúng; Service sẽ thu hồi các phiên khác. (FR-AUTH-05, FR-AUTH-06)
         [HttpPost("change-password")]
         [Authorize]
         [AllowWhenPasswordChangeRequired]
@@ -89,6 +90,7 @@ namespace MeetingAndTaskManagement_API.Controllers
             return NoContent();
         }
 
+        // Id người đang đăng nhập nằm trong claim "sub" của JWT. Claim thiếu hoặc không phải số thì coi như chưa đăng nhập (401).
         private int GetUserId()
         {
             return int.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var userId)
@@ -96,6 +98,7 @@ namespace MeetingAndTaskManagement_API.Controllers
                 : throw new AppException(ErrorCodes.Unauthorized);
         }
 
+        // Mã phiên đăng nhập nằm trong claim "sid" của JWT, dùng để biết phải thu hồi phiên nào khi đăng xuất.
         private Guid GetSessionId()
         {
             return Guid.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sid)?.Value, out var sessionId)
@@ -103,6 +106,7 @@ namespace MeetingAndTaskManagement_API.Controllers
                 : throw new AppException(ErrorCodes.Unauthorized);
         }
 
+        // IP của người gọi, ghi vào refresh token để truy vết.
         private string? GetIpAddress()
         {
             return HttpContext.Connection.RemoteIpAddress?.ToString();

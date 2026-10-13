@@ -6,6 +6,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Reports
 {
     public class SQLReportRepository : IReportRepository
     {
+        // Trạng thái được tính vào báo cáo cuộc họp.
         private static readonly MeetingStatus[] ScheduleStatuses = { MeetingStatus.Scheduled, MeetingStatus.InProgress, MeetingStatus.Closed };
 
         private readonly AppDbContext _dbContext;
@@ -56,6 +57,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Reports
                 .ToListAsync();
         }
 
+        // Các dự án mà người này là trưởng dự án.
         public Task<List<int>> GetLedProjectIdsAsync(int userId)
         {
             return _dbContext.ProjectMembers.AsNoTracking()
@@ -80,6 +82,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Reports
                 .ToListAsync();
         }
 
+        // Cuộc họp bắt đầu trong khoảng, kèm điểm danh của những người đã được điểm danh (bỏ trạng thái chưa điểm danh).
         public Task<List<MeetingReportRow>> GetMeetingsAsync(DateTime fromUtc, DateTime toUtc)
         {
             return _dbContext.Meetings.AsNoTracking()

@@ -23,12 +23,14 @@ namespace MeetingAndTaskManagement_API.Controllers
             _meetingTaskService = meetingTaskService;
         }
 
+        // Danh sách việc cần làm sau họp của một cuộc họp.
         [HttpGet("tasks")]
         public async Task<ActionResult<List<MeetingTaskDTO>>> GetList(int meetingId)
         {
             return Ok(await _meetingTaskService.ListAsync(meetingId, GetUserId(), IsAdmin()));
         }
 
+        // Tạo việc mới ngay từ cuộc họp (chủ trì hoặc thư ký, khi cuộc họp đang diễn ra). Trả 201 kèm đường dẫn tới công việc vừa tạo.
         [HttpPost("tasks")]
         public async Task<ActionResult<MeetingTaskDTO>> Create(int meetingId, CreateMeetingTaskRequestDTO request)
         {
@@ -36,12 +38,14 @@ namespace MeetingAndTaskManagement_API.Controllers
             return Created($"/api/v1/tasks/{task.TaskId}", task);
         }
 
+        // Gắn một công việc đã có sẵn vào cuộc họp.
         [HttpPost("linked-tasks")]
         public async Task<ActionResult<MeetingTaskDTO>> Link(int meetingId, LinkTaskRequestDTO request)
         {
             return Ok(await _meetingTaskService.LinkAsync(meetingId, GetUserId(), IsAdmin(), request.TaskId!.Value));
         }
 
+        // Gỡ liên kết công việc khỏi cuộc họp. Công việc vẫn còn, chỉ mất liên kết.
         [HttpDelete("linked-tasks/{taskId:int}")]
         public async Task<IActionResult> Unlink(int meetingId, int taskId)
         {
@@ -49,8 +53,10 @@ namespace MeetingAndTaskManagement_API.Controllers
             return NoContent();
         }
 
+        // Người gọi có vai trò Admin hay không, để Service mở rộng phạm vi xem/sửa.
         private bool IsAdmin() => User.IsInRole(nameof(Role.Admin));
 
+        // Id người đang đăng nhập nằm trong claim "sub" của JWT. Claim thiếu hoặc không phải số thì coi như chưa đăng nhập (401).
         private int GetUserId()
         {
             return int.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var userId)

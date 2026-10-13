@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace MeetingAndTaskManagement_API.Controllers
 {
+    // Danh mục thiết bị của phòng họp (máy chiếu, loa...).
     [ApiController]
     [Route("api/v1/equipment")]
     [Authorize]
@@ -18,7 +19,8 @@ namespace MeetingAndTaskManagement_API.Controllers
             _equipmentService = equipmentService;
         }
 
-        // FR-ROOM-05: includeInactive chỉ có tác dụng với Admin, người khác luôn nhận thiết bị đang dùng
+        // Lấy danh sách thiết bị (FR-ROOM-05).
+        // includeInactive chỉ có tác dụng với Admin, người khác luôn nhận thiết bị đang dùng.
         [HttpGet]
         public async Task<ActionResult<List<EquipmentDTO>>> GetAll([FromQuery] bool includeInactive = false)
         {
@@ -27,6 +29,7 @@ namespace MeetingAndTaskManagement_API.Controllers
         }
 
         // Chỉ để CreatedAtAction trỏ tới sau khi thêm; SRS không có endpoint xem một thiết bị
+        // Xem một thiết bị.
         [HttpGet("{id:int}")]
         [Authorize(Roles = nameof(Role.Admin))]
         public async Task<ActionResult<EquipmentDTO>> Get(int id)
@@ -34,7 +37,7 @@ namespace MeetingAndTaskManagement_API.Controllers
             return Ok(await _equipmentService.GetAsync(id));
         }
 
-        // FR-ROOM-05
+        // Thêm thiết bị mới (Admin). (FR-ROOM-05)
         [HttpPost]
         [Authorize(Roles = nameof(Role.Admin))]
         public async Task<ActionResult<EquipmentDTO>> Create(SaveEquipmentRequestDTO request)
@@ -43,7 +46,7 @@ namespace MeetingAndTaskManagement_API.Controllers
             return CreatedAtAction(nameof(Get), new { id = equipment.Id }, equipment);
         }
 
-        // FR-ROOM-05
+        // Đổi tên thiết bị (Admin). (FR-ROOM-05)
         [HttpPut("{id:int}")]
         [Authorize(Roles = nameof(Role.Admin))]
         public async Task<ActionResult<EquipmentDTO>> Update(int id, SaveEquipmentRequestDTO request)
@@ -51,7 +54,7 @@ namespace MeetingAndTaskManagement_API.Controllers
             return Ok(await _equipmentService.UpdateAsync(id, request));
         }
 
-        // FR-ROOM-05
+        // Ngừng dùng thiết bị. Không xóa hẳn để các phòng đang gắn thiết bị này không bị mất dữ liệu. (FR-ROOM-05)
         [HttpPost("{id:int}/deactivate")]
         [Authorize(Roles = nameof(Role.Admin))]
         public async Task<ActionResult<EquipmentDTO>> Deactivate(int id)
@@ -59,7 +62,7 @@ namespace MeetingAndTaskManagement_API.Controllers
             return Ok(await _equipmentService.SetActiveAsync(id, isActive: false));
         }
 
-        // FR-ROOM-05
+        // Cho dùng lại thiết bị đã ngừng. (FR-ROOM-05)
         [HttpPost("{id:int}/activate")]
         [Authorize(Roles = nameof(Role.Admin))]
         public async Task<ActionResult<EquipmentDTO>> Activate(int id)

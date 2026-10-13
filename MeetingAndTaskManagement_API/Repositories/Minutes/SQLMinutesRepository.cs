@@ -14,6 +14,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Minutes
             _dbContext = dbContext;
         }
 
+        // Biên bản của cuộc họp (có theo dõi thay đổi), null nếu chưa có.
         public Task<MeetingMinutes?> GetByMeetingIdAsync(int meetingId)
         {
             return _dbContext.MeetingMinutes.FirstOrDefaultAsync(m => m.MeetingId == meetingId);
@@ -24,6 +25,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Minutes
             _dbContext.MeetingMinutes.Add(minutes);
         }
 
+        // Lưu biên bản. Hai trường hợp đều quy về ConcurrencyConflictException: RowVersion không khớp (người khác vừa sửa), hoặc chỉ mục duy nhất MeetingId bị vi phạm (hai người cùng tạo biên bản đầu tiên).
         public async Task SaveChangesAsync()
         {
             try

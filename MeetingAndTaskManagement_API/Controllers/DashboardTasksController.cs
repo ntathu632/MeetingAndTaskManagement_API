@@ -21,9 +21,11 @@ namespace MeetingAndTaskManagement_API.Controllers
             _taskDashboardService = taskDashboardService;
         }
 
+        // Số liệu công việc trên tổng quan: việc của tôi theo trạng thái, việc sắp đến hạn và quá hạn.
         [HttpGet]
         public async Task<ActionResult<TaskDashboardDTO>> Get()
         {
+            // Lấy id người dùng từ claim "sub" trong JWT, không có thì trả 401.
             var userId = int.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var value)
                 ? value
                 : throw new AppException(ErrorCodes.Unauthorized);
