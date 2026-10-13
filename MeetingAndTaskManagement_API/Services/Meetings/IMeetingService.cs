@@ -12,6 +12,15 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
     public interface IMeetingService
     {
         Task<MeetingCreateResult> CreateAsync(int organizerId, CreateMeetingRequestDTO request, bool isAdmin = false);
+
+        // BR-MTG-22: hoàn tất lượt giữ phòng thành cuộc họp (thay đúng lượt giữ đó, giờ và phòng lấy từ lượt giữ)
+        Task<MeetingCreateResult> CompleteBookingAsync(int bookingId, int userId, bool isAdmin, CreateMeetingRequestDTO request);
+
+        // BR-MTG-22: lượt giữ phòng còn hạn của người dùng (tối đa một), để thẻ nhắc ở giao diện biết đường quay lại hoàn tất
+        Task<List<MeetingHoldDTO>> GetMyHoldAsync(int userId);
+
+        // Nhả các lượt giữ phòng quá hạn; tác vụ nền gọi mỗi 30 giây
+        Task<int> ReleaseExpiredHoldsAsync();
         Task<MeetingCheckResultDTO> CheckAsync(int organizerId, CreateMeetingRequestDTO request, bool isAdmin = false);
         Task<MeetingGetResult> GetAsync(int id, int userId, bool isAdmin);
         Task<List<MeetingParticipantDTO>> UpdateAttendanceAsync(int id, int userId, bool isAdmin, UpdateAttendanceRequestDTO request);

@@ -80,6 +80,12 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
         Task<List<Room>> FindAvailableRoomsAsync(DateTime start, DateTime end, int minCapacity, int limit);
         // BR-MTG-02: khóa bản ghi phòng trong một transaction để hai yêu cầu đồng thời không cùng được lưu
         Task<T> RunWithRoomLockAsync<T>(int? roomId, Func<Task<T>> action);
+        // Lượt giữ phòng còn hạn của một người đặt (sắp hết hạn nhất), kèm phòng; null nếu không có (BR-MTG-22)
+        Task<Meeting?> GetActiveHoldAsync(int organizerId, DateTime nowUtc);
+
+        // Hủy các lượt giữ phòng quá hạn (BR-MTG-22) để nhả phòng; trả về số lượt đã hủy
+        Task<int> ReleaseExpiredHoldsAsync(DateTime nowUtc);
+
         void Add(Meeting meeting);
         // Xóa hẳn cuộc họp Nháp cùng người tham dự và agenda (BR-MTG-14); các khóa ngoại không xóa dây chuyền nên phải xóa từng bảng con
         void Remove(Meeting meeting);

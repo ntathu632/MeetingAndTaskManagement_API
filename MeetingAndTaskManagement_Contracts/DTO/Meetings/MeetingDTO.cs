@@ -31,6 +31,8 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Meetings
         public int Id { get; set; }
         public bool IsRoomBooking { get; set; }
         public int? ExpectedAttendees { get; set; }
+        // Có giá trị khi đây là lượt giữ phòng đang chờ hoàn tất cuộc họp (UTC)
+        public DateTime? HoldExpiresAt { get; set; }
         public string Title { get; set; } = string.Empty;
         public string? Description { get; set; }
         public DateTime StartTime { get; set; }

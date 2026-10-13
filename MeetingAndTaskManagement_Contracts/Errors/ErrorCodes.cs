@@ -46,6 +46,9 @@ namespace MeetingAndTaskManagement_Contracts.Errors
         public const string MeetingClosed = "MEETING_CLOSED";
         public const string CannotRemoveKeyParticipant = "CANNOT_REMOVE_KEY_PARTICIPANT";
         public const string MeetingWarnings = "MEETING_WARNINGS";
+        public const string ParticipantBusy = "PARTICIPANT_BUSY";
+        public const string RoomHoldExpired = "ROOM_HOLD_EXPIRED";
+        public const string HoldPending = "HOLD_PENDING";
         public const string ProjectArchived = "PROJECT_ARCHIVED";
         public const string LastProjectLead = "LAST_PROJECT_LEAD";
         public const string MemberHasOpenTasks = "MEMBER_HAS_OPEN_TASKS";

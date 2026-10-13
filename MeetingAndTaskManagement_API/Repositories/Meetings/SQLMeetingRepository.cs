@@ -198,6 +198,26 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
                 .ToListAsync();
         }
 
+        public Task<Meeting?> GetActiveHoldAsync(int organizerId, DateTime nowUtc)
+        {
+            return _dbContext.Meetings.AsNoTracking()
+                .Include(m => m.Room)
+                .Where(m => m.OrganizerId == organizerId && m.IsRoomBooking && m.HoldExpiresAt != null && m.HoldExpiresAt > nowUtc
+                    && m.Status == MeetingStatus.Scheduled)
+                .OrderBy(m => m.HoldExpiresAt)
+                .FirstOrDefaultAsync();
+        }
+
+        public Task<int> ReleaseExpiredHoldsAsync(DateTime nowUtc)
+        {
+            return _dbContext.Meetings
+                .Where(m => m.IsRoomBooking && m.HoldExpiresAt != null && m.HoldExpiresAt <= nowUtc && m.Status == MeetingStatus.Scheduled)
+                .ExecuteUpdateAsync(set => set
+                    .SetProperty(m => m.Status, MeetingStatus.Cancelled)
+                    .SetProperty(m => m.CancelReason, "Hết thời gian giữ phòng")
+                    .SetProperty(m => m.CancelledAt, nowUtc));
+        }
+
         public async Task<List<BusyParticipant>> FindBusyParticipantsAsync(IReadOnlyCollection<int> userIds, DateTime start, DateTime end, int? excludeMeetingId)
         {
             if (userIds.Count == 0)

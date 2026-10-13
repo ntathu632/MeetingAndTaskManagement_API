@@ -11,6 +11,8 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Meetings
         private string? _onlineLink;
 
         public bool IsRoomBooking { get; set; }
+        // Chỉ dùng với IsRoomBooking: giữ phòng 30 phút để người đặt hoàn tất thông tin cuộc họp; quá hạn thì tự nhả phòng
+        public bool HoldForMeeting { get; set; }
         [Range(1, 500)]
         public int? ExpectedAttendees { get; set; }
         public List<int> BookingEquipmentIds { get; set; } = new();

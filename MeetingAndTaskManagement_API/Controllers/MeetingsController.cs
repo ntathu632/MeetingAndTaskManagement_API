@@ -31,6 +31,22 @@ namespace MeetingAndTaskManagement_API.Controllers
             return CreatedAtAction(nameof(Get), new { id = result.Meeting.Id }, result.Meeting);
         }
 
+        // BR-MTG-22: lượt giữ phòng còn hạn của tôi (danh sách rỗng hoặc một phần tử), cho thẻ nhắc đếm ngược
+        [HttpGet("my-hold")]
+        public async Task<ActionResult<List<MeetingHoldDTO>>> GetMyHold()
+        {
+            return Ok(await _meetingService.GetMyHoldAsync(GetUserId()));
+        }
+
+        // BR-MTG-22: hoàn tất lượt giữ phòng thành cuộc họp đầy đủ (người đặt phòng, trong thời gian giữ)
+        [HttpPost("{id:int}/complete")]
+        public async Task<ActionResult<MeetingCreatedDTO>> CompleteBooking(int id, CreateMeetingRequestDTO request)
+        {
+            var result = await _meetingService.CompleteBookingAsync(id, GetUserId(), IsAdmin(), request);
+            Response.Headers.ETag = result.ETag;
+            return CreatedAtAction(nameof(Get), new { id = result.Meeting.Id }, result.Meeting);
+        }
+
         // FR-MTG-05: kiểm tra trước (không lưu) trùng phòng, cảnh báo và phòng trống thay thế
         [HttpPost("check")]
         public async Task<ActionResult<MeetingCheckResultDTO>> Check(CreateMeetingRequestDTO request)

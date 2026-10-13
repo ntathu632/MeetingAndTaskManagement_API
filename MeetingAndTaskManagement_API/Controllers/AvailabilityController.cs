@@ -23,5 +23,12 @@ namespace MeetingAndTaskManagement_API.Controllers
         {
             return Ok(await _availabilityService.GetAsync(query));
         }
+
+        // BR-MTG-04a: ô chọn người báo trước ai đang bận ở khung giờ cuộc họp (chỉ trả khoảng giờ bận, không trả tiêu đề)
+        [HttpGet("conflicts")]
+        public async Task<ActionResult<List<UserConflictDTO>>> GetConflicts([FromQuery] ConflictQueryDTO query)
+        {
+            return Ok(await _availabilityService.GetConflictsAsync(query));
+        }
     }
 }

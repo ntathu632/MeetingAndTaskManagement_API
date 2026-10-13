@@ -180,6 +180,7 @@ builder.Services.AddScoped<IReminderService, ReminderService>();
 builder.Services.AddScoped<ICleanupService, CleanupService>();
 // Tác vụ nền (SRS 2.2): chạy trong tiến trình API, giả định đúng 1 instance (A7)
 builder.Services.AddHostedService<ReminderWorker>();
+builder.Services.AddHostedService<RoomHoldWorker>();
 builder.Services.AddHostedService<EmailOutboxWorker>();
 builder.Services.AddHostedService<CleanupWorker>();
 builder.Services.AddSingleton(TimeProvider.System);

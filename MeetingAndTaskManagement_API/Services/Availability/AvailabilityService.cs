@@ -1,5 +1,6 @@
 using MeetingAndTaskManagement_API.Exceptions;
 using MeetingAndTaskManagement_API.Repositories.Availability;
+using MeetingAndTaskManagement_API.Repositories.Meetings;
 using MeetingAndTaskManagement_Contracts.DTO.Availability;
 using MeetingAndTaskManagement_Contracts.Enums;
 using MeetingAndTaskManagement_Contracts.Errors;
@@ -10,15 +11,61 @@ namespace MeetingAndTaskManagement_API.Services.Availability
     {
         // FR-MTG-17, BR-MTG-18
         Task<List<UserAvailabilityDTO>> GetAsync(AvailabilityQueryDTO query);
+
+        // BR-MTG-04a: những người đang bận (có cuộc họp khác giao khung giờ) trong số người được hỏi
+        Task<List<UserConflictDTO>> GetConflictsAsync(ConflictQueryDTO query);
     }
 
     public class AvailabilityService : IAvailabilityService
     {
         private readonly IAvailabilityRepository _repository;
+        private readonly IMeetingRepository _meetingRepository;
 
-        public AvailabilityService(IAvailabilityRepository repository)
+        public AvailabilityService(IAvailabilityRepository repository, IMeetingRepository meetingRepository)
         {
             _repository = repository;
+            _meetingRepository = meetingRepository;
+        }
+
+        public async Task<List<UserConflictDTO>> GetConflictsAsync(ConflictQueryDTO query)
+        {
+            var userIds = new List<int>();
+            foreach (var token in (query.UserIds ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (!int.TryParse(token, out var id) || id < 1)
+                {
+                    throw new AppException(ErrorCodes.ValidationError, "Danh sách người dùng không hợp lệ");
+                }
+                if (!userIds.Contains(id))
+                {
+                    userIds.Add(id);
+                }
+            }
+            if (userIds.Count == 0)
+            {
+                return new List<UserConflictDTO>();
+            }
+            if (userIds.Count > ConflictQueryDTO.MaxUsers)
+            {
+                throw new AppException(ErrorCodes.ValidationError, $"Chỉ kiểm tra được tối đa {ConflictQueryDTO.MaxUsers} người một lần");
+            }
+            if (query.Start == null || query.End == null)
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Vui lòng chọn thời gian bắt đầu và kết thúc");
+            }
+            var start = query.Start.Value.UtcDateTime;
+            var end = query.End.Value.UtcDateTime;
+            if (end <= start)
+            {
+                throw new AppException(ErrorCodes.ValidationError, "Thời gian kết thúc phải sau thời gian bắt đầu");
+            }
+            if ((end - start).TotalHours > ConflictQueryDTO.MaxHours)
+            {
+                throw new AppException(ErrorCodes.ValidationError, $"Khung giờ tối đa {ConflictQueryDTO.MaxHours} giờ");
+            }
+
+            var busy = await _meetingRepository.FindBusyParticipantsAsync(userIds, start, end, query.ExcludeMeetingId);
+            return busy.Select(b => new UserConflictDTO { UserId = b.UserId, ConflictStart = b.ConflictStart, ConflictEnd = b.ConflictEnd }).ToList();
         }
 
         public async Task<List<UserAvailabilityDTO>> GetAsync(AvailabilityQueryDTO query)
