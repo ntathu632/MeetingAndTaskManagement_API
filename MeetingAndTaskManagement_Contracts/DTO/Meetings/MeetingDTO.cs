@@ -87,6 +87,8 @@ namespace MeetingAndTaskManagement_Contracts.DTO.Meetings
     // Một dòng của GET /meetings (FR-MTG-10)
     public class MeetingListItemDTO
     {
+        public bool HasTimeConflict { get; set; }
+        public bool CanRespond { get; set; }
         public bool IsRoomBooking { get; set; }
         public int? ExpectedAttendees { get; set; }
         public int Id { get; set; }

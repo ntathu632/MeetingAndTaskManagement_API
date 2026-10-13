@@ -9,10 +9,8 @@
     var VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1000;
     var TONES = 5;
     var message = document.getElementById('calendarMessage');
-    var tokenInput = document.querySelector('#calendarToken input[name="__RequestVerificationToken"]');
     var state = { room: '', status: '' };
     var selectedEl = null;
-    var allDayVisible = false;
     var isNarrow = function () { return window.innerWidth < 768; };
 
     // Chiều cao lịch theo cửa sổ (lịch tự cuộn bên trong); điện thoại thì cao tự nhiên
@@ -34,7 +32,6 @@
     // Giờ Việt Nam hiện tại, biểu diễn như một "Date UTC" để so sánh với các mốc của lịch
     function nowInVietnam() { return new Date(Date.now() + VIETNAM_OFFSET_MS); }
 
-    function toLocalString(date) { return date.toISOString().slice(0, 16); }
 
     function weekdayName(date) { return date.getUTCDay() === 0 ? 'Chủ nhật' : 'Thứ ' + (date.getUTCDay() + 1); }
 
@@ -69,8 +66,8 @@
         height: calendarHeight(),
         nowIndicator: true,
         navLinks: false,
-        selectable: true,
-        selectMirror: true,
+        selectable: false,
+        editable: false,
         dayMaxEvents: 3,
         allDaySlot: false,
         allDayText: 'Cả ngày',
@@ -79,7 +76,7 @@
         scrollTime: '07:30:00',
         eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
         slotLabelFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
-        noEventsText: 'Không có cuộc họp hoặc hạn chót trong khoảng này',
+        noEventsText: 'Không có cuộc họp trong khoảng này',
         events: function (info, success, failure) {
             fetchEvents(info.startStr, info.endStr)
                 .then(function (events) {
@@ -133,68 +130,11 @@
                 window.location.href = props.link;
             } else if (props.kind === 'Meeting') {
                 showMeeting(props.entityId);
-            } else {
-                showTask(info.event.title, props);
-            }
-        },
-
-        // FR-CAL-03: kéo thả để dời giờ; lỗi hoặc cảnh báo thì đưa sự kiện về chỗ cũ kèm thông báo
-        eventDrop: moveEvent,
-        eventResize: moveEvent,
-
-        // FR-CAL-04: chọn khung giờ trống để tạo cuộc họp
-        select: function (info) {
-            var start = info.start;
-            var end = info.end;
-            if (info.allDay) {
-                // Chế độ tháng: chọn một ngày thì 09:00 – 10:00 của ngày đó
-                start = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate(), 9, 0));
-                end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate(), 10, 0));
-            }
-            calendar.unselect();
-            if (start < nowInVietnam()) {
-                showMessage('Không thể tạo cuộc họp trong quá khứ.');
-                return;
-            }
-            window.location.href = container.dataset.createUrl + '?start=' + encodeURIComponent(toLocalString(start)) + '&end=' + encodeURIComponent(toLocalString(end));
-        },
-
-        // Hàng "Cả ngày" chỉ dành cho hạn chót công việc nên chỉ hiện khi khoảng đang xem có hạn chót
-        eventsSet: function (events) {
-            var hasAllDay = events.some(function (e) { return e.allDay; });
-            if (hasAllDay !== allDayVisible) {
-                allDayVisible = hasAllDay;
-                calendar.setOption("allDaySlot", hasAllDay);
             }
         },
 
         datesSet: function (info) { syncToolbar(info); }
     });
-
-    function moveEvent(info) {
-        var props = info.event.extendedProps;
-        if (props.kind !== 'Meeting' || !info.event.start || !info.event.end) {
-            info.revert();
-            return;
-        }
-        fetch(container.dataset.moveUrl.replace('{id}', props.entityId), {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'RequestVerificationToken': tokenInput ? tokenInput.value : '' },
-            body: JSON.stringify({ start: toLocalString(info.event.start), end: toLocalString(info.event.end) })
-        })
-            .then(function (response) {
-                if (response.ok) { loadToday(); return; }
-                return response.json().catch(function () { return {}; }).then(function (data) {
-                    info.revert();
-                    showMessage(data.message || 'Không dời được lịch cuộc họp.');
-                });
-            })
-            .catch(function () {
-                info.revert();
-                showMessage('Không dời được lịch cuộc họp, vui lòng thử lại.');
-            });
-    }
 
     // ---------- Thanh công cụ riêng ----------
     var rangeTitle = document.getElementById('calRange');
@@ -359,6 +299,7 @@
 
     function open(contentBuilder) {
         detailBody.replaceChildren();
+        document.getElementById('calDetail').scrollTop = 0;
         contentBuilder(detailBody);
         detailEmpty.classList.add('d-none');
         detailBody.classList.remove('d-none');
@@ -377,34 +318,59 @@
         return bar;
     }
 
-    function showTask(title, props) {
-        open(function (root) {
-            var head = el('div', 'ms-detail-head');
-            head.append(el('span', 'ms-detail-dot is-task'), el('h3', 'ms-detail-title', title));
-            root.appendChild(head);
-            var list = el('dl', 'ms-detail-dl');
-            (props.summary || []).forEach(function (row) {
-                list.append(el('dt', null, row.label), el('dd', null, row.value));
-            });
-            root.appendChild(list);
-            root.appendChild(actions([{ className: 'btn btn-primary', text: 'Xem công việc', href: props.link }]));
-        });
-    }
+    var detailRequest = null;
+    var detailVersion = 0;
+    var loadingMeetingId = null;
 
     function showMeeting(id) {
-        detailEmpty.classList.add('d-none');
-        detailBody.classList.remove('d-none');
-        detailBody.replaceChildren(el('p', 'ms-detail-loading', 'Đang tải chi tiết...'));
-        fetch(container.dataset.cardUrl.replace('{id}', id), { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
-            .then(function (response) { return response.ok ? response.json() : response.json().catch(function () { return {}; }).then(function (d) { return Promise.reject(d); }); })
-            .then(renderMeeting)
+        if (loadingMeetingId === id && detailRequest && !detailRequest.signal.aborted) { return; }
+        if (detailRequest) { detailRequest.abort(); }
+        var version = ++detailVersion;
+        var controller = new AbortController();
+        detailRequest = controller;
+        loadingMeetingId = id;
+        open(function (root) { root.appendChild(el('p', 'ms-detail-loading', 'Đang tải chi tiết...')); });
+        var timeout = setTimeout(function () { controller.abort(); }, 10000);
+
+        fetch(container.dataset.cardUrl.replace('{id}', encodeURIComponent(id)), {
+            headers: { 'Accept': 'application/json' },
+            credentials: 'same-origin',
+            signal: controller.signal
+        })
+            .then(function (response) {
+                return response.json().then(function (data) {
+                    if (!response.ok) { throw new Error(data.message || 'Không tải được chi tiết cuộc họp.'); }
+                    return data;
+                });
+            })
+            .then(function (meeting) {
+                if (version !== detailVersion) { return; }
+                renderMeeting(meeting);
+            })
             .catch(function (error) {
-                detailBody.replaceChildren(el('p', 'ms-detail-loading', (error && error.message) || 'Không tải được chi tiết cuộc họp.'));
+                if (version !== detailVersion) { return; }
+                var message = error.name === 'AbortError'
+                    ? 'Tải chi tiết quá lâu. Vui lòng thử lại.'
+                    : (error.message || 'Không tải được chi tiết cuộc họp.');
+                detailBody.replaceChildren(el('p', 'ms-detail-loading', message));
+                var retry = el('button', 'btn btn-outline-primary btn-sm', 'Thử lại');
+                retry.type = 'button';
+                retry.addEventListener('click', function () { showMeeting(id); });
+                detailBody.appendChild(retry);
+                var details = el('a', 'btn ms-btn-info btn-sm ms-2', 'Xem chi tiết');
+                details.href = '/Meetings/Details/' + encodeURIComponent(id);
+                detailBody.appendChild(details);
+            })
+            .finally(function () {
+                clearTimeout(timeout);
+                if (version === detailVersion) { detailRequest = null; loadingMeetingId = null; }
             });
     }
 
     function renderMeeting(m) {
-        open(function (root) {
+        open(function (body) {
+            var root = el('div', 'ms-detail-content');
+            body.appendChild(root);
             var head = el('div', 'ms-detail-head');
             head.append(el('span', 'ms-detail-dot status-' + m.status), el('h3', 'ms-detail-title', m.title));
             root.appendChild(head);
@@ -456,7 +422,8 @@
 
             var people = section(ICONS.users, 'Người tham dự (' + m.participants.length + ')');
             var avatars = el('div', 'ms-detail-people');
-            m.participants.slice(0, 5).forEach(function (p) {
+            var visiblePeople = m.participants.length > 4 ? 3 : 4;
+            m.participants.slice(0, visiblePeople).forEach(function (p) {
                 var person = el('div', 'ms-person');
                 var face = el('span', 'ms-person-face');
                 face.appendChild(el('span', 'ms-person-initial', (p.name.trim().split(/\s+/).pop() || '?').charAt(0).toUpperCase()));
@@ -468,9 +435,9 @@
                 person.append(face, el('span', 'ms-person-name', p.name), el('span', 'ms-person-role', p.role || ' '));
                 avatars.appendChild(person);
             });
-            if (m.participants.length > 5) {
+            if (m.participants.length > visiblePeople) {
                 var more = el('div', 'ms-person');
-                more.append(el('span', 'ms-person-face ms-person-more', '+' + (m.participants.length - 5)), el('span', 'ms-person-name', ' '), el('span', 'ms-person-role', ' '));
+                more.append(el('span', 'ms-person-face ms-person-more', '+' + (m.participants.length - visiblePeople)), el('span', 'ms-person-name', ' '), el('span', 'ms-person-role', ' '));
                 avatars.appendChild(more);
             }
             people.appendChild(avatars);
@@ -484,21 +451,26 @@
                 root.appendChild(tools);
             }
 
+            var links = [];
             if (m.description) {
                 var note = section(ICONS.note, 'Mô tả cuộc họp');
-                note.appendChild(el('p', 'ms-detail-desc', m.description));
+                note.appendChild(el('p', 'ms-detail-desc ms-detail-desc-preview', m.description));
                 root.appendChild(note);
             }
-
-            var links = [];
-            if (m.canEdit) { links.push({ className: 'btn btn-outline-secondary', text: 'Chỉnh sửa', href: m.editUrl }); }
             links.push({ className: 'btn ms-btn-info', text: 'Xem chi tiết', href: m.detailUrl });
-            root.appendChild(actions(links));
+            body.appendChild(actions(links));
         });
     }
 
     // ---------- Khởi động ----------
     calendar.render();
+    var calendarMain = document.querySelector('.ms-cal-main');
+    function syncPanelHeight() {
+        document.querySelector('.ms-cal').style.setProperty('--ms-calendar-panel-height', calendarMain.getBoundingClientRect().height + 'px');
+    }
+    var panelObserver = new ResizeObserver(syncPanelHeight);
+    panelObserver.observe(calendarMain);
+    syncPanelHeight();
     loadToday();
 
     var wasNarrow = isNarrow();

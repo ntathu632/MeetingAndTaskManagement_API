@@ -81,7 +81,7 @@ else
     <ul class="list-group">
         @foreach (var meeting in Model.Meetings)
         {
-            <li class="list-group-item">
+            <li class="list-group-item @(meeting.HasTimeConflict ? "meeting-invite-conflict" : "")">
                 <div class="d-flex flex-wrap align-items-center gap-2">
                     @if (hasDetails)
                     {
@@ -92,6 +92,10 @@ else
                         <span class="fw-semibold">@meeting.Title</span>
                     }
                     <span class="badge @MeetingLabels.StatusBadge(meeting.Status)">@MeetingLabels.Status(meeting.Status)</span>
+                    @if (meeting.HasTimeConflict)
+                    {
+                        <span class="badge bg-warning text-dark"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> Trùng giờ với cuộc họp khác</span>
+                    }
                     @if (meeting.DisplayLabel != null)
                     {
                         <span class="badge bg-warning text-dark">@meeting.DisplayLabel</span>
@@ -114,6 +118,14 @@ else
                         <span class="small text-muted">Phản hồi của bạn:</span>
                         <span class="badge @MeetingLabels.ResponseBadge(response)">@MeetingLabels.Response(response)</span>
                     </div>
+                }
+                @if (meeting.CanRespond)
+                {
+                    <form method="post" asp-action="Respond" asp-route-id="@meeting.Id" class="d-flex gap-2 mt-2">
+                        <input type="hidden" name="fromList" value="true" />
+                        <button type="submit" name="response" value="Accepted" class="btn btn-primary btn-sm">Tham gia</button>
+                        <button type="submit" name="response" value="Declined" class="btn btn-outline-danger btn-sm">Từ chối</button>
+                    </form>
                 }
             </li>
         }

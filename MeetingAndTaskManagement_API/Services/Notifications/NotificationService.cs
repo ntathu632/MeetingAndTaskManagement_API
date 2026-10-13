@@ -57,7 +57,7 @@ namespace MeetingAndTaskManagement_API.Services.Notifications
                 {
                     settings.TryGetValue(user.Id, out var setting);
                     var inApp = setting?.InApp ?? true;
-                    var email = setting?.Email ?? NotificationTypes.IsEmailOnByDefault(type);
+                    var email = type == NotificationTypes.MeetingInvited || (setting?.Email ?? NotificationTypes.IsEmailOnByDefault(type));
 
                     if (inApp)
                     {
@@ -172,7 +172,7 @@ namespace MeetingAndTaskManagement_API.Services.Notifications
                     _notificationRepository.Add(existing);
                 }
                 existing.InApp = item.InApp;
-                existing.Email = item.Email;
+                existing.Email = item.Type == NotificationTypes.MeetingInvited || item.Email;
             }
 
             await _notificationRepository.SaveChangesAsync();
@@ -191,7 +191,7 @@ namespace MeetingAndTaskManagement_API.Services.Notifications
                     {
                         Type = type,
                         InApp = setting?.InApp ?? true,
-                        Email = setting?.Email ?? NotificationTypes.IsEmailOnByDefault(type)
+                        Email = type == NotificationTypes.MeetingInvited || (setting?.Email ?? NotificationTypes.IsEmailOnByDefault(type))
                     };
                 }).ToList()
             };

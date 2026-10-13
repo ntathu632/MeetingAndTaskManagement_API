@@ -41,7 +41,15 @@
                             <input type="checkbox" class="form-check-input" asp-for="Items[i].InApp" aria-label="Trong ứng dụng: @NotificationLabels.Type(Model.Items[i].Type)" />
                         </td>
                         <td class="text-center">
-                            <input type="checkbox" class="form-check-input" asp-for="Items[i].Email" aria-label="Email: @NotificationLabels.Type(Model.Items[i].Type)" />
+                            @if (Model.Items[i].Type == MeetingAndTaskManagement_Contracts.Enums.NotificationTypes.MeetingInvited)
+                            {
+                                <input type="hidden" name="Items[@i].Email" value="true" />
+                                <span class="small">Bắt buộc</span>
+                            }
+                            else
+                            {
+                                <input type="checkbox" class="form-check-input" asp-for="Items[i].Email" aria-label="Email: @NotificationLabels.Type(Model.Items[i].Type)" />
+                            }
                         </td>
                     </tr>
                 }

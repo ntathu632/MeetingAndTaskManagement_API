@@ -41,7 +41,7 @@ namespace MeetingAndTaskManagement_Web.Models.Calendar
                 end = VietnamTime.FromUtc(e.End).ToString(LocalFormat),
                 allDay = false,
                 classNames = classes,
-                editable = e.CanMove,
+                editable = false,
                 extendedProps = new
                 {
                     kind = e.Kind,

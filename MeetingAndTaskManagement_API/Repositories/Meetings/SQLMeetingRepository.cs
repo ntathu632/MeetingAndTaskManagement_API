@@ -218,7 +218,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
                     .SetProperty(m => m.CancelledAt, nowUtc));
         }
 
-        public async Task<List<BusyParticipant>> FindBusyParticipantsAsync(IReadOnlyCollection<int> userIds, DateTime start, DateTime end, int? excludeMeetingId)
+        public async Task<List<BusyParticipant>> FindBusyParticipantsAsync(IReadOnlyCollection<int> userIds, DateTime start, DateTime end, int? excludeMeetingId, bool includePending = false)
         {
             if (userIds.Count == 0)
             {
@@ -227,7 +227,8 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
 
             var conflicts = await _dbContext.MeetingParticipants.AsNoTracking()
                 .Where(p => userIds.Contains(p.UserId)
-                    && p.Response != ParticipantResponse.Declined
+                    && !p.Meeting.IsRoomBooking
+                    && (p.Response == ParticipantResponse.Accepted || (includePending && p.Response != ParticipantResponse.Declined))
                     && (excludeMeetingId == null || p.MeetingId != excludeMeetingId)
                     && (p.Meeting.Status == MeetingStatus.Scheduled || p.Meeting.Status == MeetingStatus.InProgress)
                     && p.Meeting.StartTime < end
@@ -260,13 +261,13 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
 
         public async Task<T> RunWithRoomLockAsync<T>(int? roomId, Func<Task<T>> action)
         {
-            if (roomId == null)
-            {
-                return await action();
-            }
-
             await using var transaction = await _dbContext.Database.BeginTransactionAsync();
-            await _dbContext.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM Rooms WITH (UPDLOCK, ROWLOCK) WHERE Id = {roomId.Value}");
+            // Serialize schedule writes, including RSVP across different rooms and online meetings.
+            await _dbContext.Database.ExecuteSqlRawAsync("DECLARE @result int; EXEC @result = sys.sp_getapplock @Resource = N'MeetSpace:MeetingSchedule', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 15000; IF @result < 0 THROW 51000, 'Unable to lock meeting schedule', 1;");
+            if (roomId != null)
+            {
+                await _dbContext.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM Rooms WITH (UPDLOCK, ROWLOCK) WHERE Id = {roomId.Value}");
+            }
             var result = await action();
             await transaction.CommitAsync();
             return result;

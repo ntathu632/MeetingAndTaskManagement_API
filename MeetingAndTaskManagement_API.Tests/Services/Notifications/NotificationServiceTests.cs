@@ -29,6 +29,21 @@ namespace MeetingAndTaskManagement_API.Tests.Services.Notifications
         }
 
         [Fact]
+        public async Task InvitationEmailCannotBeDisabledInSettings()
+        {
+            var repository = new FakeNotificationRepository();
+            repository.Users.Add(NewUser(2));
+            var service = NewService(repository);
+            var result = await service.UpdateSettingsAsync(2, new UpdateNotificationSettingsRequestDTO
+            {
+                Items = new() { new() { Type = NotificationTypes.MeetingInvited, InApp = true, Email = false } }
+            });
+            Assert.True(result.Items.Single(item => item.Type == NotificationTypes.MeetingInvited).Email);
+            await service.NotifyAsync(NotificationTypes.MeetingInvited, new[] { 2 }, 1, "Invitation", "Meeting invitation");
+            Assert.Single(repository.Emails);
+        }
+
+        [Fact]
         public async Task Notify_SkipsActorAndInactiveUsers()
         {
             var repository = new FakeNotificationRepository();
@@ -71,8 +86,9 @@ namespace MeetingAndTaskManagement_API.Tests.Services.Notifications
 
             var notification = Assert.Single(repository.Notifications);
             Assert.Equal(3, notification.UserId);
-            var email = Assert.Single(repository.Emails);
-            Assert.Equal("user3@mtms.local", email.ToEmail);
+            Assert.Equal(2, repository.Emails.Count);
+            Assert.Contains(repository.Emails, email => email.ToEmail == "user2@mtms.local");
+            Assert.Contains(repository.Emails, email => email.ToEmail == "user3@mtms.local");
         }
 
         [Fact]

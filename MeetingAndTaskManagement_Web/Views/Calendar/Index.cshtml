@@ -70,14 +70,10 @@
         </div>
 
         <ul class="ms-cal-legend cal-legend" aria-label="Chú thích">
-            <li><span class="cal-swatch cal-swatch-unconfirmed"></span> Chưa xác nhận</li>
             <li><span class="cal-swatch cal-swatch-closed"></span> Đã kết thúc</li>
-            <li><span class="cal-swatch cal-swatch-task"></span> Hạn chót công việc</li>
-            <li><span class="cal-swatch cal-swatch-overdue"></span> Quá hạn</li>
         </ul>
 
-        <div id="calendar" data-events-url="/ajax/calendar/events" data-card-url="/ajax/calendar/meetings/{id}" data-move-url="/ajax/meetings/{id}/move" data-create-url="@Url.Action("Create", "Meetings")"></div>
-        <form id="calendarToken" class="d-none">@Html.AntiForgeryToken()</form>
+        <div id="calendar" data-events-url="/ajax/calendar/events" data-card-url="/ajax/calendar/meetings/{id}"></div>
     </section>
 
     @* ---------- Phải: chi tiết cuộc họp đang chọn ---------- *@

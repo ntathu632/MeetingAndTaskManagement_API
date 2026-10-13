@@ -845,7 +845,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
         // FR-MTG-06: người được mời phản hồi Tham gia / Từ chối / Chưa chắc
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Respond(int id, ParticipantResponse? response, string? comment)
+        public async Task<IActionResult> Respond(int id, ParticipantResponse? response, string? comment, bool fromList = false)
         {
             try
             {
@@ -867,7 +867,8 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 return StatusCode(StatusCodes.Status403Forbidden);
             }
 
-            return RedirectToAction(nameof(Details), new { id });
+            return fromList ? RedirectToAction(nameof(Index), new { scope = MeetingListScope.Invited })
+                : RedirectToAction(nameof(Details), new { id });
         }
     }
 }

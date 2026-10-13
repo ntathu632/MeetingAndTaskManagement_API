@@ -1,6 +1,8 @@
 using System.Globalization;
+using MeetingAndTaskManagement_Contracts.DTO;
 using MeetingAndTaskManagement_Contracts.DTO.Calendar;
 using MeetingAndTaskManagement_Contracts.DTO.Meetings;
+using MeetingAndTaskManagement_Contracts.DTO.Rooms;
 using MeetingAndTaskManagement_Contracts.Enums;
 using MeetingAndTaskManagement_Contracts.Errors;
 using MeetingAndTaskManagement_Web.ApiClients;
@@ -24,7 +26,77 @@ namespace MeetingAndTaskManagement_Web.Controllers
             _apiClient = apiClient;
         }
 
-        public IActionResult Index() => View();
+        public async Task<IActionResult> Index()
+        {
+            var names = new HashSet<string>();
+            for (var page = 1; ; page++)
+            {
+                var rooms = await _apiClient.GetAsync<PagedResultDTO<RoomDTO>>($"rooms?page={page}&pageSize=100", HttpContext.RequestAborted);
+                foreach (var room in rooms.Items) { names.Add(room.Name); }
+                if (page >= rooms.TotalPages) { break; }
+            }
+            ViewData["Rooms"] = names.OrderBy(name => name).ToList();
+            return View();
+        }
+
+        [HttpGet("/ajax/calendar/meetings/{id:int}")]
+        public async Task<IActionResult> MeetingCard(int id)
+        {
+            try
+            {
+                // API kiểm tra quyền xem cuộc họp trước khi trả dữ liệu cho khung chi tiết.
+                var meeting = await _apiClient.GetAsync<MeetingDTO>($"meetings/{id}", HttpContext.RequestAborted);
+                RoomDTO? room = null;
+                if (meeting.RoomId is int roomId)
+                {
+                    try
+                    {
+                        room = await _apiClient.GetAsync<RoomDTO>($"rooms/{roomId}", HttpContext.RequestAborted);
+                    }
+                    catch (ApiException exception) when (exception.Status == StatusCodes.Status404NotFound)
+                    {
+                        // Cuộc họp vẫn xem được khi phòng không còn trong danh mục.
+                    }
+                }
+
+                var start = VietnamTime.FromUtc(meeting.StartTime);
+                var minutes = (int)(meeting.EndTime - meeting.StartTime).TotalMinutes;
+                return Json(new
+                {
+                    meeting.Id,
+                    meeting.Title,
+                    status = meeting.Status.ToString(),
+                    statusLabel = MeetingLabels.Status(meeting.Status),
+                    meeting.SeriesId,
+                    weekday = start.DayOfWeek == DayOfWeek.Sunday ? "Chủ nhật" : $"Thứ {(int)start.DayOfWeek + 1}",
+                    when = VietnamTime.Range(meeting.StartTime, meeting.EndTime),
+                    duration = minutes >= 60
+                        ? $"{minutes / 60} giờ" + (minutes % 60 > 0 ? $" {minutes % 60} phút" : string.Empty)
+                        : $"{minutes} phút",
+                    meeting.OnlineLink,
+                    room = room == null ? null : new { room.Name, room.Location, room.Capacity, room.ImageFile },
+                    participants = meeting.Participants.Select(participant => new
+                    {
+                        id = participant.UserId,
+                        name = participant.FullName,
+                        role = participant.UserId == meeting.Chair.Id ? "Chủ trì"
+                            : participant.UserId == meeting.Secretary?.Id ? "Thư ký"
+                            : participant.UserId == meeting.Organizer.Id ? "Người tổ chức" : ""
+                    }),
+                    equipment = room?.Equipment.Select(equipment => equipment.Name).ToList() ?? new List<string>(),
+                    meeting.Description,
+                    detailUrl = Url.Action("Details", "Meetings", new { id })
+                });
+            }
+            catch (ApiException exception) when (exception.Status is StatusCodes.Status404NotFound or StatusCodes.Status403Forbidden)
+            {
+                return StatusCode(exception.Status, new { message = "Cuộc họp không còn tồn tại hoặc bạn không có quyền xem." });
+            }
+            catch (ApiException)
+            {
+                return StatusCode(StatusCodes.Status502BadGateway, new { message = "Chưa tải được chi tiết cuộc họp. Vui lòng thử lại." });
+            }
+        }
 
         // SRS 9.3: FullCalendar gọi với start / end của khung đang xem
         [HttpGet("/ajax/calendar/events")]
@@ -39,7 +111,9 @@ namespace MeetingAndTaskManagement_Web.Controllers
             {
                 var url = $"calendar?from={Uri.EscapeDataString(ToUtcString(from))}&to={Uri.EscapeDataString(ToUtcString(to))}";
                 var events = await _apiClient.GetAsync<List<CalendarEventDTO>>(url);
-                return Json(events.Select(CalendarEventMapper.ToFullCalendar));
+                return Json(events
+                    .Where(calendarEvent => calendarEvent.Kind != CalendarEventKinds.Task)
+                    .Select(CalendarEventMapper.ToFullCalendar));
             }
             catch (ApiException exception) when (exception.Status == StatusCodes.Status400BadRequest)
             {
