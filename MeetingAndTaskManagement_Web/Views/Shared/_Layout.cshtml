@@ -92,9 +92,13 @@
     <script src="~/js/site.js" asp-append-version="true"></script>
     @if (showSidebar)
     {
-        <partial name="_HoldWidget" />
+        <div class="floating-cards">
+            <partial name="_StartWidget" />
+            <partial name="_HoldWidget" />
+        </div>
         <script src="~/js/notifications.js" asp-append-version="true"></script>
         <script src="~/js/hold-widget.js" asp-append-version="true"></script>
+        <script src="~/js/start-widget.js" asp-append-version="true"></script>
     }
     @await RenderSectionAsync("Scripts", required: false)
 </body>

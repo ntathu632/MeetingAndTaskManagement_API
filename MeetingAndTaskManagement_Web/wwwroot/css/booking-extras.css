@@ -1,9 +1,19 @@
 /* Thẻ nổi đếm ngược giữ phòng, lịch phòng trong ngày ở form đặt phòng, dòng "Hôm nay đã đặt" ở thẻ phòng (BR-MTG-22) */
-.hold-widget {
+/* Khung chung cho các thẻ nổi (nhắc mở họp, giữ phòng): xếp dọc ở góc phải dưới */
+.floating-cards {
     position: fixed;
     right: 1rem;
     bottom: 1rem;
     z-index: 1080;
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+    align-items: flex-end;
+    pointer-events: none;
+}
+.floating-cards > * { pointer-events: auto; }
+.hold-widget, .start-widget {
+    position: relative;
     width: 17rem;
     max-width: calc(100vw - 2rem);
     background: #fff;
@@ -34,7 +44,34 @@
     cursor: pointer;
 }
 @media (max-width: 991.98px) {
-    body.has-bottom-nav .hold-widget { bottom: 5rem; }
+    body.has-bottom-nav .floating-cards { bottom: 5rem; }
+}
+.start-widget {
+    max-width: calc(100vw - 2rem);
+    background: #fff;
+    border: 1px solid #E6DCCD;
+    border-left: 0.4rem solid #2F8F5B;
+    border-radius: 0.9rem;
+    box-shadow: 0 0.5rem 1.5rem rgba(53, 73, 91, 0.2);
+    padding: 0.7rem 2rem 0.7rem 0.9rem;
+}
+.start-widget.d-none { display: none; }
+.start-widget-link { color: inherit; text-decoration: none; display: block; }
+.start-widget-link:hover .start-cta { text-decoration: underline; }
+.start-widget .start-time { font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.2; color: #35495B; }
+.start-widget .start-cta { color: #2F8F5B; font-weight: 600; }
+.start-widget--late { border-left-color: #C0392B; }
+.start-widget--late .start-time { color: #C0392B; }
+.start-widget-close {
+    position: absolute;
+    top: 0.2rem;
+    right: 0.4rem;
+    border: 0;
+    background: transparent;
+    font-size: 1.3rem;
+    line-height: 1;
+    color: #6B7785;
+    cursor: pointer;
 }
 
 .room-day-bar {

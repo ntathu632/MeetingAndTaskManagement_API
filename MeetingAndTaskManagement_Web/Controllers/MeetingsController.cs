@@ -645,6 +645,10 @@ namespace MeetingAndTaskManagement_Web.Controllers
             {
                 return "Cuộc họp vừa được người khác cập nhật, vui lòng tải lại trang rồi thao tác lại";
             }
+            if (exception.Code == ErrorCodes.MeetingTooEarly)
+            {
+                return "Cuộc họp hiện chưa tới giờ. Bạn chỉ có thể bắt đầu họp sớm nhất 15 phút trước giờ họp.";
+            }
             if (exception.Code == ErrorCodes.RoomConflict)
             {
                 return "Phòng đã có cuộc họp khác trong khoảng thời gian này";

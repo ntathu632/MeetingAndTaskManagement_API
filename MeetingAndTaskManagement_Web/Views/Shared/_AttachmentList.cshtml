@@ -39,14 +39,14 @@ else
             <input type="hidden" name="entityType" value="@Model.EntityType" />
             <input type="hidden" name="entityId" value="@Model.EntityId" />
             <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
-            <div class="col-12 col-md">
+            <div class="col-12">
                 <label for="attachmentFile" class="form-label small mb-1">Tải tài liệu lên</label>
-                <input id="attachmentFile" type="file" name="file" class="form-control"
-                       accept=".pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg" required />
+                <div class="d-flex flex-column flex-sm-row gap-2 align-items-stretch">
+                    <input id="attachmentFile" type="file" name="file" class="form-control flex-grow-1"
+                           accept=".pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg" required />
+                    <button type="submit" class="btn btn-primary flex-shrink-0 px-4">Tải lên</button>
+                </div>
                 <div class="form-text">PDF, Word, Excel, PowerPoint, PNG, JPG. Tối đa @AttachmentLabels.Size(Model.List.MaxFileBytes) mỗi tệp, @Model.List.MaxFiles tệp mỗi mục.</div>
-            </div>
-            <div class="col-12 col-md-auto">
-                <button type="submit" class="btn btn-primary w-100">Tải lên</button>
             </div>
         </form>
     </div>

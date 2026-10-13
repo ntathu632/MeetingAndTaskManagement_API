@@ -6,6 +6,7 @@
 @{
     ViewData["Title"] = "Cuộc họp";
     var filter = Model.Filter;
+    var nowUtc = DateTime.UtcNow;
     // Trang chưa được làm thì không có link; tự bật khi có trang
     var canCreate = PageAvailability.Exists("Meetings", "Create");
     var hasDetails = PageAvailability.Exists("Meetings", "Details");
@@ -78,45 +79,64 @@
 }
 else
 {
-    <ul class="list-group">
-        @foreach (var meeting in Model.Meetings)
-        {
-            <li class="list-group-item">
-                <div class="d-flex flex-wrap align-items-center gap-2">
-                    @if (hasDetails)
+    <div class="card mb-3">
+        <div class="table-responsive">
+            <table class="table align-middle mb-0 meeting-list-table">
+                <thead>
+                    <tr>
+                        <th scope="col" style="width:11rem">Thời gian</th>
+                        <th scope="col">Cuộc họp</th>
+                        <th scope="col" style="width:11rem">Người tổ chức</th>
+                        <th scope="col" class="text-center" style="width:6rem">Tham dự</th>
+                        <th scope="col" style="width:14rem">Trạng thái</th>
+                        <th scope="col" style="width:9rem">Phản hồi của bạn</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var meeting in Model.Meetings)
                     {
-                        <a class="fw-semibold text-decoration-none" asp-action="Details" asp-route-id="@meeting.Id">@meeting.Title</a>
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">@VietnamTime.Date(meeting.StartTime)</div>
+                                <div class="small text-muted">@VietnamTime.Time(meeting.StartTime) – @VietnamTime.Time(meeting.EndTime)</div>
+                            </td>
+                            <td>
+                                @if (hasDetails)
+                                {
+                                    <a class="fw-semibold text-decoration-none text-break" asp-action="Details" asp-route-id="@meeting.Id">@meeting.Title</a>
+                                }
+                                else
+                                {
+                                    <span class="fw-semibold text-break">@meeting.Title</span>
+                                }
+                                @if (meeting.IsPrivate) { <i class="fas fa-lock small text-muted ms-1" title="Cuộc họp riêng tư" aria-label="Cuộc họp riêng tư"></i> }
+                                <div class="small text-muted">@MeetingLabels.Type(meeting.Type)@(meeting.RoomName != null ? " · " + meeting.RoomName : "")</div>
+                            </td>
+                            <td class="text-break">@meeting.Organizer.FullName</td>
+                            <td class="text-center">@meeting.ParticipantCount</td>
+                            <td>
+                                @{ var display = MeetingLabels.Display(meeting.Status, meeting.StartTime, meeting.EndTime, nowUtc); }
+                                <span class="badge @display.Badge">@display.Text</span>
+                                @if (meeting.Status == MeetingStatus.InProgress && hasDetails)
+                                {
+                                    <div class="mt-1"><a class="btn btn-success btn-sm" asp-action="Details" asp-route-id="@meeting.Id">Vào họp</a></div>
+                                }
+                            </td>
+                            <td class="small">
+                                @if (meeting.MyResponse is { } response && meeting.Status != MeetingStatus.Draft)
+                                {
+                                    @MeetingLabels.Response(response)
+                                }
+                                else
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                            </td>
+                        </tr>
                     }
-                    else
-                    {
-                        <span class="fw-semibold">@meeting.Title</span>
-                    }
-                    <span class="badge @MeetingLabels.StatusBadge(meeting.Status)">@MeetingLabels.Status(meeting.Status)</span>
-                    @if (meeting.DisplayLabel != null)
-                    {
-                        <span class="badge bg-warning text-dark">@meeting.DisplayLabel</span>
-                    }
-                    @if (meeting.IsPrivate)
-                    {
-                        <span class="badge bg-light text-dark border">Riêng tư</span>
-                    }
-                </div>
-                <div class="small text-muted mt-1">@VietnamTime.Range(meeting.StartTime, meeting.EndTime)</div>
-                <div class="small text-muted">
-                    @MeetingLabels.Type(meeting.Type)@(meeting.RoomName != null ? " · " + meeting.RoomName : "")
-                </div>
-                <div class="small text-muted">
-                    Người tổ chức: @meeting.Organizer.FullName · @meeting.ParticipantCount người tham dự
-                </div>
-                @if (meeting.MyResponse is { } response && meeting.Status != MeetingStatus.Draft)
-                {
-                    <div class="mt-1">
-                        <span class="small text-muted">Phản hồi của bạn:</span>
-                        <span class="badge @MeetingLabels.ResponseBadge(response)">@MeetingLabels.Response(response)</span>
-                    </div>
-                }
-            </li>
-        }
-    </ul>
+                </tbody>
+            </table>
+        </div>
+    </div>
     <partial name="_Pagination" model="Model.Pagination" />
 }

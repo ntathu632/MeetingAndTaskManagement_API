@@ -46,6 +46,21 @@ namespace MeetingAndTaskManagement_Web.Models.Meetings
             _ => "bg-secondary"
         };
 
+        // Nhãn hiển thị theo trạng thái VÀ giờ họp (danh sách và trang chi tiết): thay cho nhãn "Đã lên lịch" chung chung
+        public static (string Text, string Badge) Display(MeetingStatus status, DateTime startUtc, DateTime endUtc, DateTime nowUtc)
+        {
+            switch (status)
+            {
+                case MeetingStatus.Draft: return ("Nháp", "bg-secondary");
+                case MeetingStatus.Cancelled: return ("Đã hủy", "bg-danger");
+                case MeetingStatus.Closed: return ("Đã kết thúc", "bg-dark");
+                case MeetingStatus.InProgress: return ("Đang diễn ra", "bg-success");
+            }
+            if (nowUtc > endUtc) { return ("Quá giờ, chưa ai mở", "bg-warning text-dark"); }
+            if (startUtc - nowUtc <= TimeSpan.FromHours(24)) { return ("Sắp bắt đầu", "bg-info text-dark"); }
+            return ("Chưa diễn ra", "bg-primary");
+        }
+
         public static string Type(MeetingType type) => type switch
         {
             MeetingType.Offline => "Trực tiếp",

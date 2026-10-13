@@ -71,6 +71,35 @@ namespace MeetingAndTaskManagement_Web.Controllers
             }
         }
 
+        // Thẻ nhắc nổi: cuộc họp sắp tới giờ (trước 15 phút) mà tôi có quyền bắt đầu (BR-MTG-23); null nếu không có
+        [HttpGet("/ajax/my-start")]
+        public async Task<IActionResult> MyStart()
+        {
+            try
+            {
+                var item = (await _apiClient.GetAsync<List<MeetingAndTaskManagement_Contracts.DTO.Meetings.MeetingStartReminderDTO>>("meetings/my-start")).FirstOrDefault();
+                if (item == null)
+                {
+                    return Json((object?)null);
+                }
+
+                return Json(new
+                {
+                    id = item.Id,
+                    title = item.Title,
+                    roomName = item.RoomName,
+                    startAt = DateTime.SpecifyKind(item.StartTime, DateTimeKind.Utc).ToString("o"),
+                    cancelAt = DateTime.SpecifyKind(item.CancelAt, DateTimeKind.Utc).ToString("o"),
+                    startLabel = VietnamTime.Time(item.StartTime),
+                    url = Url.Action("Details", "Meetings", new { id = item.Id })
+                });
+            }
+            catch (ApiException)
+            {
+                return Json((object?)null);
+            }
+        }
+
         // Lịch một ngày của phòng (giờ Việt Nam) cho form đặt phòng: các khung đã có người đặt; cuộc họp riêng tư chỉ hiện "Đã đặt" (BR-MTG-16)
         [HttpGet("/ajax/rooms/{id:int}/day")]
         public async Task<IActionResult> RoomDay(int id, DateOnly date)

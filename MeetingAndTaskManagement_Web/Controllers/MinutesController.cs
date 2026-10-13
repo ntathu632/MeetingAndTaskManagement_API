@@ -59,6 +59,11 @@ namespace MeetingAndTaskManagement_Web.Controllers
             {
                 return NotFound();
             }
+            catch (ApiException exception) when (exception.Status == StatusCodes.Status400BadRequest)
+            {
+                TempData[AccountController.ErrorMessageKey] = "Cuộc họp chưa bắt đầu nên chưa xuất được biên bản.";
+                return RedirectToAction("Details", "Meetings", new { id = meetingId });
+            }
         }
 
         [HttpPost]
