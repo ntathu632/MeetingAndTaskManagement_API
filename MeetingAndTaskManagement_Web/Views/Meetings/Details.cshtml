@@ -54,10 +54,8 @@
         if (span.TotalDays < 1) { return "còn " + (int)span.TotalHours + " giờ " + span.Minutes + " phút"; }
         return "còn " + (int)span.TotalDays + " ngày " + span.Hours + " giờ";
     }
-    // Chỉ được vào họp khi cuộc họp đã được mở (Đang họp); chủ trì hoặc thư ký phải bấm Bắt đầu họp trước
-    var canEnter = isInvolved && Model.Status == MeetingStatus.InProgress;
-    var waitingToOpen = isInvolved && Model.Status == MeetingStatus.Scheduled && !isPastEnd && untilStart.TotalMinutes <= 15;
-    var canOpenMeeting = Can(MeetingActions.Start);
+    var canEnter = isInvolved && (Model.Status == MeetingStatus.InProgress
+        || (Model.Status == MeetingStatus.Scheduled && !isPastEnd && untilStart.TotalMinutes <= 15));
     Uri? joinLink = null;
     var hasOnlineLink = Model.Type != MeetingType.Offline && Uri.TryCreate(Model.OnlineLink, UriKind.Absolute, out joinLink)
         && (joinLink.Scheme == Uri.UriSchemeHttps || joinLink.Scheme == Uri.UriSchemeHttp);
@@ -94,30 +92,13 @@ else if (Model.Status == MeetingStatus.Scheduled || Model.Status == MeetingStatu
             }
             @if (!canEnter && hasOnlineLink && isInvolved && Model.Status == MeetingStatus.Scheduled)
             {
-                <span class="small d-block text-muted">
-                    @if (canOpenMeeting)
-                    {
-                        <text>Hãy bấm <strong>Bắt đầu họp</strong> để mở cuộc họp cho mọi người cùng vào (sớm nhất 15 phút trước giờ họp).</text>
-                    }
-                    else if (waitingToOpen)
-                    {
-                        <text>Chờ chủ trì mở cuộc họp. Liên kết họp sẽ mở khi cuộc họp bắt đầu.</text>
-                    }
-                    else
-                    {
-                        <text>Liên kết họp sẽ mở khi chủ trì bắt đầu cuộc họp.</text>
-                    }
-                </span>
+                <span class="small d-block text-muted">Liên kết họp sẽ mở trước giờ họp 15 phút.</span>
             }
         </div>
         <div class="d-flex flex-wrap gap-2">
             @if (canEnter && hasOnlineLink)
             {
                 <a class="btn btn-primary" href="@joinLink!.AbsoluteUri" target="_blank" rel="noopener noreferrer">Mở liên kết họp</a>
-            }
-            else if (waitingToOpen && hasOnlineLink)
-            {
-                <button type="button" class="btn btn-primary" disabled title="Cuộc họp chưa được mở">Mở liên kết họp</button>
             }
         </div>
         @if (canEnter && !hasOnlineLink)
