@@ -85,6 +85,7 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
                 Title = m.Title,
                 StartTime = m.StartTime,
                 RoomName = m.Room?.Name,
+                CanStart = m.OrganizerId == userId || m.ChairId == userId || m.SecretaryId == userId,
                 CancelAt = m.StartTime.AddMinutes(NoShowCancelMinutes)
             }).ToList();
         }

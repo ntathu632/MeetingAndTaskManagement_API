@@ -83,7 +83,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
         // Lượt giữ phòng còn hạn của một người đặt (sắp hết hạn nhất), kèm phòng; null nếu không có (BR-MTG-22)
         Task<Meeting?> GetActiveHoldAsync(int organizerId, DateTime nowUtc);
 
-        // BR-MTG-23: cuộc họp sắp tới giờ mà người dùng là người tổ chức, chủ trì hoặc thư ký (cửa sổ 15 phút trước và sau giờ bắt đầu)
+        // BR-MTG-23: cuộc họp sắp tới giờ mà người dùng tham dự (không tính người đã từ chối) hoặc là người tổ chức, chủ trì, thư ký (cửa sổ 15 phút trước và sau giờ bắt đầu)
         Task<List<Meeting>> GetStartRemindersAsync(int userId, DateTime fromUtc, DateTime toUtc);
 
         // BR-MTG-23: cuộc họp Đã lên lịch đã quá giờ bắt đầu mà chưa ai mở (kèm người tham dự), chỉ xét trong khoảng gần đây

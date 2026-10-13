@@ -224,7 +224,8 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
             return _dbContext.Meetings.AsNoTracking()
                 .Include(m => m.Room)
                 .Where(m => !m.IsRoomBooking && m.Status == MeetingStatus.Scheduled
-                    && (m.OrganizerId == userId || m.ChairId == userId || m.SecretaryId == userId)
+                    && (m.OrganizerId == userId || m.ChairId == userId || m.SecretaryId == userId
+                        || m.Participants.Any(p => p.UserId == userId && p.Response != ParticipantResponse.Declined))
                     && m.StartTime >= fromUtc && m.StartTime <= toUtc)
                 .OrderBy(m => m.StartTime)
                 .ToListAsync();
