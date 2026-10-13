@@ -46,7 +46,7 @@
     var nowUtc = DateTime.UtcNow;
     var untilStart = Model.StartTime - nowUtc;
     var isPastEnd = nowUtc > Model.EndTime;
-    var isInvolved = myParticipant != null || keyPeople.Contains(currentUserId);
+    var isInvolved = keyPeople.Contains(currentUserId) || (myParticipant != null && myParticipant.Response != ParticipantResponse.Declined);
     string CountdownText(TimeSpan span)
     {
         if (span.TotalMinutes < 1) { return "ngay bây giờ"; }

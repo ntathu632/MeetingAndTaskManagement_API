@@ -1,5 +1,6 @@
 using MeetingAndTaskManagement_Contracts.DTO;
 using MeetingAndTaskManagement_Contracts.DTO.Notifications;
+using MeetingAndTaskManagement_Contracts.Enums;
 using MeetingAndTaskManagement_Web.ApiClients;
 using MeetingAndTaskManagement_Web.Models;
 using MeetingAndTaskManagement_Web.Models.Notifications;
@@ -10,7 +11,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
     // SCR-19, 20: danh sách thông báo và cài đặt thông báo (FR-NTF-01, 03, 06)
     public class NotificationsController : Controller
     {
-        private const int PageSize = 20;
+        private const int PageSize = 10;
 
         private readonly ApiClient _apiClient;
 
@@ -62,6 +63,13 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return RedirectToAction(nameof(Index), new { unreadOnly });
         }
 
+        // Các loại thông báo của chức năng không có trên giao diện Web (duyệt công việc, bình luận) không đưa vào trang cài đặt; API vẫn giữ cài đặt của chúng
+        private static readonly HashSet<string> HiddenSettingTypes = new()
+        {
+            NotificationTypes.TaskReviewRequested, NotificationTypes.TaskReviewed,
+            NotificationTypes.TaskCommented, NotificationTypes.TaskMentioned
+        };
+
         [HttpGet]
         public async Task<IActionResult> Settings()
         {
@@ -69,7 +77,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return View(new NotificationSettingsViewModel
             {
                 MeetingReminderMinutes = settings.MeetingReminderMinutes,
-                Items = settings.Items.Select(i => new NotificationSettingItemViewModel { Type = i.Type, InApp = i.InApp, Email = i.Email }).ToList()
+                Items = settings.Items.Where(i => !HiddenSettingTypes.Contains(i.Type)).Select(i => new NotificationSettingItemViewModel { Type = i.Type, InApp = i.InApp, Email = i.Email }).ToList()
             });
         }
 

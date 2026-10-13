@@ -1,7 +1,7 @@
 @model MeetingAndTaskManagement_Web.Models.Account.ProfileViewModel
 @{
     ViewData["Title"] = "Hồ sơ cá nhân";
-    var initial = string.IsNullOrWhiteSpace(Model.FullName) ? "?" : Model.FullName.Trim()[0].ToString().ToUpperInvariant();
+    var initial = string.IsNullOrWhiteSpace(Model.FullName) ? "?" : Model.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Last()[..1].ToUpperInvariant();
 }
 
 <h1 class="h4 mb-3">Hồ sơ cá nhân</h1>

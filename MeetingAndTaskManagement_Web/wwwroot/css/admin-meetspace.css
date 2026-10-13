@@ -246,3 +246,10 @@ html, body { height: 100%; }
   .sidebar .nav-item .nav-link { width: auto; }
 }
 .temp-password { font-family: SFMono-Regular, Consolas, monospace; font-size: 1.3rem; letter-spacing: 0.05em; color: var(--ms-brown); background-color: var(--ms-cream); }
+
+/* Ô chọn ngày dd/mm/yyyy (vietnam-date.js): ô gốc type="date" ẩn, nút lịch nằm trong ô nhập */
+.vn-date { position: relative; }
+.vn-date > input.form-control:not(.vn-date-native) { padding-right: 2.75rem; }
+.vn-date-native { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; padding: 0; border: 0; }
+.vn-date-btn { position: absolute; top: 50%; right: .4rem; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; color: var(--ms-muted); padding: .35rem .5rem; border-radius: .5rem; }
+.vn-date-btn:hover, .vn-date-btn:focus-visible { color: var(--ms-navy); background: var(--ms-beige); }

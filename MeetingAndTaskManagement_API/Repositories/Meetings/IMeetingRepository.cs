@@ -88,6 +88,7 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
 
         // BR-MTG-23: cuộc họp Đã lên lịch đã quá giờ bắt đầu mà chưa ai mở (kèm người tham dự), chỉ xét trong khoảng gần đây
         Task<List<Meeting>> GetNoShowMeetingsAsync(DateTime startedBeforeUtc, DateTime notBeforeUtc);
+        Task<List<Meeting>> GetOverdueInProgressMeetingsAsync(DateTime endedBeforeUtc);
 
         // Hủy các lượt giữ phòng quá hạn (BR-MTG-22) để nhả phòng; trả về số lượt đã hủy
         Task<int> ReleaseExpiredHoldsAsync(DateTime nowUtc);

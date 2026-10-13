@@ -9,19 +9,20 @@
     <a class="btn btn-outline-secondary btn-sm" asp-action="Index">Về danh sách thông báo</a>
 </div>
 
-<form asp-action="Settings" method="post">
-    <div class="mb-3">
+<form asp-action="Settings" method="post" class="ns-form">
+    <section class="ms-panel ns-reminder">
         <label asp-for="MeetingReminderMinutes" class="form-label"></label>
-        <select asp-for="MeetingReminderMinutes" class="form-select w-auto">
+        <select asp-for="MeetingReminderMinutes" class="form-select ns-select">
             @foreach (var minutes in NotificationSettingsViewModel.ReminderOptions)
             {
                 <option value="@minutes" selected="@(minutes == Model.MeetingReminderMinutes)">@minutes phút</option>
             }
         </select>
-    </div>
+    </section>
 
+    <section class="ms-panel ns-table-panel">
     <div class="table-responsive">
-        <table class="table align-middle">
+        <table class="table align-middle ns-table">
             <thead>
                 <tr>
                     <th>Loại thông báo</th>
@@ -56,6 +57,7 @@
             </tbody>
         </table>
     </div>
+    </section>
 
     <button type="submit" class="btn btn-primary">Lưu</button>
 </form>

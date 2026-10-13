@@ -24,6 +24,7 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
 
         // BR-MTG-23: tự hủy cuộc họp quá 15 phút sau giờ bắt đầu mà chưa ai mở, lý do "Người chủ trì vắng mặt"; tác vụ nền gọi mỗi 30 giây
         Task<int> CancelNoShowMeetingsAsync();
+        Task<int> CloseOverdueMeetingsAsync();
 
         // Nhả các lượt giữ phòng quá hạn; tác vụ nền gọi mỗi 30 giây
         Task<int> ReleaseExpiredHoldsAsync();

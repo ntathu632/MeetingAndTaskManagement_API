@@ -121,7 +121,7 @@ else
                             <td>
                                 @{ var display = MeetingLabels.Display(meeting.Status, meeting.StartTime, meeting.EndTime, nowUtc); }
                                 <span class="badge @display.Badge">@display.Text</span>
-                                @if (meeting.Status == MeetingStatus.InProgress && hasDetails)
+                                @if (meeting.Status == MeetingStatus.InProgress && hasDetails && meeting.MyResponse != ParticipantResponse.Declined)
                                 {
                                     <div class="mt-1"><a class="btn btn-success btn-sm" asp-action="Details" asp-route-id="@meeting.Id">Vào họp</a></div>
                                 }

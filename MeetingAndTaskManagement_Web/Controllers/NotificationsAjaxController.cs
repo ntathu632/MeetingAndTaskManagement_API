@@ -10,7 +10,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
     [Route("ajax/notifications")]
     public class NotificationsAjaxController : Controller
     {
-        private const int LatestCount = 5;
+        private const int LatestCount = 20;
 
         private readonly ApiClient _apiClient;
 

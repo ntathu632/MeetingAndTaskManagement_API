@@ -61,7 +61,7 @@
         locale: 'vi',
         timeZone: 'UTC',
         firstDay: 1,
-        initialView: isNarrow() ? 'listWeek' : 'timeGridWeek',
+        initialView: 'dayGridMonth',
         headerToolbar: false,
         height: calendarHeight(),
         nowIndicator: true,

@@ -93,8 +93,9 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
         public async Task<int> CancelNoShowMeetingsAsync()
         {
             var now = _timeProvider.GetUtcNow().UtcDateTime;
-            // Chỉ xét cuộc họp vừa quá hạn trong vài giờ gần đây (không quét lại dữ liệu cũ khi máy chủ bật lại)
-            var items = await _meetingRepository.GetNoShowMeetingsAsync(now.AddMinutes(-NoShowCancelMinutes), now.AddHours(-6));
+            // Hủy mọi cuộc họp quá hạn chưa ai mở, kể cả cuộc họp cũ còn sót; chỉ báo người tham dự khi cuộc họp mới quá hạn trong vài giờ gần đây
+            var items = await _meetingRepository.GetNoShowMeetingsAsync(now.AddMinutes(-NoShowCancelMinutes), DateTime.MinValue);
+            var notifyAfter = now.AddHours(-6);
             var cancelled = 0;
             foreach (var meeting in items)
             {
@@ -112,6 +113,11 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
                 }
 
                 cancelled++;
+                if (meeting.StartTime < notifyAfter)
+                {
+                    continue;
+                }
+
                 await _notificationService.NotifyAsync(NotificationTypes.MeetingCancelled,
                     meeting.Participants.Select(p => p.UserId).Append(meeting.OrganizerId).Distinct(), null,
                     $"Cuộc họp bị hủy: {meeting.Title}",
@@ -120,6 +126,40 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
             }
 
             return cancelled;
+        }
+
+        // Quá giờ kết thúc thì tự chuyển Đang họp sang Đã kết thúc để không còn cuộc họp treo trạng thái; người từng mở lại thì không tự đóng lại
+        public async Task<int> CloseOverdueMeetingsAsync()
+        {
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            var items = await _meetingRepository.GetOverdueInProgressMeetingsAsync(now);
+            var closed = 0;
+            foreach (var meeting in items)
+            {
+                meeting.Status = MeetingStatus.Closed;
+                try
+                {
+                    await _meetingRepository.SaveChangesAsync();
+                }
+                catch (ConcurrencyConflictException)
+                {
+                    // Có người vừa sửa hoặc kết thúc cuộc họp: bỏ qua, lượt sau xét lại
+                    continue;
+                }
+
+                closed++;
+                await _activityLogService.LogAsync(ActivityActions.MeetingClosed, null, EntityType, meeting.Id,
+                    $"Tự động kết thúc cuộc họp \"{meeting.Title}\" vì đã qua giờ kết thúc", false);
+                var attended = meeting.Participants
+                    .Where(p => p.Response == ParticipantResponse.Accepted || p.Attendance == Attendance.Present)
+                    .Select(p => p.UserId);
+                await _notificationService.NotifyAsync(NotificationTypes.MeetingClosed, attended, null,
+                    $"Cuộc họp đã kết thúc: {meeting.Title}",
+                    $"Cuộc họp \"{meeting.Title}\" đã kết thúc.",
+                    "Meeting", meeting.Id, MeetingLink(meeting.Id));
+            }
+
+            return closed;
         }
 
         public Task<int> ReleaseExpiredHoldsAsync() =>

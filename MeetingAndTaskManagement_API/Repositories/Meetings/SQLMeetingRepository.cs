@@ -240,6 +240,16 @@ namespace MeetingAndTaskManagement_API.Repositories.Meetings
                 .ToListAsync();
         }
 
+        // Cuộc họp đang họp đã qua giờ kết thúc; bỏ qua cuộc họp từng được mở lại (người tổ chức cố ý họp tiếp)
+        public Task<List<Meeting>> GetOverdueInProgressMeetingsAsync(DateTime endedBeforeUtc)
+        {
+            return _dbContext.Meetings
+                .Include(m => m.Participants)
+                .Where(m => !m.IsRoomBooking && m.Status == MeetingStatus.InProgress && m.EndTime <= endedBeforeUtc
+                    && !_dbContext.ActivityLogs.Any(a => a.EntityType == "Meeting" && a.EntityId == m.Id && a.Action == ActivityActions.MeetingReopened))
+                .ToListAsync();
+        }
+
         public Task<int> ReleaseExpiredHoldsAsync(DateTime nowUtc)
         {
             return _dbContext.Meetings

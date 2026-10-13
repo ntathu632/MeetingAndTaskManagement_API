@@ -3552,6 +3552,8 @@ namespace MeetingAndTaskManagement_API.Tests.Services
 
             public Task<List<Meeting>> GetNoShowMeetingsAsync(DateTime startedBeforeUtc, DateTime notBeforeUtc) => Task.FromResult(new List<Meeting>());
 
+            public Task<List<Meeting>> GetOverdueInProgressMeetingsAsync(DateTime endedBeforeUtc) => Task.FromResult(new List<Meeting>());
+
             public Task<Meeting?> GetActiveHoldAsync(int organizerId, DateTime nowUtc) => Task.FromResult<Meeting?>(null);
 
             public Task<List<BusyParticipant>> FindBusyParticipantsAsync(IReadOnlyCollection<int> userIds, DateTime start, DateTime end, int? excludeMeetingId, bool includePending = false)

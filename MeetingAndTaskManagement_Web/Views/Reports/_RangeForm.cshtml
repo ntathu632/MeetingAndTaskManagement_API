@@ -3,7 +3,7 @@
 @{
     var groupBy = ViewData["GroupBy"] as string;
 }
-<form method="get" class="row g-2 mb-3">
+<form method="get" class="row g-2 ms-panel rp-filter">
     @if (groupBy != null)
     {
         <div class="col-12 col-sm-6 col-lg-3">
@@ -23,8 +23,8 @@
         <label for="to" class="form-label small mb-1">Đến ngày</label>
         <input id="to" name="to" type="date" class="form-control" value="@Model.To.ToString("yyyy-MM-dd")" required />
     </div>
-    <div class="col-12 col-lg-2 d-grid align-self-end">
+    <div class="col-12 col-lg-auto d-flex flex-wrap gap-2 align-self-end">
         <button type="submit" class="btn btn-outline-primary">Xem báo cáo</button>
-        <a class="btn btn-outline-secondary mt-2" asp-action="Export" asp-route-report="@ViewContext.RouteData.Values["action"]" asp-route-groupBy="@groupBy" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")">Xuất Excel</a>
+        <a class="btn btn-outline-secondary" asp-action="Export" asp-route-report="@ViewContext.RouteData.Values["action"]" asp-route-groupBy="@groupBy" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")">Xuất Excel</a>
     </div>
 </form>

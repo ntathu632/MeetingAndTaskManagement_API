@@ -13,63 +13,87 @@
     </ol>
 </nav>
 
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
-    <h1 class="h4 mb-0">@Model.Room.Name</h1>
-    <a class="btn btn-outline-primary btn-sm" asp-controller="Rooms" asp-action="Index" asp-route-roomId="@Model.Room.Id">Đặt phòng này</a>
-</div>
-<div class="small text-muted mb-3">
-    @(Model.Room.Location ?? "Chưa ghi vị trí") · @Model.Room.Capacity chỗ
-    @if (Model.Room.Equipment.Count > 0)
+<section class="ms-panel rs-hero">
+    @if (!string.IsNullOrEmpty(Model.Room.ImageFile))
     {
-        @(" · " + string.Join(", ", Model.Room.Equipment.Select(e => e.Name)))
+        <img class="ms-room-photo rs-photo" src="~/images/rooms/@Model.Room.ImageFile" width="1280" height="717" alt="@Model.Room.Name" />
     }
-</div>
-
-<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-    <a class="btn btn-outline-secondary btn-sm" asp-action="Schedule" asp-route-id="@Model.Room.Id" asp-route-date="@Model.WeekStart.AddDays(-7).ToString("yyyy-MM-dd")">&laquo; Tuần trước</a>
-    <a class="btn btn-outline-secondary btn-sm" asp-action="Schedule" asp-route-id="@Model.Room.Id">Tuần này</a>
-    <a class="btn btn-outline-secondary btn-sm" asp-action="Schedule" asp-route-id="@Model.Room.Id" asp-route-date="@Model.WeekStart.AddDays(7).ToString("yyyy-MM-dd")">Tuần sau &raquo;</a>
-    <span class="fw-semibold">@Model.WeekStart.ToString("dd/MM/yyyy") – @Model.WeekEnd.ToString("dd/MM/yyyy")</span>
-</div>
-
-<div class="list-group">
-    @foreach (var day in Model.Days)
+    else
     {
-        <div class="list-group-item @(day.IsToday ? "border-primary" : "")">
-            <div class="fw-semibold mb-1">
-                @dayNames[(int)day.Date.DayOfWeek], @day.Date.ToString("dd/MM")
-                @if (day.IsToday)
+        <div class="ms-room-photo ms-image-slot rs-photo" role="img" aria-label="Chưa có ảnh @Model.Room.Name"><span>Chưa có ảnh</span></div>
+    }
+    <div class="rs-info">
+        <h1 class="rs-name">@Model.Room.Name</h1>
+        <ul class="rs-facts">
+            <li><i class="fas fa-map-marker-alt" aria-hidden="true"></i> @(Model.Room.Location ?? "Chưa ghi vị trí")</li>
+            <li><i class="fas fa-users" aria-hidden="true"></i> @Model.Room.Capacity chỗ</li>
+        </ul>
+        @if (Model.Room.Equipment.Count > 0)
+        {
+            <div class="ms-room-tags">
+                @foreach (var item in Model.Room.Equipment)
                 {
-                    <span class="badge bg-primary ms-1">Hôm nay</span>
+                    <span class="ms-tag">@item.Name</span>
                 }
             </div>
-            @if (day.Items.Count == 0)
-            {
-                <div class="small text-muted">Phòng trống cả ngày.</div>
-            }
-            else
-            {
-                <ul class="list-unstyled mb-0">
-                    @foreach (var item in day.Items)
-                    {
-                        <li class="d-flex flex-wrap align-items-baseline gap-2 py-1">
-                            <span class="text-nowrap">@VietnamTime.Time(item.Start) – @VietnamTime.Time(item.End)</span>
-                            @if (item.Busy)
-                            {
-                                <span class="badge bg-secondary">Bận</span>
-                            }
-                            else
-                            {
-                                <a asp-controller="@(item.IsRoomBooking ? "Rooms" : "Meetings")" asp-action="@(item.IsRoomBooking ? "Booking" : "Details")" asp-route-id="@item.MeetingId" class="text-break">@item.Title</a>
-                                @if (item.OrganizerName != null)
-                                {
-                                    <span class="small text-muted">· @item.OrganizerName</span>
-                                }
-                            }
-                        </li>
-                    }
-                </ul>
-            }
+        }
+        <div class="rs-actions">
+            <a class="btn btn-primary" asp-controller="Rooms" asp-action="Index" asp-route-roomId="@Model.Room.Id">Đặt phòng này</a>
         </div>
-    }
-</div>
+    </div>
+</section>
+
+<section class="ms-panel">
+    <div class="rs-week">
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Schedule" asp-route-id="@Model.Room.Id" asp-route-date="@Model.WeekStart.AddDays(-7).ToString("yyyy-MM-dd")">&laquo; Tuần trước</a>
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Schedule" asp-route-id="@Model.Room.Id">Tuần này</a>
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Schedule" asp-route-id="@Model.Room.Id" asp-route-date="@Model.WeekStart.AddDays(7).ToString("yyyy-MM-dd")">Tuần sau &raquo;</a>
+        <span class="rs-range">@Model.WeekStart.ToString("dd/MM/yyyy") – @Model.WeekEnd.ToString("dd/MM/yyyy")</span>
+    </div>
+
+    <div class="rs-days">
+        @foreach (var day in Model.Days)
+        {
+            <div class="rs-day @(day.IsToday ? "is-today" : "")">
+                <div class="rs-date">
+                    @dayNames[(int)day.Date.DayOfWeek], @day.Date.ToString("dd/MM")
+                    @if (day.IsToday)
+                    {
+                        <span class="badge bg-primary ms-1">Hôm nay</span>
+                    }
+                </div>
+                <div class="rs-slots">
+                    @if (day.Items.Count == 0)
+                    {
+                        <div class="small text-muted">Phòng trống cả ngày.</div>
+                    }
+                    else
+                    {
+                        <ul class="list-unstyled mb-0">
+                            @foreach (var item in day.Items)
+                            {
+                                <li class="rs-slot">
+                                    <span class="rs-time">@VietnamTime.Time(item.Start) – @VietnamTime.Time(item.End)</span>
+                                    @if (item.Busy)
+                                    {
+                                        <span class="badge bg-secondary">Bận</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="rs-what">
+                                        <a asp-controller="@(item.IsRoomBooking ? "Rooms" : "Meetings")" asp-action="@(item.IsRoomBooking ? "Booking" : "Details")" asp-route-id="@item.MeetingId" class="text-break">@item.Title</a>
+                                        @if (item.OrganizerName != null)
+                                        {
+                                            <span class="small text-muted">· @item.OrganizerName</span>
+                                        }
+                                    </span>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</section>
