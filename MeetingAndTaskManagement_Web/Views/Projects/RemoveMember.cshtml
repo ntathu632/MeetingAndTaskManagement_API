@@ -1,10 +1,10 @@
 @using MeetingAndTaskManagement_Web.Models.Projects
 @model ProjectMemberConfirmViewModel
 @{
-    ViewData["Title"] = "Bớt thành viên";
+    ViewData["Title"] = "Xóa thành viên";
 }
 
-<h1 class="h4 mb-3">Bớt thành viên khỏi dự án</h1>
+<h1 class="h4 mb-3">Xóa thành viên khỏi dự án</h1>
 
 <div class="row">
     <div class="col-lg-6">
@@ -13,7 +13,7 @@
         <p class="text-muted">Dự án luôn phải còn ít nhất một trưởng dự án đang hoạt động.</p>
 
         <form asp-action="RemoveMember" asp-route-id="@Model.ProjectId" asp-route-userId="@Model.UserId" method="post" class="d-flex flex-column flex-sm-row gap-2">
-            <button type="submit" class="btn btn-danger">Bớt khỏi dự án</button>
+            <button type="submit" class="btn btn-danger">Xóa khỏi dự án</button>
             <a class="btn btn-outline-secondary" asp-action="Members" asp-route-id="@Model.ProjectId">Hủy</a>
         </form>
     </div>

@@ -2,6 +2,7 @@
 <div class="dropdown" id="notificationBell"
      data-count-url="@Url.Action("UnreadCount", "NotificationsAjax")"
      data-latest-url="@Url.Action("Latest", "NotificationsAjax")"
+     data-read-url="@Url.Action("MarkRead", "NotificationsAjax", new { id = 0 })"
      data-open-url="@Url.Action("Open", "Notifications")">
     <button class="ms-icon-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Thông báo">
         <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">

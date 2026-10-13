@@ -690,7 +690,7 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
             return (new TaskWatcherDTO { UserId = watcherUserId, FullName = DisplayName(watcherUser), AddedAt = watcher.AddedAt }, true);
         }
 
-        // FR-TSK-12: ai cũng bỏ theo dõi chính mình; chỉ người giao hoặc Admin bớt người khác. Người không theo dõi thì không đổi gì
+        // FR-TSK-12: ai cũng bỏ theo dõi chính mình; chỉ người giao hoặc Admin xóa người khác. Người không theo dõi thì không đổi gì
         public async Task RemoveWatcherAsync(int taskId, int watcherUserId, int userId, bool isAdmin)
         {
             var task = await LoadForWriteAsync(taskId, userId, isAdmin);
@@ -708,7 +708,7 @@ namespace MeetingAndTaskManagement_API.Services.Tasks
             var adminOverride = IsAdminOverride(task, userId, isAdmin);
             _taskRepository.RemoveWatcher(watcher);
             await SaveAsync();
-            await LogOverrideAsync(adminOverride, userId, task.Id, "Bớt người theo dõi công việc");
+            await LogOverrideAsync(adminOverride, userId, task.Id, "Xóa người theo dõi công việc");
         }
 
         // FR-TSK-15: người giao, trưởng dự án, Admin thay toàn bộ nhãn; nhãn phải còn hiệu lực. Ghi lịch sử trường Labels (BR-TSK-09)

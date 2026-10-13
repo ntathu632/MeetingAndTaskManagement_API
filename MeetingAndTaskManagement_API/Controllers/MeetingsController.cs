@@ -130,7 +130,7 @@ namespace MeetingAndTaskManagement_API.Controllers
             return Ok(await _meetingService.AddParticipantsAsync(id, GetUserId(), IsAdmin(), request));
         }
 
-        // FR-MTG-09: bớt người tham dự
+        // FR-MTG-09: xóa người tham dự
         [HttpDelete("{id:int}/participants/{userId:int}")]
         public async Task<IActionResult> RemoveParticipant(int id, int userId)
         {

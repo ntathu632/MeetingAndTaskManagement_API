@@ -36,9 +36,11 @@
     }
 
     function renderItem(item) {
+        var row = document.createElement('div');
+        row.className = 'list-group-item notification-row' + (item.isRead ? '' : ' notification-unread');
         var button = document.createElement('button');
         button.type = 'button';
-        button.className = 'list-group-item list-group-item-action text-start' + (item.isRead ? '' : ' notification-unread');
+        button.className = 'notification-open text-start';
 
         var title = document.createElement('div');
         title.className = item.isRead ? '' : 'fw-semibold';
@@ -56,7 +58,45 @@
             openForm.elements['link'].value = isLocalLink(item.link) ? item.link : '';
             openForm.submit();
         });
-        return button;
+        row.appendChild(button);
+        if (!item.isRead) {
+            var tick = document.createElement('button');
+            tick.type = 'button';
+            tick.className = 'btn btn-sm notification-read';
+            tick.setAttribute('aria-label', 'Đánh dấu đã đọc: ' + item.title);
+            tick.title = 'Đánh dấu đã đọc';
+            var icon = document.createElement('i');
+            icon.className = 'fas fa-check';
+            icon.setAttribute('aria-hidden', 'true');
+            tick.appendChild(icon);
+            tick.addEventListener('click', function (event) {
+                event.stopPropagation();
+                tick.disabled = true;
+                var data = new FormData();
+                data.append('__RequestVerificationToken', openForm.querySelector('input[name="__RequestVerificationToken"]').value);
+                fetch(bell.dataset.readUrl.replace('/0/read', '/' + item.id + '/read'), {
+                    method: 'POST', body: data, credentials: 'same-origin'
+                }).then(function (response) {
+                    if (!response.ok || response.redirected) { throw new Error('Không đánh dấu được'); }
+                    row.classList.remove('notification-unread');
+                    title.classList.remove('fw-semibold');
+                    tick.remove();
+                    refreshCount();
+                }).catch(function () {
+                    tick.disabled = false;
+                    tick.title = 'Chưa đánh dấu được. Bấm để thử lại.';
+                    var error = row.querySelector('.notification-read-error');
+                    if (!error) {
+                        error = document.createElement('div');
+                        error.className = 'small notification-read-error';
+                        error.textContent = 'Chưa đánh dấu được. Vui lòng thử lại.';
+                        button.appendChild(error);
+                    }
+                });
+            });
+            row.appendChild(tick);
+        }
+        return row;
     }
 
     function loadLatest() {

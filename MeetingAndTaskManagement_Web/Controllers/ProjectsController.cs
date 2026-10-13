@@ -273,7 +273,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
         [ValidateAntiForgeryToken]
         public Task<IActionResult> RemoveMemberConfirmed(int id, int userId)
         {
-            return RunAsync(id, nameof(Members), () => _apiClient.DeleteAsync($"projects/{id}/members/{userId}"), "Đã bớt thành viên");
+            return RunAsync(id, nameof(Members), () => _apiClient.DeleteAsync($"projects/{id}/members/{userId}"), "Đã xóa thành viên");
         }
 
         private Task<IActionResult> ArchiveAsync(int id, string? eTag, string path, string successMessage)
