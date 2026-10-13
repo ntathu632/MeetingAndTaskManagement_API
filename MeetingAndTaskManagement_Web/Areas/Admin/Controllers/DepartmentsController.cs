@@ -31,6 +31,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             _apiClient = apiClient;
         }
 
+        // Cây phòng ban dạng bảng, có phân trang theo phòng ban gốc. Số người của mỗi phòng ban đếm bằng cách gọi API người dùng với pageSize=1 rồi lấy TotalItems
         public async Task<IActionResult> Index()
         {
             var tree = await _apiClient.GetAsync<List<DepartmentTreeNodeDTO>>("departments");
@@ -50,6 +51,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return View(roots);
         }
 
+        // Chi tiết phòng ban: thông tin, danh sách thành viên (phân trang riêng bằng tham số memberPage) và các phòng ban con
         public async Task<IActionResult> Details(int id)
         {
             var department = await GetDepartmentOrNotFoundAsync(id);
@@ -75,6 +77,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             await FillOptionsAsync(model);
             return View(model);
         }
+        // Lưu phòng ban mới; lỗi từ API (trùng mã...) gắn vào ô tương ứng
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(DepartmentFormViewModel model)
@@ -97,6 +100,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return View(model);
         }
 
+        // Mở form sửa phòng ban, nạp sẵn dữ liệu hiện tại
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
@@ -119,6 +123,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return View(model);
         }
 
+        // Lưu chỉnh sửa phòng ban
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, DepartmentFormViewModel model)
@@ -168,6 +173,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             ViewBag.ChildCount = FindNode(await _apiClient.GetAsync<List<DepartmentTreeNodeDTO>>("departments"), id)?.Children.Count ?? 0;
         }
 
+        // Xóa phòng ban sau khi xác nhận. Còn thành viên hoặc phòng ban con thì API từ chối, hiện lại trang chi tiết kèm lý do
         [HttpPost]
         [ActionName("Delete")]
         [ValidateAntiForgeryToken]
@@ -199,6 +205,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return RedirectToAction(nameof(Index));
         }
 
+        // Trải cây phòng ban thành danh sách phẳng bằng đệ quy (nút cha trước, con sau)
         private static List<DepartmentTreeNodeDTO> Flatten(List<DepartmentTreeNodeDTO> nodes)
         {
             var result = new List<DepartmentTreeNodeDTO>();
@@ -210,11 +217,13 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return result;
         }
 
+        // Tìm một phòng ban trong cây theo Id
         private static DepartmentTreeNodeDTO? FindNode(List<DepartmentTreeNodeDTO> nodes, int id)
         {
             return Flatten(nodes).FirstOrDefault(n => n.Id == id);
         }
 
+        // Lấy phòng ban từ API; 404 thì trả null để action trả NotFound
         private async Task<DepartmentDTO?> GetDepartmentOrNotFoundAsync(int id)
         {
             try
@@ -227,6 +236,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             }
         }
 
+        // Đổi dữ liệu form sang yêu cầu gửi API
         private static SaveDepartmentRequestDTO ToRequest(DepartmentFormViewModel model)
         {
             return new SaveDepartmentRequestDTO

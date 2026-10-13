@@ -24,6 +24,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             _apiClient = apiClient;
         }
 
+        // Danh sách dự án: lọc theo từ khóa, trạng thái, xem dự án đã lưu trữ; phân trang
         public async Task<IActionResult> Index([FromQuery] ProjectFilterViewModel filter)
         {
             var query = new Dictionary<string, string?>
@@ -48,6 +49,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             });
         }
 
+        // Chi tiết dự án kèm tiến độ; ETag lấy ở đây để các nút lưu trữ/bỏ lưu trữ gửi lại làm If-Match
         public async Task<IActionResult> Details(int id)
         {
             var result = await GetProjectOrNullAsync(id);
@@ -72,6 +74,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return View(new ProjectFormViewModel());
         }
 
+        // Tạo dự án; lỗi từ API được gắn vào ô tương ứng của form
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(ProjectFormViewModel model)
@@ -93,6 +96,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return View(model);
         }
 
+        // Mở form sửa dự án. Chỉ người quản lý dự án sửa được, dự án đã lưu trữ thì không sửa
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
@@ -124,6 +128,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             });
         }
 
+        // Lưu chỉnh sửa; thiếu ETag (form mở từ trang cũ) thì quay lại mở form lại để lấy ETag mới
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, ProjectFormViewModel model)
@@ -184,6 +189,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return ArchiveAsync(id, eTag, "archive", "Đã lưu trữ dự án");
         }
 
+        // Bỏ lưu trữ dự án
         [HttpPost]
         [ValidateAntiForgeryToken]
         public Task<IActionResult> Unarchive(int id, string? eTag)
@@ -224,6 +230,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return View(new ProjectMembersViewModel { Project = project, Keyword = keyword, Candidates = candidates });
         }
 
+        // Thêm một người vào dự án với vai trò đã chọn
         [HttpPost]
         [ValidateAntiForgeryToken]
         public Task<IActionResult> AddMember(int id, int userId, ProjectRole role)
@@ -234,6 +241,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 "Đã thêm thành viên");
         }
 
+        // Đổi vai trò của một thành viên
         [HttpPost]
         [ValidateAntiForgeryToken]
         public Task<IActionResult> ChangeMemberRole(int id, int userId, ProjectRole role)
@@ -268,6 +276,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             });
         }
 
+        // Xóa thành viên sau khi đã xác nhận ở trang trước
         [HttpPost]
         [ActionName("RemoveMember")]
         [ValidateAntiForgeryToken]
@@ -276,6 +285,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return RunAsync(id, nameof(Members), () => _apiClient.DeleteAsync($"projects/{id}/members/{userId}"), "Đã xóa thành viên");
         }
 
+        // Dùng chung cho lưu trữ và bỏ lưu trữ: gọi API theo path, bắt buộc có ETag
         private Task<IActionResult> ArchiveAsync(int id, string? eTag, string path, string successMessage)
         {
             if (string.IsNullOrEmpty(eTag))
@@ -327,6 +337,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             }
         }
 
+        // Đổi dữ liệu form sang yêu cầu gửi API
         private static SaveProjectRequestDTO ToRequest(ProjectFormViewModel model)
         {
             return new SaveProjectRequestDTO

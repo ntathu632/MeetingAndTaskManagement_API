@@ -20,6 +20,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             _apiClient = apiClient;
         }
 
+        // Trang danh sách thông báo, lọc chỉ chưa đọc và phân trang
         public async Task<IActionResult> Index(bool unreadOnly = false, int page = 1)
         {
             var result = await _apiClient.GetAsync<PagedResultDTO<NotificationDTO>>(
@@ -55,6 +56,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return RedirectToAction(nameof(Index));
         }
 
+        // Đánh dấu tất cả thông báo đã đọc rồi quay lại danh sách đang xem
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> MarkAllRead(bool unreadOnly = false)
@@ -70,6 +72,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             NotificationTypes.TaskCommented, NotificationTypes.TaskMentioned
         };
 
+        // Trang cài đặt: thời gian nhắc họp và bật/tắt từng loại thông báo (trong ứng dụng, email)
         [HttpGet]
         public async Task<IActionResult> Settings()
         {
@@ -81,6 +84,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             });
         }
 
+        // Lưu cài đặt thông báo; API trả 400 (ví dụ thời gian nhắc không hợp lệ) thì hiện lại lý do trên trang
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Settings(NotificationSettingsViewModel model)

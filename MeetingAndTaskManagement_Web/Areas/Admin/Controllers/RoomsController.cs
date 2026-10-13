@@ -33,6 +33,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             _environment = environment;
         }
 
+        // Danh sách phòng họp: lọc theo từ khóa và trạng thái (đang hoạt động / ngừng), sắp theo tên, phân trang
         public async Task<IActionResult> Index([FromQuery] RoomFilterViewModel filter)
         {
             var query = new Dictionary<string, string?>
@@ -56,6 +57,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             });
         }
 
+        // Mở form thêm phòng kèm danh sách thiết bị để tích chọn
         [HttpGet]
         public async Task<IActionResult> Create()
         {
@@ -64,6 +66,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return View(model);
         }
 
+        // Lưu phòng mới; lỗi từ API gắn vào ô tương ứng
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(RoomFormViewModel model)
@@ -86,6 +89,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return View(model);
         }
 
+        // Mở form sửa phòng, nạp sẵn thông tin và thiết bị đã gán
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
@@ -108,6 +112,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return View(model);
         }
 
+        // Lưu chỉnh sửa phòng
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, RoomFormViewModel model)
@@ -135,6 +140,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return View(model);
         }
 
+        // Kích hoạt lại phòng đã ngừng hoạt động
         [HttpPost]
         [ValidateAntiForgeryToken]
         public Task<IActionResult> Activate(int id)
@@ -150,6 +156,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
                 "Phòng sẽ không còn được chọn cho cuộc họp mới. Có thể kích hoạt lại sau.");
         }
 
+        // Ngừng hoạt động phòng: không còn được chọn cho cuộc họp mới
         [HttpPost]
         [ValidateAntiForgeryToken]
         public Task<IActionResult> Deactivate(int id)
@@ -157,6 +164,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return RunActionAsync(() => _apiClient.PostAsync($"rooms/{id}/deactivate"), "Đã ngừng hoạt động phòng họp");
         }
 
+        // Trang xác nhận xóa phòng
         [HttpGet]
         public Task<IActionResult> Delete(int id)
         {
@@ -164,6 +172,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
                 "Chỉ xóa được phòng chưa từng có cuộc họp nào dùng. Phòng đã từng được dùng chỉ có thể ngừng hoạt động.");
         }
 
+        // Xóa phòng sau khi xác nhận; phòng từng có cuộc họp dùng thì API từ chối
         [HttpPost]
         [ActionName("Delete")]
         [ValidateAntiForgeryToken]
@@ -198,6 +207,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
                 || exception.Code == ErrorCodes.Forbidden;
         }
 
+        // Dựng trang xác nhận dùng chung (ngừng hoạt động, xóa); PostAction là action sẽ nhận form khi bấm nút
         private async Task<IActionResult> ConfirmAsync(int id, string postAction, string heading, string buttonText, string buttonClass, string message)
         {
             var room = await GetRoomOrNullAsync(id);
@@ -218,6 +228,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             });
         }
 
+        // Lấy phòng từ API; 404 thì trả null
         private async Task<RoomDTO?> GetRoomOrNullAsync(int id)
         {
             try
@@ -230,6 +241,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             }
         }
 
+        // Đổi dữ liệu form sang yêu cầu gửi API; sức chứa chưa nhập thì gửi 0 để API báo lỗi
         private static SaveRoomRequestDTO ToRequest(RoomFormViewModel model)
         {
             return new SaveRoomRequestDTO

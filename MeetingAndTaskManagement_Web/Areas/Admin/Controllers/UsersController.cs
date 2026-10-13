@@ -44,10 +44,13 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             _cache = cache;
         }
 
+        // Tệp Excel vừa kiểm tra xong, giữ tạm trong cache chờ Admin xác nhận. Owner để chỉ đúng người tải lên mới xác nhận được
         private sealed record PendingImport(string Owner, string FileName, string ContentType, byte[] Content);
 
+        // Định danh người đang đăng nhập (claim NameIdentifier), làm khóa gắn với tệp nhập đang chờ
         private string CurrentOwner() => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.Identity?.Name ?? string.Empty;
 
+        // Danh sách người dùng: lọc theo từ khóa, phòng ban, vai trò, trạng thái; sắp xếp và phân trang. Trạng thái "pending" là đang hoạt động nhưng chưa đổi mật khẩu tạm
         public async Task<IActionResult> Index([FromQuery] UserFilterViewModel filter)
         {
             // Chỉ nhận cột và chiều sắp xếp API hỗ trợ, giá trị lạ thì dùng mặc định
@@ -81,6 +84,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             });
         }
 
+        // Chi tiết người dùng kèm việc họ đang nắm giữ (công việc, cuộc họp, dự án) để Admin biết có cần bàn giao không
         public async Task<IActionResult> Details(int id)
         {
             var user = await GetUserOrNullAsync(id);
@@ -105,6 +109,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return View(user);
         }
 
+        // Mở form tạo tài khoản kèm danh sách phòng ban và vai trò
         [HttpGet]
         public async Task<IActionResult> Create()
         {
@@ -113,6 +118,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return View(model);
         }
 
+        // Tạo tài khoản; API sinh mật khẩu tạm và gửi email, Web hiện trang cho Admin xem mật khẩu tạm một lần
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(UserFormViewModel model)
@@ -152,6 +158,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return View(model);
         }
 
+        // Mở form sửa; tài khoản đã ẩn danh hóa thì không sửa được (trả 404)
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
@@ -175,6 +182,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return View(model);
         }
 
+        // Lưu thông tin người dùng (không gồm vai trò, vai trò đổi ở chức năng riêng)
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, UserFormViewModel model)
@@ -209,6 +217,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return View(model);
         }
 
+        // Kích hoạt lại tài khoản bị vô hiệu hóa
         [HttpPost]
         [ValidateAntiForgeryToken]
         public Task<IActionResult> Activate(int id)
@@ -246,6 +255,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             });
         }
 
+        // Đổi vai trò; API thu hồi phiên nên người đó phải đăng nhập lại
         [HttpPost]
         [ValidateAntiForgeryToken]
         public Task<IActionResult> ChangeRole(int id, string role)
@@ -254,6 +264,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
                 "Đã đổi vai trò, người dùng sẽ phải đăng nhập lại");
         }
 
+        // Trang xác nhận vô hiệu hóa tài khoản
         [HttpGet]
         public Task<IActionResult> ConfirmDeactivate(int id)
         {
@@ -261,6 +272,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
                 "Người này sẽ bị đăng xuất khỏi mọi thiết bị và không đăng nhập được nữa. Có thể kích hoạt lại sau.");
         }
 
+        // Vô hiệu hóa tài khoản, không xóa dữ liệu
         [HttpPost]
         [ValidateAntiForgeryToken]
         public Task<IActionResult> Deactivate(int id)
@@ -292,6 +304,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return View(new UserImportViewModel());
         }
 
+        // Nhập người dùng từ Excel theo hai bước: bước này chỉ đọc và kiểm tra, chưa tạo tài khoản; kết quả giữ trong cache để Admin xem rồi xác nhận
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Import(IFormFile? file)
@@ -385,6 +398,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return model == null ? NotFound() : View(model);
         }
 
+        // Dựng dữ liệu cho trang bàn giao: việc đang nắm giữ và danh sách người nhận (người đang hoạt động)
         private async Task<UserTransferViewModel?> BuildTransferModelAsync(int id, TransferUserRequestDTO form)
         {
             var user = await GetUserOrNullAsync(id);
@@ -406,6 +420,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             };
         }
 
+        // Trang xác nhận ẩn danh hóa; không hoàn tác được
         [HttpGet]
         public Task<IActionResult> ConfirmAnonymize(int id)
         {
@@ -413,6 +428,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
                 "Họ tên, email, số điện thoại, chức danh và mật khẩu của người này sẽ bị xóa vĩnh viễn. Dữ liệu cuộc họp và công việc được giữ lại. Không thể hoàn tác.");
         }
 
+        // Ẩn danh hóa: xóa thông tin cá nhân, giữ lại dữ liệu cuộc họp và công việc
         [HttpPost]
         [ValidateAntiForgeryToken]
         public Task<IActionResult> Anonymize(int id)
@@ -420,6 +436,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return RunActionAsync(id, () => _apiClient.PostAsync($"users/{id}/anonymize"), "Đã ẩn danh hóa tài khoản");
         }
 
+        // Trang xác nhận đặt lại mật khẩu
         [HttpGet]
         public Task<IActionResult> ConfirmResetPassword(int id)
         {
@@ -427,6 +444,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
                 "Hệ thống tạo mật khẩu tạm mới, gửi email cho người này và đăng xuất họ khỏi mọi thiết bị. Mật khẩu cũ không dùng được nữa.");
         }
 
+        // Đặt lại mật khẩu: API tạo mật khẩu tạm; Web hiện một lần cho Admin
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ResetPassword(int id)
@@ -483,6 +501,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
                 || exception.Code == ErrorCodes.Forbidden;
         }
 
+        // Dựng trang xác nhận dùng chung; PostAction là action sẽ nhận form khi bấm nút
         private async Task<IActionResult> ConfirmAsync(int id, string postAction, string heading, string buttonText, string buttonClass, string message)
         {
             var user = await GetUserOrNullAsync(id);
@@ -503,12 +522,14 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             });
         }
 
+        // Trang hiện mật khẩu tạm; no-store để trình duyệt không lưu lại nội dung có mật khẩu
         private IActionResult TemporaryPasswordView(TemporaryPasswordViewModel model)
         {
             Response.Headers.CacheControl = "no-store";
             return View("TemporaryPassword", model);
         }
 
+        // Lấy người dùng từ API; 404 thì trả null
         private async Task<UserDTO?> GetUserOrNullAsync(int id)
         {
             try
@@ -521,6 +542,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             }
         }
 
+        // Nạp danh sách phòng ban (dạng cây thụt lề) và vai trò cho form
         private async Task FillOptionsAsync(UserFormViewModel model)
         {
             var tree = await _apiClient.GetAsync<List<DepartmentTreeNodeDTO>>("departments");
@@ -528,6 +550,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             model.RoleOptions = RoleOptions();
         }
 
+        // Danh sách vai trò hiển thị tên tiếng Việt, giá trị là tên enum
         private static List<SelectListItem> RoleOptions()
         {
             return Enum.GetValues<Role>()

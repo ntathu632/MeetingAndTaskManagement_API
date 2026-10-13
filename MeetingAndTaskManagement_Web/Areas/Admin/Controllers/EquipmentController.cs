@@ -48,12 +48,14 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
                 .ToDictionary(group => group.Key, group => group.Select(pair => pair.Name).ToList());
         }
 
+        // Mở form thêm thiết bị trống
         [HttpGet]
         public IActionResult Create()
         {
             return View(new EquipmentFormViewModel());
         }
 
+        // Lưu thiết bị mới; trùng tên thì lỗi hiện ở form
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(EquipmentFormViewModel model)
@@ -75,6 +77,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return View(model);
         }
 
+        // Mở form đổi tên thiết bị
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
@@ -87,6 +90,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return View(new EquipmentFormViewModel { Id = equipment.Id, Name = equipment.Name });
         }
 
+        // Lưu tên thiết bị
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, EquipmentFormViewModel model)
@@ -113,6 +117,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return View(model);
         }
 
+        // Cho dùng lại thiết bị đã ngưng
         [HttpPost]
         [ValidateAntiForgeryToken]
         public Task<IActionResult> Activate(int id)
@@ -145,6 +150,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             });
         }
 
+        // Ngưng dùng thiết bị (không xóa, các phòng đang gắn vẫn giữ lịch sử)
         [HttpPost]
         [ValidateAntiForgeryToken]
         public Task<IActionResult> Deactivate(int id)
@@ -152,6 +158,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return RunActionAsync(() => _apiClient.PostAsync($"equipment/{id}/deactivate"), "Đã ngừng dùng thiết bị");
         }
 
+        // Chạy một thao tác lên thiết bị, báo thành công rồi về danh sách; 404 thì trả NotFound
         private async Task<IActionResult> RunActionAsync(Func<Task> action, string successMessage)
         {
             try
@@ -166,6 +173,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return RedirectToAction(nameof(Index));
         }
 
+        // Lấy thiết bị từ API; 404 thì trả null
         private async Task<EquipmentDTO?> GetEquipmentOrNullAsync(int id)
         {
             try

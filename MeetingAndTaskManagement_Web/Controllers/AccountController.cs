@@ -28,6 +28,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             _authCookieService = authCookieService;
         }
 
+        // Hiện form đăng nhập; đã đăng nhập rồi thì chuyển thẳng về trang phù hợp với vai trò
         [HttpGet]
         [AllowAnonymous]
         public IActionResult Login(string? returnUrl = null)
@@ -42,6 +43,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return View(new LoginRequestDTO());
         }
 
+        // Gửi email/mật khẩu sang API, nhận token rồi ghi vào cookie đăng nhập của Web (trình duyệt không giữ token trực tiếp)
         [HttpPost]
         [AllowAnonymous]
         [ValidateAntiForgeryToken]
@@ -81,6 +83,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
         [AllowAnonymous]
         public IActionResult ForgotPassword() => View(new ForgotPasswordRequestDTO());
 
+        // Gửi yêu cầu quên mật khẩu sang API; luôn hiện trang "đã gửi" dù email có tồn tại hay không
         [HttpPost]
         [AllowAnonymous]
         [ValidateAntiForgeryToken]
@@ -96,6 +99,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return View(model);
         }
 
+        // Mở từ liên kết trong email: thiếu email hoặc token thì báo liên kết không hợp lệ
         [HttpGet]
         [AllowAnonymous]
         public IActionResult ResetPassword(string? email, string? token)
@@ -109,6 +113,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return View(new ResetPasswordViewModel { Email = email, Token = token });
         }
 
+        // Đặt mật khẩu mới bằng token trong email, thành công thì về trang đăng nhập
         [HttpPost]
         [AllowAnonymous]
         [ValidateAntiForgeryToken]
@@ -162,6 +167,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 : View(model);
         }
 
+        // Đổi mật khẩu qua API; sai mật khẩu hiện tại hoặc mật khẩu mới yếu thì báo lỗi ngay tại ô tương ứng
         [HttpPost]
         [Authorize]
         [ValidateAntiForgeryToken]
@@ -196,6 +202,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return RedirectToAction("Index", "Home");
         }
 
+        // Thu hồi refresh token phía API rồi xóa cookie đăng nhập
         [HttpPost]
         [AllowAnonymous]
         [ValidateAntiForgeryToken]
@@ -224,6 +231,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return ProfileView(ToProfileViewModel(await _apiClient.GetAsync<UserDTO>("profile")));
         }
 
+        // Lưu họ tên, số điện thoại, chức vụ; email, phòng ban, vai trò chỉ xem nên không gửi lên
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Profile(ProfileViewModel model)
@@ -311,6 +319,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return File(file.Value.Content, file.Value.ContentType);
         }
 
+        // Đổi dữ liệu người dùng từ API sang model của trang hồ sơ
         private static ProfileViewModel ToProfileViewModel(UserDTO user)
         {
             return new ProfileViewModel

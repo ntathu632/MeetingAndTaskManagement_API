@@ -27,6 +27,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             _apiClient = apiClient;
         }
 
+        // Danh sách nhãn công việc, phân trang ở phía Web
         public async Task<IActionResult> Index()
         {
             var (items, pagination) = ListPaging.Slice(await _apiClient.GetAsync<List<LabelDTO>>("labels"), Request);
@@ -34,12 +35,14 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return View(items);
         }
 
+        // Mở form thêm nhãn trống
         [HttpGet]
         public IActionResult Create()
         {
             return View(new LabelFormViewModel());
         }
 
+        // Lưu nhãn mới (tên và màu)
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(LabelFormViewModel model)
@@ -61,6 +64,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return View(model);
         }
 
+        // Mở form sửa nhãn; API không có endpoint lấy một nhãn nên tìm trong danh sách
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
@@ -73,6 +77,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return View(new LabelFormViewModel { Id = label.Id, Name = label.Name, Color = label.Color });
         }
 
+        // Lưu nhãn đã sửa
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, LabelFormViewModel model)

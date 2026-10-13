@@ -19,6 +19,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             _apiClient = apiClient;
         }
 
+        // Báo cáo công việc theo nhóm (mặc định theo phòng ban) trong khoảng ngày chọn
         public async Task<IActionResult> Tasks(string? groupBy, DateOnly? from, DateOnly? to)
         {
             var (start, end) = ResolveRange(from, to);
@@ -32,6 +33,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             }));
         }
 
+        // Báo cáo cuộc họp trong khoảng ngày chọn
         public async Task<IActionResult> Meetings(DateOnly? from, DateOnly? to)
         {
             var (start, end) = ResolveRange(from, to);
@@ -43,6 +45,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             }));
         }
 
+        // Báo cáo sử dụng phòng họp trong khoảng ngày chọn
         public async Task<IActionResult> Rooms(DateOnly? from, DateOnly? to)
         {
             var (start, end) = ResolveRange(from, to);
@@ -122,6 +125,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return (from ?? first, to ?? first.AddMonths(1).AddDays(-1));
         }
 
+        // Ngày dạng yyyy-MM-dd để nối vào query gửi API
         private static string Format(DateOnly date) => date.ToString("yyyy-MM-dd");
     }
 }

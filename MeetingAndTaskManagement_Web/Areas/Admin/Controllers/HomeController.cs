@@ -23,6 +23,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             _apiClient = apiClient;
         }
 
+        // Trang tổng quan của Admin: gom số liệu người dùng (theo trạng thái, vai trò), phòng ban, phòng, thiết bị, nhãn, cấu hình và vài nhật ký gần nhất. Mỗi số lấy bằng một lần gọi API với pageSize=1
         public async Task<IActionResult> Index()
         {
             var allUsers = await CountUsersAsync(string.Empty);
@@ -58,11 +59,13 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             });
         }
 
+        // Đếm người dùng theo bộ lọc bằng cách xin 1 bản ghi và đọc TotalItems
         private async Task<int> CountUsersAsync(string filter)
         {
             return (await _apiClient.GetAsync<PagedResultDTO<UserDTO>>($"users?pageSize=1{filter}")).TotalItems;
         }
 
+        // Đếm số phòng ban trong cây (đệ quy: 1 cho nút này + các nút con)
         private static int CountDepartments(List<DepartmentTreeNodeDTO> nodes)
         {
             return nodes.Sum(n => 1 + CountDepartments(n.Children));

@@ -36,6 +36,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return View(await _apiClient.GetAsync<SystemSettingsDTO>("admin/settings"));
         }
 
+        // Lưu cấu hình hệ thống (giờ làm việc, ngày làm việc, thời gian nhắc họp). Ô ngày làm việc không tích gì thì form không gửi trường này, nên gán danh sách rỗng để tránh null
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Settings(SystemSettingsDTO model)
@@ -91,6 +92,7 @@ namespace MeetingAndTaskManagement_Web.Areas.Admin.Controllers
             return Json(result.Items.Select(u => new { id = u.Id, name = u.FullName, department = u.DepartmentName, email = u.Email }));
         }
 
+        // Nhật ký hoạt động: lọc theo người, từ khóa, phòng ban, loại thao tác, quyền admin và khoảng ngày; phân trang
         public async Task<IActionResult> ActivityLogs([FromQuery] ActivityLogFilterViewModel filter)
         {
             var query = new Dictionary<string, string?>

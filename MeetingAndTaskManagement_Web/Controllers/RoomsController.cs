@@ -64,6 +64,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             }
         }
 
+        // Trang tìm phòng trống theo khung giờ, sức chứa, vị trí, thiết bị; danh sách vị trí gom từ tất cả phòng để làm ô lọc
         public async Task<IActionResult> Index([FromQuery] RoomAvailabilityFormViewModel form)
         {
             var model = new RoomAvailabilityViewModel
@@ -190,6 +191,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return View(model);
         }
 
+        // Bước 1 của đặt phòng: chỉ giữ phòng (HoldForMeeting). Tiêu đề chưa bắt buộc, chưa nhập thì dùng tên tạm; thông tin cuộc họp điền ở bước hoàn tất
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Book(RoomBookingFormViewModel model)
@@ -223,6 +225,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return View(model);
         }
 
+        // AJAX: phòng có còn trống trong khung giờ này không. Dùng lại API kiểm tra cuộc họp, chỉ lấy cờ RoomConflict
         [HttpGet]
         public async Task<IActionResult> BookingAvailability(int roomId, DateTime start, DateTime end)
         {
@@ -242,6 +245,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             }
         }
 
+        // Chi tiết một lượt đặt phòng; lượt này phải là đặt phòng, không thì 404. ETag lưu vào ViewData cho nút hủy
         public async Task<IActionResult> Booking(int id)
         {
             var result = await _apiClient.GetWithETagAsync<MeetingDTO>($"meetings/{id}");
@@ -250,6 +254,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return View(result.Value);
         }
 
+        // Danh sách các lượt đặt phòng do tôi tổ chức, có phân trang
         public async Task<IActionResult> Bookings(int page = 1)
         {
             var result = await _apiClient.GetAsync<PagedResultDTO<MeetingListItemDTO>>(
@@ -259,6 +264,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return View(result);
         }
 
+        // Mở form sửa lượt đặt, dùng lại view của form đặt phòng. Không có quyền sửa thì Forbid
         [HttpGet]
         public async Task<IActionResult> EditBooking(int id)
         {
@@ -277,6 +283,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return View("Book", model);
         }
 
+        // Lưu sửa lượt đặt phòng; người chủ trì giữ nguyên người tổ chức hiện tại
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> EditBooking(int id, RoomBookingFormViewModel model)
@@ -306,6 +313,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return View("Book", model);
         }
 
+        // Người được mời phản hồi (tham dự, từ chối...) lượt đặt phòng
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> RespondBooking(int id, ParticipantResponse response)
@@ -318,6 +326,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return RedirectToAction(nameof(Booking), new { id });
         }
 
+        // Hủy lượt đặt và trả phòng, bắt buộc có lý do và ETag; xung đột phiên bản thì báo xem lại trước khi hủy
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CancelBooking(int id, string eTag, string reason)
@@ -352,17 +361,20 @@ namespace MeetingAndTaskManagement_Web.Controllers
             }
         }
 
+        // Nạp thông tin phòng đang chọn (kèm danh sách thiết bị)
         private async Task FillBookingRoomAsync(RoomBookingFormViewModel model)
         {
             if (model.RoomId is int id) { model.Room = await _apiClient.GetAsync<RoomDTO>($"rooms/{id}"); }
         }
 
+        // Nạp danh sách phòng cho ô chọn phòng
         private async Task FillBookingOptionsAsync(RoomBookingFormViewModel model)
         {
             var rooms = await _apiClient.GetAsync<PagedResultDTO<RoomDTO>>("rooms?pageSize=100");
             model.RoomOptions = rooms.Items;
         }
 
+        // Thiết bị đã chọn phải còn thuộc phòng và còn hoạt động; admin có thể đã đổi giữa lúc mở form và lúc lưu
         private async Task ValidateBookingEquipmentAsync(RoomBookingFormViewModel model)
         {
             await FillBookingRoomAsync(model);
@@ -372,6 +384,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             }
         }
 
+        // Đổi lỗi nghiệp vụ của API (cảnh báo, đang giữ phòng khác, người bận, xung đột...) thành lỗi trên form. Trả false khi không phải loại lỗi này để bộ lọc chung xử lý
         private bool AddBookingError(RoomBookingFormViewModel model, ApiException exception)
         {
             if (exception.Status is not (400 or 409 or 412 or 428)) { return false; }
@@ -415,9 +428,11 @@ namespace MeetingAndTaskManagement_Web.Controllers
 
         private static DateTimeOffset ToOffset(DateTime local) => new(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), VietnamOffset);
 
+        // Giờ Việt Nam (người dùng nhập) sang chuỗi UTC dạng ISO, vì API lưu giờ UTC
         private static string ToUtc(DateTime local) =>
             DateTime.SpecifyKind(local - VietnamOffset, DateTimeKind.Utc).ToString("yyyy-MM-ddTHH:mm:ss'Z'", CultureInfo.InvariantCulture);
 
+        // Làm tròn lên mốc :00 hoặc :30 kế tiếp, làm giờ bắt đầu mặc định
         private static DateTime NextHalfHour(DateTime local)
         {
             var minutes = local.Minute < 30 ? 30 : 60;

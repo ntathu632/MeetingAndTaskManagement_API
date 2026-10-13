@@ -22,6 +22,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             _apiClient = apiClient;
         }
 
+        // Tìm người cho ô chọn người tham dự. Có truyền khung giờ (start, end) thì kèm chữ "Đang bận" cho người trùng lịch; excludeId bỏ qua chính cuộc họp đang sửa
         [HttpGet("/ajax/users/search")]
         public async Task<IActionResult> SearchUsers(string? keyword, DateTimeOffset? start, DateTimeOffset? end, int? excludeId)
         {
@@ -161,6 +162,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return Json(conflicts.ToDictionary(c => c.Key.ToString(), c => BusyText(conflicts, c.Key)!.text));
         }
 
+        // Hỏi API những người trong danh sách đang bận trong khung giờ. Thiếu giờ, giờ sai hoặc danh sách rỗng thì khỏi gọi, trả rỗng
         private async Task<Dictionary<int, UserConflictDTO>> FindConflictsAsync(IEnumerable<int> ids, DateTimeOffset? start, DateTimeOffset? end, int? excludeId)
         {
             var list = ids.Distinct().ToList();
@@ -189,8 +191,10 @@ namespace MeetingAndTaskManagement_Web.Controllers
             }
         }
 
+        // Gói chữ báo bận để trả JSON dạng { text }
         private sealed record BusyInfo(string text);
 
+        // Chữ báo bận kèm khoảng giờ trùng; người không bận thì null
         private static BusyInfo? BusyText(Dictionary<int, UserConflictDTO> conflicts, int userId) =>
             conflicts.TryGetValue(userId, out var c) ? new BusyInfo($"Đang bận ({VietnamTime.Range(c.ConflictStart, c.ConflictEnd)})") : null;
 

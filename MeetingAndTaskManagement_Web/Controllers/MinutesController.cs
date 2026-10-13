@@ -18,6 +18,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             _apiClient = apiClient;
         }
 
+        // Mở form soạn biên bản. Chỉ chủ trì hoặc thư ký soạn được. Lấy kèm ETag; biên bản chưa có thì form để trống và ETag rỗng
         [HttpGet]
         public async Task<IActionResult> Edit(int meetingId)
         {
@@ -66,6 +67,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             }
         }
 
+        // Lưu biên bản. ETag rỗng nghĩa là biên bản đầu tiên (gửi If-None-Match: *, nếu có người tạo trước thì API báo xung đột); có ETag thì gửi If-Match như các form sửa khác
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int meetingId, MinutesEditViewModel model)

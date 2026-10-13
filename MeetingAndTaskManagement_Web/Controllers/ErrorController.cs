@@ -28,6 +28,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return StatusView(StatusCodes.Status500InternalServerError);
         }
 
+        // Dựng trang lỗi theo mã trạng thái, giữ nguyên mã đó ở response
         private IActionResult StatusView(int statusCode)
         {
             var (title, message) = statusCode switch

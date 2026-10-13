@@ -17,6 +17,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             _apiClient = apiClient;
         }
 
+        // Tải tệp lên API cho một đối tượng (biên bản, công việc...); kiểm tra rỗng và quá 10 MB ngay tại Web cho nhanh, API kiểm tra lại
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Upload(AttachmentEntityType entityType, int entityId, IFormFile? file, string? returnUrl)
@@ -55,6 +56,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return LocalRedirect(back);
         }
 
+        // Lấy tệp từ API (cần token) rồi trả cho trình duyệt; nosniff để trình duyệt không tự đoán kiểu tệp
         [HttpGet]
         public async Task<IActionResult> Download(int id)
         {
@@ -70,6 +72,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             }
         }
 
+        // Xóa tệp; 403/404 từ API đổi thành thông báo thân thiện rồi quay lại trang cũ
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(int id, string? returnUrl)

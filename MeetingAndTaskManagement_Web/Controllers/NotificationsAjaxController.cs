@@ -19,6 +19,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             _apiClient = apiClient;
         }
 
+        // Số thông báo chưa đọc cho chấm đỏ trên chuông, JavaScript gọi định kỳ
         [HttpGet("unread-count")]
         public async Task<IActionResult> UnreadCount()
         {
@@ -26,6 +27,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return Json(new { count = result.Count });
         }
 
+        // Vài thông báo mới nhất cho khung thả xuống của chuông; thời gian đã đổi sang giờ Việt Nam sẵn
         [HttpGet("latest")]
         public async Task<IActionResult> Latest()
         {
@@ -41,6 +43,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             }));
         }
 
+        // Đánh dấu một thông báo đã đọc, không trả nội dung (204)
         [HttpPost("{id:int}/read")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> MarkRead(int id)

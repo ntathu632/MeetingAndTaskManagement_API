@@ -27,6 +27,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             _apiClient = apiClient;
         }
 
+        // Danh sách cuộc họp theo phạm vi (lời mời, của tôi...), có lọc và phân trang. Chỉ Admin có phạm vi "Tất cả", người khác bị đưa về danh sách lời mời
         public async Task<IActionResult> Index([FromQuery] MeetingFilterViewModel filter)
         {
             var isAdmin = User.IsInRole("Admin");
@@ -121,6 +122,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return View(model);
         }
 
+        // Lưu cuộc họp. Nếu form đi từ một phòng đang giữ chỗ (BookingId) thì hoàn tất bản giữ chỗ đó thay vì tạo mới, để không phải đặt phòng hai lần
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(MeetingFormViewModel model)
@@ -218,6 +220,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             }
         }
 
+        // Id người đang đăng nhập lấy từ API; lỗi thì trả null để trang vẫn mở được
         private async Task<int?> CurrentUserIdAsync()
         {
             try
@@ -230,6 +233,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             }
         }
 
+        // Mở form sửa. Lấy kèm ETag để lúc lưu gửi lại, API dùng nó phát hiện người khác đã sửa trước. Bản giữ phòng chuyển sang trang sửa đặt phòng, người không có quyền sửa quay về trang chi tiết
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
@@ -277,6 +281,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             }
         }
 
+        // Lưu chỉnh sửa. Cuộc họp thuộc chuỗi lặp thì gửi kèm phạm vi (chỉ buổi này hay cả các buổi sau); ETag đi trong header If-Match
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, MeetingFormViewModel model)
@@ -379,27 +384,32 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return RedirectToAction(nameof(Details), new { id });
         }
 
+        // Bắt đầu họp (API chặn nếu còn sớm hơn 15 phút so với giờ họp)
         [HttpPost]
         [ValidateAntiForgeryToken]
         public Task<IActionResult> Start(int id, string? eTag) =>
             RunAsync(id, () => _apiClient.PostAsync<MeetingDTO>($"meetings/{id}/start", null, eTag ?? string.Empty), "Đã bắt đầu cuộc họp");
 
+        // Kết thúc cuộc họp
         [HttpPost]
         [ValidateAntiForgeryToken]
         public Task<IActionResult> Close(int id, string? eTag) =>
             RunAsync(id, () => _apiClient.PostAsync<MeetingDTO>($"meetings/{id}/close", null, eTag ?? string.Empty), "Đã kết thúc cuộc họp");
 
+        // Mở lại cuộc họp đã kết thúc
         [HttpPost]
         [ValidateAntiForgeryToken]
         public Task<IActionResult> Reopen(int id, string? eTag) =>
             RunAsync(id, () => _apiClient.PostAsync<MeetingDTO>($"meetings/{id}/reopen", null, eTag ?? string.Empty), "Đã mở lại cuộc họp");
 
+        // Hủy cuộc họp kèm lý do; với chuỗi lặp có thể hủy chỉ buổi này hoặc cả các buổi sau
         [HttpPost]
         [ValidateAntiForgeryToken]
         public Task<IActionResult> Cancel(int id, string? eTag, string? reason, SeriesScope scope = SeriesScope.This) =>
             RunAsync(id, () => _apiClient.PostAsync<MeetingDTO>($"meetings/{id}/cancel", new CancelMeetingRequestDTO { Reason = reason ?? string.Empty, Scope = scope }, eTag ?? string.Empty),
                 scope == SeriesScope.Following ? "Đã hủy buổi họp này và các buổi sau" : "Đã hủy cuộc họp");
 
+        // Xóa cuộc họp nháp; ETag đi kèm để API biết nháp chưa bị ai sửa
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteDraft(int id, string? eTag)
@@ -465,6 +475,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return RedirectToAction(nameof(Details), new { id });
         }
 
+        // Bỏ một người khỏi danh sách tham dự
         [HttpPost]
         [ValidateAntiForgeryToken]
         public Task<IActionResult> RemoveParticipant(int id, int userId) =>
@@ -497,6 +508,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             RunAsync(id, () => _apiClient.PostAsync<MeetingAgendaItemDTO>($"meetings/{id}/agenda-items",
                 new MeetingAgendaItemInputDTO { Title = title ?? string.Empty, PresenterId = presenterId }), "Đã thêm mục vào chương trình họp");
 
+        // Sửa tiêu đề và người trình bày của một mục chương trình họp
         [HttpPost]
         [ValidateAntiForgeryToken]
         public Task<IActionResult> UpdateAgendaItem(int id, int itemId, string? title, int? presenterId) =>
@@ -540,6 +552,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
                     new UpdateAgendaItemRequestDTO { Title = item.Title, PresenterId = item.PresenterId, SortOrder = sortOrder });
             }, "Đã đổi thứ tự mục chương trình họp");
 
+        // Xóa một mục chương trình họp
         [HttpPost]
         [ValidateAntiForgeryToken]
         public Task<IActionResult> DeleteAgendaItem(int id, int itemId) =>
@@ -573,6 +586,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 "Đã liên kết công việc vào cuộc họp");
         }
 
+        // Gỡ liên kết giữa công việc và cuộc họp, công việc vẫn còn
         [HttpPost]
         [ValidateAntiForgeryToken]
         public Task<IActionResult> UnlinkTask(int id, int taskId) =>
@@ -649,10 +663,12 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return RedirectToAction(nameof(Details), new { id });
         }
 
+        // Các mã HTTP (400, 403, 404, 409, 412) API dùng khi vi phạm quy tắc nghiệp vụ, hiện thành thông báo trên trang. Lỗi khác (500...) để bộ lọc lỗi chung xử lý
         private static bool IsBusinessError(ApiException exception) =>
             exception.Status is StatusCodes.Status400BadRequest or StatusCodes.Status403Forbidden or StatusCodes.Status404NotFound
                 or StatusCodes.Status409Conflict or StatusCodes.Status412PreconditionFailed;
 
+        // Đổi lỗi từ API thành câu tiếng Việt cho người dùng: ưu tiên mã lỗi đã biết, không có thì lấy lỗi đầu tiên của form hoặc Detail
         private static string DescribeError(ApiException exception)
         {
             if (exception.Code == ErrorCodes.ConcurrencyConflict)
@@ -675,6 +691,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return firstError ?? exception.Problem.Detail ?? exception.Problem.Title;
         }
 
+        // Tìm một mục chương trình trong danh sách của cuộc họp; không có thì ném 404
         private async Task<MeetingAgendaItemDTO> FindAgendaItemAsync(int meetingId, int itemId)
         {
             var items = await _apiClient.GetAsync<List<MeetingAgendaItemDTO>>($"meetings/{meetingId}/agenda-items");
@@ -682,6 +699,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 ?? throw new ApiException(new ApiProblem { Status = StatusCodes.Status404NotFound, Code = ErrorCodes.NotFound, Title = "Không tìm thấy mục chương trình họp" });
         }
 
+        // Giờ kết thúc phải sau giờ bắt đầu, lỗi gắn vào ô giờ kết thúc
         private void ValidateTimes(MeetingFormViewModel model)
         {
             if (model.StartLocal != null && model.EndLocal != null && model.EndLocal <= model.StartLocal)
@@ -690,6 +708,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             }
         }
 
+        // Làm tròn lên mốc :00 hoặc :30 kế tiếp, dùng làm giờ bắt đầu mặc định của form
         private static DateTime NextHalfHour(DateTime local)
         {
             var minutes = local.Minute < 30 ? 30 : 60;
@@ -703,6 +722,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
         // BR-MTG-03: phòng chỉ dùng cho họp trực tiếp / kết hợp, link chỉ dùng cho họp trực tuyến / kết hợp
         private static int? RoomFor(MeetingFormViewModel model) => model.Type == MeetingType.Online ? null : model.RoomId;
 
+        // Họp trực tiếp thì bỏ liên kết trực tuyến (BR-MTG-03)
         private static string? LinkFor(MeetingFormViewModel model) => model.Type == MeetingType.Offline ? null : model.OnlineLink;
 
         private static CreateMeetingRequestDTO ToCreateRequest(MeetingFormViewModel model) => new()
@@ -777,6 +797,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             [ErrorCodes.TooManyParticipants] = nameof(MeetingFormViewModel.Participants)
         };
 
+        // Lấy danh sách cảnh báo (ví dụ người tham dự bận) API đính kèm trong lỗi, chưa chặn hẳn
         private static List<MeetingWarningDTO> ReadWarnings(ApiException exception) =>
             ReadExtension<List<MeetingWarningDTO>>(exception, "warnings") ?? new();
 
@@ -787,6 +808,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 : default;
         }
 
+        // Nạp các danh sách chọn của form: phòng đang hoạt động và dự án (và phòng ban nếu đã chọn)
         private async Task FillRoomOptionsAsync(MeetingFormViewModel model)
         {
             var rooms = await _apiClient.GetAsync<PagedResultDTO<RoomDTO>>("rooms?isActive=true&pageSize=100&sortBy=name");
@@ -828,6 +850,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             }
         }
 
+        // Nạp việc liên kết với cuộc họp; lỗi thì trả null để trang chi tiết vẫn mở, chỉ ẩn phần này
         private async Task<List<MeetingTaskDTO>?> LoadMeetingTasksAsync(int meetingId)
         {
             try

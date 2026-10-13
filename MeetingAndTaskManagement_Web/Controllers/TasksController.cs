@@ -40,6 +40,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             _apiClient = apiClient;
         }
 
+        // Danh sách công việc của tôi (luôn phạm vi "Mine"). Tab "Hoàn thành" chọn bằng cờ Completed, nên trạng thái Done trong query được đổi thành cờ đó
         public async Task<IActionResult> Index([FromQuery] TaskFilterViewModel filter)
         {
             filter.Scope = TaskListScope.Mine;
@@ -70,6 +71,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             });
         }
 
+        // Chi tiết công việc; ETag lấy ở đây để các nút thao tác gửi lại làm If-Match
         public async Task<IActionResult> Details(int id, int historyPage = 1, int? commentPage = null)
         {
             var result = await GetTaskOrNullAsync(id);
@@ -81,6 +83,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return View(new TaskDetailsViewModel { Task = result.Value, ETag = result.ETag ?? string.Empty });
         }
 
+        // Đánh dấu xong hoặc mở lại. Bấm từ danh sách thì quay về danh sách, sang tab ngược lại để việc vừa đổi biến khỏi tab đang xem
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SetCompletion(int id, bool completed, string? eTag, bool fromList = false)
@@ -94,6 +97,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return fromList && response is RedirectToActionResult ? RedirectToAction(nameof(Index), new { completed = !completed }) : response;
         }
 
+        // Mở form tạo việc; mặc định giao cho chính người tạo, gắn sẵn dự án nếu mở từ trang dự án
         [HttpGet]
         public async Task<IActionResult> Create(int? projectId)
         {
@@ -103,6 +107,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return View(model);
         }
 
+        // Lưu công việc mới; lỗi từ API gắn vào ô tương ứng của form
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(TaskFormViewModel model)
@@ -125,6 +130,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return View(model);
         }
 
+        // Mở form sửa; người không có quyền sửa quay về trang chi tiết kèm thông báo
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
@@ -158,6 +164,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return View(model);
         }
 
+        // Lưu chỉnh sửa kèm ETag (If-Match); thiếu ETag thì mở lại form để lấy bản mới
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, TaskFormViewModel model)
@@ -447,6 +454,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return View(new TaskDeleteConfirmViewModel { TaskId = id, Title = result.Value.Title, ETag = result.ETag ?? string.Empty });
         }
 
+        // Xóa công việc sau khi đã xác nhận; bắt buộc có ETag
         [HttpPost]
         [ActionName("Delete")]
         [ValidateAntiForgeryToken]
@@ -493,6 +501,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return RedirectToAction(nameof(Details), new { id });
         }
 
+        // Đổi lỗi API thành câu cho người dùng: xung đột phiên bản có câu riêng, còn lại lấy lỗi đầu tiên hoặc Detail
         private static string DescribeError(ApiException exception)
         {
             var firstError = exception.Problem.Errors.SelectMany(e => e.Value).FirstOrDefault();
@@ -520,6 +529,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             return ModelState.TryAddApiProblem(exception, FormFieldByCode);
         }
 
+        // Form có chọn dự án không. Khi lưu sửa mà API trả 404 và không chọn dự án thì 404 đó là của chính công việc; có chọn dự án thì có thể là dự án không còn nên xử lý khác
         private static bool IsProjectChosen(TaskFormViewModel model) => model.ProjectId != null;
 
         // 404 (không tồn tại hoặc không xem được) trả null; 403 và các lỗi khác để bộ lọc chung xử lý
@@ -555,6 +565,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             }
         }
 
+        // Danh sách dự án cho ô chọn
         private async Task<List<SelectListItem>> GetProjectOptionsAsync()
         {
             var projects = await _apiClient.GetAsync<PagedResultDTO<ProjectListItemDTO>>($"projects?pageSize={OptionCount}");
@@ -571,6 +582,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
             model.AssigneeOptions = users.Items.Select(u => new SelectListItem(duplicatedNames.Contains(u.FullName.Trim()) ? $"{u.FullName} ({u.Email})" : u.FullName, u.Id.ToString())).ToList();
         }
 
+        // Đổi dữ liệu form sang yêu cầu gửi API
         private static SaveTaskRequestDTO ToRequest(TaskFormViewModel model)
         {
             return new SaveTaskRequestDTO
