@@ -357,7 +357,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
 
             return RunAsync(id,
                 () => _apiClient.DeleteAsync($"tasks/{id}/watchers/{watcherId}"),
-                userId == null ? "Bạn đã bỏ theo dõi công việc này" : "Đã bớt người theo dõi");
+                userId == null ? "Bạn đã bỏ theo dõi công việc này" : "Đã xóa người theo dõi");
         }
 
         // FR-TSK-10

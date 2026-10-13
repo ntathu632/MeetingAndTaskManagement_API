@@ -264,7 +264,7 @@ namespace MeetingAndTaskManagement_API.Services.Projects
             return await GetMembersAsync(id, userId, isAdmin);
         }
 
-        // FR-PRJ-04, BR-PRJ-03: không bớt trưởng dự án cuối cùng, không bớt thành viên còn công việc mở
+        // FR-PRJ-04, BR-PRJ-03: không xóa trưởng dự án cuối cùng, không xóa thành viên còn công việc mở
         public async Task RemoveMemberAsync(int id, int userId, bool isAdmin, int memberUserId)
         {
             var project = await LoadForManageAsync(id, userId, isAdmin);
@@ -280,7 +280,7 @@ namespace MeetingAndTaskManagement_API.Services.Projects
 
             _projectRepository.RemoveMember(member);
             await SaveAsync();
-            await LogOverrideAsync(adminOverride, userId, project.Id, "Bớt thành viên dự án");
+            await LogOverrideAsync(adminOverride, userId, project.Id, "Xóa thành viên dự án");
         }
 
         // Người không xem được → 404; xem được nhưng không phải trưởng dự án hoặc Admin → 403 (SRS 3B.2).

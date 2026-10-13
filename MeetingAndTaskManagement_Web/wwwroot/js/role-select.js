@@ -1,5 +1,5 @@
 // Ô Chủ trì và Thư ký: danh sách xổ xuống gồm người tổ chức và những người đã được thêm vào ô Người tham dự.
-// Thêm hoặc bớt người tham dự thì danh sách cập nhật; người đang chọn mà bị bớt thì ô tự về mặc định.
+// Thêm hoặc xóa người tham dự thì danh sách cập nhật; người đang chọn mà bị xóa thì ô tự về mặc định.
 (function () {
     var selects = Array.prototype.slice.call(document.querySelectorAll('select[data-role-select]'));
     var source = document.querySelector('.user-picker[data-field="Participants"]');

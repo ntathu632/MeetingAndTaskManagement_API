@@ -90,24 +90,20 @@ else if (Model.Status == MeetingStatus.Scheduled || Model.Status == MeetingStatu
             {
                 <strong>Đã đến giờ họp.</strong>
             }
-            @if (!canEnter && isInvolved && Model.Status == MeetingStatus.Scheduled)
+            @if (!canEnter && hasOnlineLink && isInvolved && Model.Status == MeetingStatus.Scheduled)
             {
-                <span class="small d-block text-muted">Nút Vào họp sẽ mở trước giờ họp 15 phút.</span>
+                <span class="small d-block text-muted">Liên kết họp sẽ mở trước giờ họp 15 phút.</span>
             }
         </div>
         <div class="d-flex flex-wrap gap-2">
             @if (canEnter && hasOnlineLink)
             {
-                <a class="btn btn-primary" href="@joinLink!.AbsoluteUri" target="_blank" rel="noopener noreferrer">Vào họp</a>
-            }
-            else if (canEnter)
-            {
-                <button type="button" class="btn btn-primary" data-bs-toggle="collapse" data-bs-target="#enterInfo" aria-expanded="false" aria-controls="enterInfo">Vào họp</button>
+                <a class="btn btn-primary" href="@joinLink!.AbsoluteUri" target="_blank" rel="noopener noreferrer">Mở liên kết họp</a>
             }
         </div>
         @if (canEnter && !hasOnlineLink)
         {
-            <div class="collapse w-100" id="enterInfo">
+            <div class="w-100" id="enterInfo">
                 <div class="border-top pt-2 mt-1 small">Họp trực tiếp tại <strong>@(Model.RoomName ?? "phòng họp")</strong>, @VietnamTime.Range(Model.StartTime, Model.EndTime). Hãy đến phòng họp đúng giờ; thư ký hoặc chủ trì sẽ điểm danh.</div>
             </div>
         }
@@ -310,7 +306,7 @@ else if (Model.Status == MeetingStatus.Scheduled || Model.Status == MeetingStatu
 </div>
 
 @* Chương trình họp (FR-MTG-20, BR-MTG-20) *@
-<div class="card mb-3">
+<div class="card mb-3 meeting-agenda-card">
     <div class="card-header fw-semibold">Chương trình họp (@Model.AgendaItems.Count)</div>
     @if (Model.AgendaItems.Count == 0)
     {
@@ -488,9 +484,9 @@ else if (Model.Status == MeetingStatus.Scheduled || Model.Status == MeetingStatu
                                     @if (!keyPeople.Contains(participant.UserId))
                                     {
                                         <form asp-action="RemoveParticipant" asp-route-id="@Model.Id" method="post"
-                                              onsubmit="return confirm('Bớt @participant.FullName khỏi cuộc họp?');">
+                                              onsubmit="return confirm('Xóa @participant.FullName khỏi cuộc họp?');">
                                             <input type="hidden" name="userId" value="@participant.UserId" />
-                                            <button type="submit" class="btn btn-outline-danger btn-sm">Bớt</button>
+                                            <button type="submit" class="btn btn-outline-danger btn-sm">Xóa</button>
                                         </form>
                                     }
                                 </td>

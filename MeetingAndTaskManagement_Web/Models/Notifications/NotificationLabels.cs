@@ -14,7 +14,7 @@ namespace MeetingAndTaskManagement_Web.Models.Notifications
             NotificationTypes.MeetingReminder => "Nhắc trước giờ họp",
             NotificationTypes.MeetingClosed => "Cuộc họp kết thúc",
             NotificationTypes.MeetingGuestAdded => "Người tham dự mời thêm khách",
-            NotificationTypes.MeetingRemoved => "Bị bớt khỏi cuộc họp",
+            NotificationTypes.MeetingRemoved => "Bị xóa khỏi cuộc họp",
             NotificationTypes.MeetingOrganizerChanged => "Nhận quyền tổ chức cuộc họp",
             NotificationTypes.TaskAssigned => "Được giao công việc",
             NotificationTypes.TaskUpdated => "Công việc được sửa",

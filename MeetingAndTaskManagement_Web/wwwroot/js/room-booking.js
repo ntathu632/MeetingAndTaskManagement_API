@@ -3,6 +3,7 @@
     if (!form) { return; }
     var count = document.getElementById('bookingParticipantCount');
     var expected = form.elements['ExpectedAttendees'];
+    var capacityMessage = document.getElementById('bookingCapacityMessage');
     function updateCapacity() {
         var ids = new Set([form.dataset.organizerId]);
         form.querySelectorAll('input[name^="Participants["][name$=".UserId"]').forEach(function (input) { ids.add(input.value); });
@@ -10,7 +11,11 @@
         var capacity = Number(room.tagName === 'SELECT' ? room.selectedOptions[0].dataset.capacity : form.dataset.roomCapacity);
         var total = Math.max(ids.size, Number(expected.value) || 0);
         var exceeded = capacity > 0 && total > capacity;
-        expected.setCustomValidity(exceeded ? 'Tổng số người vượt sức chứa ' + capacity + ' chỗ của phòng.' : '');
+        if (capacityMessage) {
+            capacityMessage.textContent = exceeded ? 'Tổng số người (' + total + ') vượt sức chứa ' + capacity + ' chỗ của phòng. Hãy giảm số người hoặc đổi phòng.' : '';
+            capacityMessage.classList.toggle('d-none', !exceeded);
+        }
+        expected.setAttribute('aria-invalid', exceeded ? 'true' : 'false');
         if (count) {
             count.textContent = 'Tổng: ' + ids.size + ' người (đã gồm người đặt) / ' + capacity + ' chỗ.' + (exceeded ? ' Phòng không đủ chỗ; hãy giảm số người hoặc đổi phòng.' : '');
             count.classList.toggle('text-danger', exceeded);
@@ -21,7 +26,7 @@
     expected.addEventListener('input', updateCapacity);
     form.elements['RoomId'].addEventListener('change', updateCapacity);
     form.addEventListener('submit', function (event) {
-        if (!updateCapacity()) { event.preventDefault(); expected.reportValidity(); }
+        if (!updateCapacity()) { event.preventDefault(); expected.focus(); }
     });
     updateCapacity();
     var availability = document.getElementById('bookingAvailability');

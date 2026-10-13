@@ -1271,8 +1271,8 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
             return (await GetAsync(id, userId, isAdmin)).Meeting.Participants;
         }
 
-        // FR-MTG-09, BR-MTG-05, BR-MTG-15: chỉ người tổ chức, chủ trì, Admin bớt người, khi Nháp hoặc Đã lên lịch;
-        // không bớt được người tổ chức, chủ trì, thư ký. Người bị bớt làm người trình bày thì mục agenda đó bỏ trống người trình bày (phán đoán).
+        // FR-MTG-09, BR-MTG-05, BR-MTG-15: chỉ người tổ chức, chủ trì, Admin xóa người, khi Nháp hoặc Đã lên lịch;
+        // không xóa được người tổ chức, chủ trì, thư ký. Người bị xóa làm người trình bày thì mục agenda đó bỏ trống người trình bày (phán đoán).
         public async Task RemoveParticipantAsync(int id, int userId, bool isAdmin, int participantUserId)
         {
             var meeting = await LoadForManageAsync(id, userId, isAdmin, organizerOnly: false);
@@ -1295,12 +1295,12 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
             _meetingRepository.RemoveParticipant(participant);
             await _meetingRepository.SaveChangesAsync();
 
-            // Nháp chưa gửi lời mời nên người bị bớt không cần biết
+            // Nháp chưa gửi lời mời nên người bị xóa không cần biết
             if (meeting.Status == MeetingStatus.Scheduled)
             {
                 await NotifyAsync(NotificationTypes.MeetingRemoved, new[] { participantUserId }, userId, meeting,
                     $"Bạn không còn trong cuộc họp: {meeting.Title}",
-                    $"Bạn đã được bớt khỏi cuộc họp \"{meeting.Title}\" lúc {FormatTime(meeting.StartTime)}.");
+                    $"Bạn đã được xóa khỏi cuộc họp \"{meeting.Title}\" lúc {FormatTime(meeting.StartTime)}.");
             }
         }
 
@@ -1431,7 +1431,8 @@ namespace MeetingAndTaskManagement_API.Services.Meetings
 
             await _meetingRepository.RunWithRoomLockAsync(meeting.RoomId, async () =>
             {
-                if (to == MeetingStatus.InProgress)
+                // Bắt đầu họp không bị chặn bởi lịch người dự; trùng lịch được kiểm tra khi xác nhận lời mời.
+                if (from == MeetingStatus.Closed && to == MeetingStatus.InProgress)
                 {
                     await EnsureAvailableAsync(meeting, meeting.Id);
                 }

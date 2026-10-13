@@ -53,7 +53,8 @@
                 </div>
             }
             <label asp-for="ExpectedAttendees" class="form-label"></label>
-            <input asp-for="ExpectedAttendees" class="form-control room-booking-count" min="1" max="500" />
+            <input asp-for="ExpectedAttendees" class="form-control room-booking-count" min="1" max="500" aria-describedby="bookingCapacityMessage" />
+            <p id="bookingCapacityMessage" class="small mt-2 mb-0 d-none" style="color:var(--ms-brown)" aria-live="polite"></p>
         </section>
         <section class="room-booking-panel" aria-labelledby="bookingTimeHeading">
             <h2 id="bookingTimeHeading" class="h6 mb-3">Thời gian <span class="fw-normal text-muted small">(giờ Việt Nam, UTC+7)</span></h2>

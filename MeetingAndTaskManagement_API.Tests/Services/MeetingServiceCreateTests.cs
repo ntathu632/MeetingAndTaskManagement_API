@@ -1169,6 +1169,27 @@ namespace MeetingAndTaskManagement_API.Tests.Services
             }
         }
 
+        [Theory]
+        [InlineData(ParticipantResponse.Pending)]
+        [InlineData(ParticipantResponse.Accepted)]
+        [InlineData(ParticipantResponse.Declined)]
+        public async Task Start_ChairCanStartDespiteConflictingInvitee(ParticipantResponse response)
+        {
+            var (repository, service, meeting) = await CreateStartableMeetingAsync(r =>
+            {
+                r.ChairId = 2;
+                r.Participants = new() { new() { UserId = 4 } };
+            });
+            meeting.Participants.Single(p => p.UserId == 4).Response = response;
+            repository.BusyParticipants.Add(Busy(4));
+
+            var result = await service.StartAsync(meeting.Id, 2, false, meeting.RowVersion);
+
+            Assert.Equal(MeetingStatus.InProgress, result.Meeting.Status);
+            Assert.Equal(Now.UtcDateTime, meeting.StartedAt);
+            Assert.Equal(response, meeting.Participants.Single(p => p.UserId == 4).Response);
+        }
+
         [Fact]
         public async Task Start_AllowedFrom15MinutesBeforeStart_AndRefusedEarlierWithTooEarly()
         {

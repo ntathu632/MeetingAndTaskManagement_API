@@ -48,7 +48,7 @@ namespace MeetingAndTaskManagement_API.Exceptions
             [ErrorCodes.PreconditionRequired] = (StatusCodes.Status428PreconditionRequired, "Thiếu thông tin phiên bản dữ liệu"),
             [ErrorCodes.InvalidStatusTransition] = (StatusCodes.Status409Conflict, "Không thể chuyển sang trạng thái này"),
             [ErrorCodes.MeetingClosed] = (StatusCodes.Status409Conflict, "Cuộc họp không còn nhận phản hồi"),
-            [ErrorCodes.CannotRemoveKeyParticipant] = (StatusCodes.Status409Conflict, "Không thể bớt người tổ chức, chủ trì hoặc thư ký khỏi cuộc họp"),
+            [ErrorCodes.CannotRemoveKeyParticipant] = (StatusCodes.Status409Conflict, "Không thể xóa người tổ chức, chủ trì hoặc thư ký khỏi cuộc họp"),
             [ErrorCodes.MeetingWarnings] = (StatusCodes.Status409Conflict, "Cuộc họp có cảnh báo cần xác nhận"),
             [ErrorCodes.MeetingTooEarly] = (StatusCodes.Status409Conflict, "Cuộc họp hiện chưa tới giờ. Chỉ được bắt đầu sớm nhất 15 phút trước giờ họp"),
             [ErrorCodes.HoldPending] = (StatusCodes.Status409Conflict, "Bạn đang giữ một phòng chưa hoàn tất cuộc họp. Hãy hoàn tất hoặc hủy lượt giữ đó trước khi đặt phòng khác"),

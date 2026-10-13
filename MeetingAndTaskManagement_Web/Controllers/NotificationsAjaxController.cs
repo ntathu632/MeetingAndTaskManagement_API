@@ -40,5 +40,13 @@ namespace MeetingAndTaskManagement_Web.Controllers
                 time = $"{VietnamTime.Time(n.CreatedAt)} {VietnamTime.Date(n.CreatedAt)}"
             }));
         }
+
+        [HttpPost("{id:int}/read")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> MarkRead(int id)
+        {
+            await _apiClient.PostAsync($"notifications/{id}/read");
+            return NoContent();
+        }
     }
 }

@@ -468,7 +468,7 @@ namespace MeetingAndTaskManagement_Web.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         public Task<IActionResult> RemoveParticipant(int id, int userId) =>
-            RunAsync(id, () => _apiClient.DeleteAsync($"meetings/{id}/participants/{userId}"), "Đã bớt người khỏi cuộc họp");
+            RunAsync(id, () => _apiClient.DeleteAsync($"meetings/{id}/participants/{userId}"), "Đã xóa người khỏi cuộc họp");
 
         // FR-MTG-13: điểm danh khi Đang họp
         [HttpPost]
