@@ -115,6 +115,12 @@ namespace MeetingAndTaskManagement_API.Data.Seed
             var admin = await userManager.FindByEmailAsync(adminEmail);
             if (admin != null)
             {
+                // Mỗi lần khởi động mở khóa tài khoản Admin nếu bị khóa do nhập sai mật khẩu nhiều lần
+                if (await userManager.IsLockedOutAsync(admin) || admin.AccessFailedCount > 0)
+                {
+                    EnsureSucceeded(await userManager.SetLockoutEndDateAsync(admin, null));
+                    EnsureSucceeded(await userManager.ResetAccessFailedCountAsync(admin));
+                }
                 return admin;
             }
 
