@@ -262,11 +262,9 @@ await DbInitializer.InitializeAsync(app.Services);
 app.UseAppRequestLogging();
 app.UseExceptionHandler();
 
-if (app.Environment.IsDevelopment())
-{
-    app.UseSwagger();
-    app.UseSwaggerUI();
-}
+// Bật Swagger cả khi triển khai (host) để xem và thử API trực tiếp
+app.UseSwagger();
+app.UseSwaggerUI();
 
 app.UseHttpsRedirection();
 
